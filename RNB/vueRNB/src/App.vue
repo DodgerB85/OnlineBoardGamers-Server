@@ -31,6 +31,8 @@ import * as view from "./js/RNBview"
 import * as highlight from "./js/RNBhighlight"
 import * as replay from "./components/History/RNBreplay"
 import * as teams from "./js/RNBteams"
+import * as funcs from "./js/RNBfuncs"
+import * as atelier from "./js/RNBatelier"
 
 import TopMenu from "./components/TopMenu.vue"
 import TopMenuViews from "./components/TopMenuViews.vue"
@@ -44,6 +46,7 @@ import MapZoomPanel from "./components/ZoomPanel/MapZoomPanel.vue"
 import MapControlPanel from "./components/MapControlPanel.vue"
 import ReplayArea from "./components/History/ReplayArea.vue"
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue"
+import ReplaySinceBanner from "../../../Lobby/static/Lobby/common/ReplaySinceBanner.vue"
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js"
 
 import { computed, watch } from "vue"
@@ -74,6 +77,16 @@ const statusBanner = computed(() => {
 		player: !isMyTurn && playerObj ? { name: teams.playerLabel(playerIndex), background: personal.getCorrectedColourHex(playerObj.colour) } : null,
 	}
 })
+
+async function openSinceReplay({ lastOwnIndex }) {
+	if (personal.haltPlay || store.viewSettings.showLoader || store.viewSettings.performingRewind) return
+	if (store.viewSettings.generatingReplay || store.viewSettings.showReplay) return
+	atelier.flushPendingExhibition()
+	store.replayResetData = funcs.simpleExportWholeRNBmodel(true)
+	store.viewSettings.showReplay = true
+	await replay.generateReplayData()
+	replay.goToHistoryStep(lastOwnIndex)
+}
 
 personal.mapName = window.initData?.mapName || ""
 personal.mapDescription = window.initData?.mapDescription || ""
@@ -193,7 +206,17 @@ if (!window.initData.showMapOnly && !window.initData.mapEditor) {
 	</template>
 	<template v-else>
 		<TopMenu />
-		<GameStatusBanner v-bind="statusBanner" />
+		<GameStatusBanner v-bind="statusBanner" :is-busy="personal.haltPlay || store.viewSettings.showLoader || store.viewSettings.performingRewind" />
+		<ReplaySinceBanner
+			:is-busy="personal.haltPlay || store.viewSettings.showLoader || store.viewSettings.performingRewind"
+			:history="store.computedHistory"
+			:pov="personal.pov"
+			:player-names="store.players.map((_, seat) => teams.playerLabel(seat))"
+			:disabled="store.viewSettings.generatingReplay"
+			:is-replay="statusBanner.isReplay"
+			:is-game-over="statusBanner.isGameOver"
+			@open="openSinceReplay"
+		/>
 		<div
 			id="wholeMiddleArea"
 			:class="store.viewSettings.showReplay ? 'greyBackground' : 'normalBackground'"

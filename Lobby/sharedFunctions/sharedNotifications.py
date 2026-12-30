@@ -451,6 +451,32 @@ def getGameStrings(game):
     }
 
 
+def _yourTurnEmailPreference(profile):
+    emailNotifications = (
+        json.loads(profile.emailNotifications)
+        if profile.emailNotifications not in ("", None)
+        else [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]
+    )
+    while len(emailNotifications) < 11:
+        emailNotifications.append(0)
+    return emailNotifications[0]
+
+
+def _turnAlertsPaused(profile):
+    if profile.stopEmailsUntil is None:
+        return False
+    if profile.stopEmailsUntil < round(time.time() / 60):
+        profile.stopEmailsUntil = None
+        profile.save()
+        return False
+    return True
+
+
+def shouldSendTurnWebhooksAndDiscord(profile, currentGamePace):
+    # External turn alerts follow the your-turn email toggle, pause and live pace.
+    return _yourTurnEmailPreference(profile) != 0 and currentGamePace != 10 and not _turnAlertsPaused(profile)
+
+
 def shouldSendEmail(emailType, username, profile, currentGamePace):
     if username in USERNAMES_NOT_TO_NOTIFY:
         return False
@@ -484,16 +510,7 @@ def shouldSendEmail(emailType, username, profile, currentGamePace):
     if emailType == "yourTurn":
         if yourTurnEmail == 0:
             return False
-        if profile.stopEmailsUntil is not None:
-            # find minutes from now until stopEmailsUntil
-            now = round(time.time() / 60)
-            stopEmailsUntil = profile.stopEmailsUntil
-            minsToGo = stopEmailsUntil - now
-            if minsToGo < 0:
-                profile.stopEmailsUntil = None
-                profile.save()
-        # If it still is not None, then don't send
-        if profile.stopEmailsUntil is not None:
+        if _turnAlertsPaused(profile):
             return False
         # If live then don't email
         return currentGamePace != 10
@@ -758,15 +775,16 @@ def SN_sendNextTurnNotification(gameCode, playerList, gameID, gameName, currentG
 
                 except Exception as e:
                     print(f"* * * EMAIL ERROR - Send Next Turn Notification ****************** {user.username} - {user.email} - {gameCode} - {gameID} - Error: {e}")
-            # SEND WEBHOOKS
-            urlRaw = f"https://www.OnlineBoardGamers.com/{gameCode}/{str(gameID)}/show/"
-            if profile.webhooks != "" and profile.webhooks is not None and profile.webhooks != "[]":
-                SN_sendWebhooks(profile, messageText, urlText, urlRaw)
+            if shouldSendTurnWebhooksAndDiscord(profile, currentGamePace):
+                # SEND WEBHOOKS
+                urlRaw = f"https://www.OnlineBoardGamers.com/{gameCode}/{str(gameID)}/show/"
+                if profile.webhooks != "" and profile.webhooks is not None and profile.webhooks != "[]":
+                    SN_sendWebhooks(profile, messageText, urlText, urlRaw)
 
-            # SEND DISCORD DM
+                # SEND DISCORD DM
 
-            if profile.discord_id != "" and profile.discord_id is not None:
-                SN_sendDiscordDM(profile.discord_id, messageText, urlText, urlRaw)
+                if profile.discord_id != "" and profile.discord_id is not None:
+                    SN_sendDiscordDM(profile.discord_id, messageText, urlText, urlRaw)
 
         except Exception as e:
             print(f"{player} /// ended the turn. SF {gameCode} sendNextTurnNotification.  Error no profile/other error trying to email /// {player} // {e}")
@@ -852,15 +870,16 @@ def SN_sendFixNextTurnNotification(gameCode, playerList, gameID, gameName, curre
 
                 except Exception as e:
                     print(f"* * * * * EMAIL ERROR - Send Next Turn FIX Notification ****************** {user.username} - {user.email} - {gameCode} - {gameID} - Error: {e}")
-            # SEND WEBHOOKS
-            urlRaw = f"https://www.OnlineBoardGamers.com/{gameCode}/{str(gameID)}/show/"
-            if profile.webhooks != "" and profile.webhooks is not None and profile.webhooks != "[]":
-                SN_sendWebhooks(profile, messageText, urlText, urlRaw)
+            if shouldSendTurnWebhooksAndDiscord(profile, gamePace):
+                # SEND WEBHOOKS
+                urlRaw = f"https://www.OnlineBoardGamers.com/{gameCode}/{str(gameID)}/show/"
+                if profile.webhooks != "" and profile.webhooks is not None and profile.webhooks != "[]":
+                    SN_sendWebhooks(profile, messageText, urlText, urlRaw)
 
-            # SEND DISCORD DM
+                # SEND DISCORD DM
 
-            if profile.discord_id != "" and profile.discord_id is not None:
-                SN_sendDiscordDM(profile.discord_id, messageText, urlText, urlRaw)
+                if profile.discord_id != "" and profile.discord_id is not None:
+                    SN_sendDiscordDM(profile.discord_id, messageText, urlText, urlRaw)
 
         except Exception as e:
             print(f"{user.username} /// ended the turn. SF {gameCode} sendNextTurn_FIX_Notification.  Error no profile/other error trying to email /// {player} // {e}")
@@ -949,15 +968,16 @@ def SN_sendPendingRNBturnNotification(gameCode, playerList, gameID, gameName, cu
 
                     except Exception as e:
                         print(f"* * * * * EMAIL ERROR - Send Next Turn PENDING Notification ******************{str(e)} - {user.email} - {user.username} - {user} Error: {e}")
-                # SEND WEBHOOKS
-                urlRaw = f"https://www.OnlineBoardGamers.com/{gameCode}/{str(gameID)}/show/"
-                if profile.webhooks != "" and profile.webhooks is not None and profile.webhooks != "[]":
-                    SN_sendWebhooks(profile, messageText, urlText, urlRaw)
+                if shouldSendTurnWebhooksAndDiscord(profile, gamePace):
+                    # SEND WEBHOOKS
+                    urlRaw = f"https://www.OnlineBoardGamers.com/{gameCode}/{str(gameID)}/show/"
+                    if profile.webhooks != "" and profile.webhooks is not None and profile.webhooks != "[]":
+                        SN_sendWebhooks(profile, messageText, urlText, urlRaw)
 
-                # SEND DISCORD DM
+                    # SEND DISCORD DM
 
-                if profile.discord_id != "" and profile.discord_id is not None:
-                    SN_sendDiscordDM(profile.discord_id, messageText, urlText, urlRaw)
+                    if profile.discord_id != "" and profile.discord_id is not None:
+                        SN_sendDiscordDM(profile.discord_id, messageText, urlText, urlRaw)
 
             except Exception as e:
                 print(f"{user.username} /// ended the turn. SF {gameCode} sendNextTurnPENDINGNotification. Error no profile/other error trying to email. Player: {player}. Error: {e}")
@@ -2157,10 +2177,11 @@ def SN_sendMomentumNotification(game, user, message, subject, is_streak=False):
                 SN_sendEmail("yourTurn", subject, body, user.email)
             except Exception as error:
                 print(f"Momentum email failed for {user.username}, game {game.id}: {error}")
-        if profile.webhooks and profile.webhooks != "[]":
-            SN_sendWebhooks(profile, message, url_text, url)
-        if profile.discord_id:
-            SN_sendDiscordDM(profile.discord_id, message, url_text, url)
+        if shouldSendTurnWebhooksAndDiscord(profile, game.gamePace):
+            if profile.webhooks and profile.webhooks != "[]":
+                SN_sendWebhooks(profile, message, url_text, url)
+            if profile.discord_id:
+                SN_sendDiscordDM(profile.discord_id, message, url_text, url)
 
 
 def SN_sendHotStreakReminder(game_id, last_move_date):

@@ -1,5 +1,6 @@
 {
   "row": {
+    "historyReplayCurrentBoard": "History review — highlights appear on the current board. Full replay is available after the game ends.",
     "bidding": {
       "position": "#{{position}}",
       "placeBid": "Bid {{points}} VP",

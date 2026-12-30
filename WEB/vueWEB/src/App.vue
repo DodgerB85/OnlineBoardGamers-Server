@@ -48,6 +48,7 @@ import * as replay from "./js/WEBreplay"
 import PlayerTable from "./components/PlayerTable.vue"
 import AvailableTiles from "./components/AvailableTiles.vue"
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue"
+import ReplaySinceBanner from "../../../Lobby/static/Lobby/common/ReplaySinceBanner.vue"
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js"
 
 import { computed, watch } from "vue"
@@ -68,6 +69,18 @@ const statusBanner = computed(() => {
 		player: !isMyTurn && playerObj ? { name: playerObj.displayName, background: personal.getCorrectedColourHex(playerObj.colour) } : null,
 	}
 })
+
+async function openReplaySince({ lastOwnIndex }) {
+	if (personal.haltPlay || store.viewSettings.showLoader || store.viewSettings.performingRewind) return
+	if (store.viewSettings.generatingReplay) return
+	if (!store.viewSettings.showReplay) {
+		store.replayResetData = funcs.simpleExportWholeWEBmodel()
+		store.viewSettings.showReplay = true
+		await replay.generateReplayData()
+	}
+	if (store.replayData.length === 0) return
+	replay.goToReplayStep(Math.max(0, Math.min(lastOwnIndex, store.replayData.length - 1)))
+}
 
 // import WEB profile options here
 let options = window.initData.preferredWEBoptions
@@ -134,7 +147,15 @@ function getUniqueTileGfx() {
 		</defs>
 	</svg>
 	<TopMenu />
-	<GameStatusBanner v-bind="statusBanner" />
+	<GameStatusBanner v-bind="statusBanner" :is-busy="personal.haltPlay || store.viewSettings.showLoader || store.viewSettings.performingRewind" />
+	<ReplaySinceBanner
+		:is-busy="personal.haltPlay || store.viewSettings.showLoader || store.viewSettings.performingRewind"
+		:history="store.computedHistory"
+		:pov="personal.pov"
+		:player-names="store.players.map((player) => player.displayName || player.name)"
+		:is-replay="statusBanner.isReplay"
+		:is-game-over="statusBanner.isGameOver"
+		@open="openReplaySince" />
 	<div
 		id="wholeMiddleArea"
 		:class="store.viewSettings.showReplay ? 'greyBackground' : 'normalBackground'"

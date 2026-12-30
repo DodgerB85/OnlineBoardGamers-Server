@@ -1,5 +1,6 @@
 {
   "row": {
+    "historyReplayCurrentBoard": "历史回顾 — 高亮显示在当前棋盘上。完整回放将在游戏结束后可用。",
     "bidding": {
       "position": "#{{position}}",
       "placeBid": "出价 {{points}} 胜利点",

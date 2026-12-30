@@ -11,6 +11,7 @@ import * as rf from "./js/ROWreference"
 import * as player from "./js/ROWplayer"
 import * as view from "./js/ROWview"
 import * as replay from "./js/ROWreplay"
+import * as controller from "./js/ROWcontroller"
 
 import TopMenu from "./components/TopMenu.vue"
 import TopMenuViews from "./components/TopMenuViews.vue"
@@ -32,9 +33,11 @@ const store = useModelStore()
 import { usePersonalStore } from "./stores/ROWpersonal.js"
 const personal = usePersonalStore()
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue"
+import ReplaySinceBanner from "../../../Lobby/static/Lobby/common/ReplaySinceBanner.vue"
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js"
 
 model.initGame()
+replay.setOnReplayExit(() => { void controller.reloadFromServer() })
 watch(
 	() => !!store.game?.isEnded?.(),
 	(ended) => { if (ended) personal.finishedGame = true },
@@ -84,6 +87,20 @@ const statusBanner = computed(() => ({
 	player: !myTurn.value && actingPlayer.value ? { name: view.displayName(actingPlayer.value.name), background: view.displayColour(actingPlayer.value) } : null,
 }))
 
+const canReplay = computed(() => replay.canReplay())
+const replayPlayerNames = computed(() => {
+	const names = Array.isArray(window.initData?.playerNames) && window.initData.playerNames.length
+		? window.initData.playerNames
+		: store.state?.players?.map((p) => p.name) ?? []
+	return names.map((name) => view.displayName(name))
+})
+async function openSinceReplay({ lastOwnIndex }) {
+	if (personal.haltPlay || store.saving || store.viewSettings.performingRewind) return
+	if (store.viewSettings.generatingReplay || store.viewSettings.showReplay || !canReplay.value) return
+	await replay.enterReplay()
+	if (store.viewSettings.showReplay) replay.goToHistoryStep(lastOwnIndex)
+}
+
 let kickoutTimer = null
 onMounted(() => {
 	if (window.initData?.spoilerFree) replay.enterReplay()
@@ -106,7 +123,17 @@ onUnmounted(() => {
 <template>
 	<GameMessages />
 	<TopMenu />
-	<GameStatusBanner v-bind="statusBanner" />
+	<GameStatusBanner v-bind="statusBanner" :is-busy="personal.haltPlay || store.saving || store.viewSettings.performingRewind" />
+	<ReplaySinceBanner
+		:is-busy="personal.haltPlay || store.saving || store.viewSettings.performingRewind"
+		:history="store.history"
+		:pov="personal.pov"
+		:player-names="replayPlayerNames"
+		:disabled="!canReplay"
+		:is-replay="statusBanner.isReplay"
+		:is-game-over="statusBanner.isGameOver"
+		@open="openSinceReplay"
+	/>
 
 	<div id="wholeMiddleArea" :class="[waitingForTurn ? 'greyBackground' : 'normalBackground']">
 		<transition name="fadeMainArea">

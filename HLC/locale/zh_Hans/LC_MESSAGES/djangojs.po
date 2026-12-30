@@ -1479,6 +1479,19 @@ msgstr "已连接"
 msgid "Error"
 msgstr "错误"
 
+#: .\static\HLC\JS\HLCreplay.js:78
+msgid "1 move since your last turn"
+msgstr "自你上次回合以来有 1 步"
+
+#: .\static\HLC\JS\HLCreplay.js:80
+#, python-format
+msgid "%(count)s moves since your last turn"
+msgstr "自你上次回合以来有 %(count)s 步"
+
+#: Lobby/static/Lobby/common/legacyTurnSignals.js:18
+msgid "It is your turn"
+msgstr "轮到你了"
+
 #~ msgid "Please tick to exclude from stats first"
 #~ msgstr "请先勾选以从统计中排除"
 

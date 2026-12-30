@@ -125,6 +125,7 @@ function getMapBubblePosition(bubble) {
 function toggleReplay() {
 	if (store.topMenuViews.generatingReplay === true) return
 	if (!store.topMenuViews.showReplay) {
+		if (personal.haltPlay || store.topMenuViews.showLoader || store.performingRewind) return
 		store.endReplayResetData = funcs.exportBUSmodel(false, true)
 		replay.generateReplayData()
 	} else {

@@ -5,6 +5,7 @@
  * report, votes, rewind and polling for the latest data. Extend as needed.
  */
 
+import { createResyncQueue } from "../../../../Lobby/static/Lobby/common/liveRecovery.js"
 import * as funcs from "../js/URRfuncs.js"
 import i18n from "../i18n.js"
 
@@ -150,7 +151,9 @@ export async function saveGame(saveRewind = true) {
 		return false
 	} finally {
 		store.viewSettings.isSaving = false
-		if (!personal.haltPlay) WS.refreshPendingGameUpdate()
+		// Still halted means the save was rejected or unconfirmed: adopt a newer server version.
+		if (personal.haltPlay) checkForLatestData()
+		else WS.refreshPendingGameUpdate()
 	}
 }
 
@@ -445,36 +448,37 @@ export async function castVote(topic) {
 	store.viewSettings.showLoader = false
 }
 
-export async function checkForLatestData() {
+export const checkForLatestData = createResyncQueue(async () => {
 	const store = useModelStore()
 	const personal = usePersonalStore()
-	if (store.viewSettings.showReplay || store.viewSettings.isSaving || store.viewSettings.performingRewind) return
+	if (typeof window !== "undefined" && window.initData?.spoilerFree) return
+	if (!personal.gameID || personal.gameID < 0) return
+	if (store.viewSettings.showReplay || store.viewSettings.isSaving || store.viewSettings.performingRewind) return false
 	const requestedUpdate = personal.latestUpdate
-	try {
-		const response = await fetch("/URR/data/3/", {
-			method: "POST",
-			body: JSON.stringify({ gameID: personal.gameID, latestUpdate: personal.latestUpdate }),
-			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
-		})
-		if (!response.ok) throw new Error("Network response was not ok")
-		const data = await response.json()
-		if (store.viewSettings.showReplay || store.viewSettings.isSaving || store.viewSettings.performingRewind || personal.latestUpdate !== requestedUpdate) return
-		if (data.gameDoesNotExist === true) {
-			location.reload()
-			return
-		}
-		updateKickoutData(data)
-		if (data.latest === true) return
-		model.importGameData(data.gameData)
-		model.setMissingPlayers(data.missingPlayers)
-		personal.latestUpdate = data.latestUpdate
-		personal.secondsToNextKickout = data.secondsToNextKickout
-		window.initData.latestUpdate = data.latestUpdate
-		controller.startPlayerTurn()
-	} catch (error) {
-		console.error("Error checking for latest data:", error)
+	const response = await fetch("/URR/data/3/", {
+		method: "POST",
+		body: JSON.stringify({ gameID: personal.gameID, latestUpdate: personal.latestUpdate }),
+		headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
+	})
+	if (!response.ok) throw new Error("Network response was not ok")
+	const data = await response.json()
+	if (store.viewSettings.showReplay || store.viewSettings.isSaving || store.viewSettings.performingRewind || personal.latestUpdate !== requestedUpdate) return false
+	if (data.gameDoesNotExist === true) {
+		location.reload()
+		return
 	}
-}
+	updateKickoutData(data)
+	if (data.latest === true) {
+		if (personal.haltPlay) return false
+		return
+	}
+	model.importGameData(data.gameData)
+	model.setMissingPlayers(data.missingPlayers)
+	personal.latestUpdate = data.latestUpdate
+	personal.secondsToNextKickout = data.secondsToNextKickout
+	window.initData.latestUpdate = data.latestUpdate
+	controller.startPlayerTurn()
+})
 
 
 export async function loadRewind() {

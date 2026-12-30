@@ -155,6 +155,10 @@ def _processHLCturn(request):
             rawModel[0][5] -= currentGame.maxPlayers
             rawModel[0][6] -= currentGame.maxPlayers
 
+            # Record each seat's setup placements in the log so replay can rebuild
+            # the starting factory and component supply exactly.
+            _record_hlc_setup_logs(rawModel, currentGame.maxPlayers)
+
             # save game data.
             currentGame.gameData = x.compressToEncodedURIComponent(json.dumps(rawModel))
 
@@ -1129,6 +1133,29 @@ def castVote(request):
     return process_game_with_mutex(request, shared_cast_vote, mutex_prefix="processTurn_")
 
 
+def _record_hlc_setup_logs(rawModel, max_players):
+    """Append each seat's turn-0 factory setup to the model log for replay."""
+    if not (len(rawModel) > 16 and isinstance(rawModel[15], list) and isinstance(rawModel[16], list)):
+        return
+    for i in range(max_players):
+        player_arr = rawModel[3][i] if i < len(rawModel[3]) else None
+        factory_arr = player_arr[0] if isinstance(player_arr, list) and player_arr else None
+        if not isinstance(factory_arr, list) or len(factory_arr) < 8 or not isinstance(factory_arr[4], list):
+            continue
+        placements = []
+        for comp in factory_arr[4]:
+            if isinstance(comp, list) and len(comp) >= 3:
+                placement = [comp[0], comp[1], comp[2]]
+                if len(comp) > 3 and comp[3] == 1:
+                    placement.append(1)
+                placements.append(placement)
+        setup_param = [factory_arr[6], placements]
+        if factory_arr[7] == 1:
+            setup_param.append(1)
+        rawModel[15].append([i, 1, setup_param])
+        rawModel[16].append(0)
+
+
 @login_required
 def HLCdata(request, dataType):
     if request.method != "POST":
@@ -1164,6 +1191,26 @@ def HLCdata(request, dataType):
 
     # Check for update comparison, and update or do nothing
     if dataType == 3:
+        # The client needs the full queue (not just whoever is blocking the
+        # factory queue) to know every player who can still act this phase.
+        currentPlayers = presenter.getCurrentPlayersInOrderArrHLC()
+        if currentGame.gameStatus != "FINISHED" and not currentGame.players.filter(is_current=True).exists():
+            currentPlayers = []
+        if len(currentPlayers) == 0 and currentGame.gameStatus == "FINISHED":
+            currentPlayers = [presenter.getAllPlayersOrderedySeatInArray()[0]]
+        if currentGame.phase == 3 and presenter.hasMoveData(request.user.username):
+            currentPlayers = [name for name in currentPlayers if name != request.user.username]
+        kickoutData = {
+            "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+            "kickoutRequired": presenter.kickoutRequired(),
+            "KickoutFlexiDataArray": [
+                [gp.player.username, gp.flexiSecondsUsed]
+                for gp in currentGame.players.select_related("player")
+                if gp.player and gp.flexiSecondsUsed
+            ],
+            "kickoutVotesData": presenter.getKickoutVotesData(),
+            "kickoutVoteThreshold": presenter.getKickoutVoteThreshold(),
+        }
         try:
             gameUpdate = int(jsonData["latestUpdate"])
             latestUpdate = int(currentGame.latestUpdate)
@@ -1177,22 +1224,22 @@ def HLCdata(request, dataType):
                     "latest": False,
                     "loadData": currentGame.gameData,
                     # Not used at the moment, in // comment
-                    "currentPlayers": presenter.getArrayOfIsCurrentPlayers(),
-                    "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+                    "currentPlayers": currentPlayers,
+                    **kickoutData,
                     "latestUpdate": currentGame.latestUpdate,
                 },
                 safe=False,
             )
         if gameUpdate == latestUpdate:
-            return JsonResponse({"latest": True}, safe=False)
+            return JsonResponse({"latest": True, "currentPlayers": currentPlayers, **kickoutData}, safe=False)
 
         return JsonResponse(
             {
                 "latest": False,
                 "loadData": currentGame.gameData,
                 # Not used at the moment, in // comment
-                "currentPlayers": presenter.getArrayOfIsCurrentPlayers(),
-                "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+                "currentPlayers": currentPlayers,
+                **kickoutData,
                 "latestUpdate": currentGame.latestUpdate,
             },
             safe=False,
