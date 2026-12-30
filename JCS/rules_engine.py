@@ -33,17 +33,15 @@ def _extension():
     return _native
 
 
-def _with_legacy_skip_switch(state, log_length):
-    """Old saves skipped Madras and China; use the fixed order from their saved point on."""
+def _with_legacy_skip_switch(state, longest_log):
+    """Old saves skipped Madras and China; use the fixed order past the longest log they ever had.
+
+    A rewind never moves the switch: the history replays rewound moves too, under the order they were made in.
+    """
     config = state["config"]
-    if not isinstance(config, dict) or config.get("version") is not None:
+    if not isinstance(config, dict) or config.get("version") is not None or "legacySkipBefore" in config:
         return state
-    before = config.get("legacySkipBefore")
-    if before is None:
-        before = log_length
-    elif before <= log_length:
-        return state
-    return {**state, "config": {**config, "legacySkipBefore": before}}
+    return {**state, "config": {**config, "legacySkipBefore": longest_log}}
 
 
 def load(state_json):
@@ -57,13 +55,14 @@ def load(state_json):
         return _with_legacy_skip_switch(state, len(state["log"]))
     if "timeline" not in state:
         raise EngineError("The saved position has no log.")
-    log = []
+    log, longest_log = [], 0
     for entry in state["timeline"]:
         if isinstance(entry, list):
             log.append(entry[:2])
+            longest_log = max(longest_log, len(log))
         elif entry["kind"] == "rewind":
             del log[entry["to"]:]
-    return _with_legacy_skip_switch({**state, "log": log}, len(log))
+    return _with_legacy_skip_switch({**state, "log": log}, longest_log)
 
 
 def timeline(state):
