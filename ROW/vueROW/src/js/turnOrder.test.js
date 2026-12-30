@@ -68,4 +68,24 @@ describe("turn order", () => {
 		game.forceEndTurn("Alice", rng)
 		expect(game.currentPlayer).toBe("Bob")
 	})
+
+	it("does not re-add a player whose last turn is over after the job market closes", () => {
+		const rng = new JavaRandom(5)
+		const game = Game.start(
+			["Alice", "Bob"].map((name) => ({ name, color: "RED", type: "HUMAN" })),
+			{ ...defaultOptions("SECOND", {}), playerOrder: "FIXED" },
+			rng,
+		)
+		const store = useModelStore()
+		store.game = game
+		game.state.jobMarket.currentRowIndex = game.state.jobMarket.rows.length
+		game.state.playerOrder = ["Alice"]
+		game.state.currentPlayer = "Alice"
+		alignToCurrentPlayers(["Alice"])
+		expect(game.state.playerOrder).toEqual(["Alice"])
+		expect(alignToCurrentPlayers(["Alice", "Bob"])).toBe(false)
+		expect(game.state.playerOrder).toEqual(["Alice"])
+		game.forceEndTurn("Alice", rng)
+		expect(game.isEnded()).toBe(true)
+	})
 })
