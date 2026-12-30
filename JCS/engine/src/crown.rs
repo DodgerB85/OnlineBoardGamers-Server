@@ -62,6 +62,9 @@ pub(crate) enum Favor {
     CrownWriter,
     /// p.14: firm dividends pay the Crown's shares at least as much as anyone else's.
     FirmDividends,
+    /// p.15 [SOLO]: writers in a Crown Presidency with none returning from an order there this
+    /// refresh (+1 promise cube).
+    UpkeepWriters,
 }
 
 impl Favor {
@@ -202,6 +205,7 @@ impl State {
             choices = vec![choices.swap_remove(pick)];
         }
         if choices.len() == 1 {
+            let kind = self.decision.kind;
             let answer = choices.remove(0);
             if matches!(answer, Action::Invest { .. } | Action::BuyAlly(_) | Action::Roll) {
                 // remembered for the phase: one investment, one alliance, and whether it deployed
@@ -210,6 +214,7 @@ impl State {
             if button_used {
                 self.pass_button();
             }
+            self.note_crown_decision(kind, &answer);
             self.step(answer);
             return true;
         }
@@ -253,6 +258,15 @@ impl State {
         }
         if self.balance >= short as i32 {
             self.balance -= short as i32;
+        } else if self.rules_v15()
+            && self.chairman() == Some(self.crown.unwrap())
+            && self.law_on("royal_protection")
+        {
+            // Handbook p.15: as Chairman, discard Royal Protection instead of taking loans.
+            let law = data().law_ix("royal_protection") as u8;
+            self.passed.retain(|&x| x != law);
+            self.law_discard.push(law);
+            self.balance = 0;
         } else {
             self.take_loans(short as i32);
         }
@@ -299,8 +313,14 @@ impl State {
     /// holder answers for the Crown.
     pub(crate) fn pass_button(&mut self) {
         let crown = self.crown.unwrap();
-        let holder = self.button.unwrap();
-        self.button = (0..self.n()).find(|&s| s != crown && s != holder);
+        let Some(holder) = self.button else {
+            self.button = (0..self.n()).find(|&s| s != crown);
+            return;
+        };
+        // Solo: no other player holds the Button, so it stays with the soloist.
+        if let Some(next) = (0..self.n()).find(|&s| s != crown && s != holder) {
+            self.button = Some(next);
+        }
     }
 
     // ------------------------------------------------------------ paid favors
@@ -339,7 +359,13 @@ impl State {
     fn trades_first(&self, step: FavorStep, seat: u8) -> bool {
         step == FavorStep::Decision(Kind::ChairmanSupport)
             && self.ctx.i == 0
-            && [Trade::Pound, Trade::GiveShare, Trade::TakeShare]
+            && [
+                Trade::Pound,
+                Trade::GiveShare,
+                Trade::GiveImmatureShare,
+                Trade::TakeShare,
+                Trade::TakeImmatureShare,
+            ]
                 .into_iter()
                 .any(|trade| self.trade_cubes(seat, trade).is_some())
     }
@@ -441,7 +467,8 @@ impl State {
                 vec![]
             }
             // p.3 [2P]: without a majority, 1 for each of its shares that supports the buyer
-            Kind::ChairmanSupport if candidate => {
+            // [2P ONLY] support for a candidate when the Crown lacks a majority
+            Kind::ChairmanSupport if candidate && self.player_seats().count() > 1 => {
                 let won = self.ctx.amounts.iter().any(|&support| support >= majority);
                 let left = if won { 0 } else { crown_shares - self.ctx.cur };
                 (1..=left as u8).map(|shares| (Support, shares)).collect()
@@ -455,7 +482,9 @@ impl State {
                 // the Crown is asked as the ship's owner
                 Some((Action::FirmShip { .. } | Action::Buyback { .. }, _)) => vec![(Consent, 2)],
                 // [2P] only for the Button holder; X = the Crown's shares in the firm
-                Some((Action::Takeover { manager }, _)) if self.button == Some(seat) => {
+                Some((Action::Takeover { manager }, _))
+                    if self.player_seats().count() > 1 && self.button == Some(seat) =>
+                {
                     let firm = self.manager_of(*manager).unwrap();
                     let held = |seat| firm.shares.iter().filter(|&&s| Some(s) == seat).count();
                     // the Crown is asked last: sold only when its shares decide the takeover
@@ -484,10 +513,25 @@ impl State {
                     vec![]
                 }
             }
-            Kind::FirmsAct
-                if matches!(self.climate, BULL | STAG) && self.crown_investment(seat).is_some() =>
-            {
-                vec![(Invest, 2)]
+            Kind::FirmsAct => {
+                if matches!(self.climate, BULL | STAG)
+                    && self.crown_investment(seat).is_some()
+                {
+                    vec![(Invest, 2)]
+                } else if self.is_solo()
+                    && matches!(self.climate, LION | BEAR | PEACOCK)
+                    && !self.ctx.tried.iter().any(|(_, a)| matches!(a, Action::Invest { .. }))
+                {
+                    self.player_seats()
+                        .find_map(|m| {
+                            let firm = self.manager_of(m)?;
+                            self.crown_investment(m).map(|_| (DenyInvestment, firm.value))
+                        })
+                        .into_iter()
+                        .collect()
+                } else {
+                    vec![]
+                }
             }
             Kind::ChairmanDebt => {
                 let asked = self.crown_debt_asked();
@@ -640,16 +684,29 @@ impl State {
             };
             return legal.iter().filter_map(additional).collect();
         };
-        let mut instead = legal;
+        let mut instead = legal.clone();
         instead.retain(|a| match *a {
             // its own is the cheapest (lion) or the dearest (bear, peacock)
             Action::BuyAlly(i) => cost(i) != cost(pick),
             _ => self.crown_presides(self.pres_in_progress()),
         });
-        instead_of(&own, &instead, |a| match a {
+        let mut v = instead_of(&own, &instead, |a| match a {
             Action::Done => [0, 0, 1, 2, 2][climate],
             _ => 1,
-        })
+        });
+        if self.rules_v15() {
+            // Handbook p.11: one more Local Alliance of the buyer's choice, in addition to the
+            // Crown's own purchase (costs -2 bull/stag/lion, -1 bear/peacock).
+            let treasury = self.pres_treasury(self.pres_in_progress());
+            for a in &legal {
+                if let Action::BuyAlly(i) = a {
+                    if *i != pick && treasury >= cost(pick) + cost(*i) {
+                        v.push((PaidFavor::AnotherAlly(*i), [2, 2, 2, 1, 1][climate]));
+                    }
+                }
+            }
+        }
+        v
     }
 
     /// p.12: once the Crown would stop, another Deploy; before that, the dice it needs, another
@@ -780,6 +837,14 @@ impl State {
         };
         offer.ask = buyer_first;
         let step = offer.step;
+        let bought_ally = self.ctx.tried.iter().any(|(_, x)| match x {
+            Action::BuyAlly(_) => true,
+            Action::BuyFavor { favor: PaidFavor::AnotherAlly(_), .. } => true,
+            Action::BuyFavor { favor: PaidFavor::Choose(a), .. } => {
+                matches!(**a, Action::BuyAlly(_))
+            }
+            _ => false,
+        });
         self.cubes[seat as usize] -= cubes;
         self.cubes[crown as usize] += cubes;
         self.ctx.tried.push((seat, a));
@@ -806,8 +871,22 @@ impl State {
             }
             PaidFavor::Allocate { office, amount } => self.allocate(office.ix(), amount as u32),
             PaidFavor::Consent => self.crown_answers(step, Action::Yes),
-            PaidFavor::AnotherAlly(ally) => self.crown_answers(step, Action::BuyAlly(ally)),
+            PaidFavor::AnotherAlly(ally) => {
+                let default = if self.rules_v15() && !bought_ally {
+                    self.default_ally_pick(&self.legal_ally_buy())
+                } else {
+                    None
+                };
+                if let Some(pick) = default.filter(|&pick| pick != ally) {
+                    // Buy the Crown's own default first, then the extra one of the buyer's choice.
+                    self.ctx.ally_queue = vec![ally];
+                    self.crown_answers(step, Action::BuyAlly(pick));
+                } else {
+                    self.crown_answers(step, Action::BuyAlly(ally));
+                }
+            }
             PaidFavor::Exchange { ready, exhaust } => self.exchange_units(ready, exhaust),
+            PaidFavor::DenyInvestment => self.crown_answers(step, Action::Done),
             PaidFavor::Invest if step == FavorStep::Decision(Kind::FirmEmergency) => {
                 let investment = self.crown_emergency_investment(seat).unwrap();
                 self.crown_answers(step, investment);
@@ -877,13 +956,49 @@ impl State {
             kind,
             proxy: None,
         };
+        self.note_crown_decision(kind, &a);
         self.step(a);
+    }
+
+    /// v18: record a structured note for an automatic (or bought) Crown decision. Trivial
+    /// yes/no/done answers are skipped; facedown blackmail card IDs are redacted.
+    pub(crate) fn note_crown_decision(&mut self, kind: Kind, action: &Action) {
+        if !self.rules_v18() {
+            return;
+        }
+        let Some(crown) = self.crown else { return };
+        if matches!(action, Action::Done | Action::Yes | Action::No | Action::Amount(0)) {
+            return;
+        }
+        let action_json = match action {
+            Action::TakeCard(c) if *c < 10 => serde_json::json!("takeBlackmail"),
+            Action::DiscardCard(c) if *c < 10 => serde_json::json!("discardBlackmail"),
+            _ => serde_json::to_value(action)
+                .unwrap_or_else(|_| serde_json::json!(format!("{action:?}"))),
+        };
+        let kind_json = serde_json::to_value(kind)
+            .unwrap_or_else(|_| serde_json::json!(format!("{kind:?}")));
+        self.note(serde_json::json!({
+            "note": "crownDecision",
+            "kind": kind_json,
+            "seat": crown,
+            "action": action_json,
+        }));
     }
 
     /// Rulebook "Setup" step 3: the promise cubes are divided equally.
     /// Hard and Expert: each player gives 2 of theirs to the Crown.
     pub(crate) fn divide_cubes(&mut self) {
         let crown = self.crown.unwrap();
+        if self.is_solo() {
+            let soloist = match self.config.difficulty {
+                Difficulty::Hard | Difficulty::Expert => 2,
+                Difficulty::Easy | Difficulty::Normal => CUBES / 2,
+            };
+            self.cubes[0] = soloist;
+            self.cubes[crown as usize] = CUBES - soloist;
+            return;
+        }
         let per_player = match self.config.difficulty {
             Difficulty::Hard | Difficulty::Expert => CUBES / 3 - 2,
             Difficulty::Easy | Difficulty::Normal => CUBES / 3,
@@ -920,6 +1035,27 @@ impl State {
         self.note(note);
     }
 
+    /// v17 [SOLO] p.15: +1 cube when the soloist has writer(s) in a Crown Presidency but none
+    /// of their writers is returning from filling an order in that Presidency this refresh.
+    pub(crate) fn solo_upkeep_favor(&mut self) {
+        if !self.is_solo() {
+            return;
+        }
+        let Some(crown) = self.crown else { return };
+        let seat = 0u8;
+        let qualifies = (0..3u8).any(|p| {
+            self.holder(Office::President(p)) == Some(crown)
+                && self.writers[p as usize].contains(&seat)
+                && !self
+                    .orders
+                    .iter()
+                    .any(|o| o.writer == Some((seat, p)))
+        });
+        if qualifies {
+            self.favor(seat, Favor::UpkeepWriters, 1);
+        }
+    }
+
     /// Rulebook "Setup" step 4 and "Before you Begin Play", once the setup cards are resolved.
     pub(crate) fn crown_begin_play(&mut self) {
         let crown = self.crown.unwrap();
@@ -931,8 +1067,9 @@ impl State {
         self.flip_ai_card();
 
         // the Button goes to the player the finger points at: left (clockwise) or right of the Crown
+        // (in a solo game there is only one player, so it always goes to them)
         let toward = if self.ai_clockwise() { 1 } else { self.n() - 1 };
-        self.button = Some(self.cw(crown, toward));
+        self.button = Some(if self.is_solo() { 0 } else { self.cw(crown, toward) });
     }
 
     /// Seat order: the Crown sits last after whoever was Chairman during setup,
@@ -947,11 +1084,15 @@ impl State {
                 .find(|&s| s != crown)
                 .unwrap_or(humans[0]),
         };
-        let other = humans.into_iter().find(|&s| s != first_human).unwrap();
+        let mut ordered = vec![first_human];
+        ordered.extend(humans.into_iter().filter(|&s| s != first_human));
         if self.chairman() == Some(crown) {
-            vec![crown, first_human, other]
+            let mut ring = vec![crown];
+            ring.extend(ordered);
+            ring
         } else {
-            vec![first_human, other, crown]
+            ordered.push(crown);
+            ordered
         }
     }
 
@@ -1005,16 +1146,81 @@ impl State {
             "Seas with >=2 Ships" => count((0..CHINA).filter(|&z| self.ships_in_zone(z) >= 2).count()),
             "Total Company Shares" => self.total_shares(),
             "Crown Treasury" => self.players[crown as usize].cash,
-            "Presidencies with >=2 Crown Writers" => count(
-                self.writers
-                    .iter()
-                    .filter(|w| w.iter().filter(|&&s| s == crown).count() >= 2)
-                    .count(),
-            ),
+            "Presidencies with >=2 Crown Writers" => {
+                if self.rules_v18() {
+                    count((0..3).filter(|&p| {
+                        let p = p as usize;
+                        let in_box =
+                            self.writers[p].iter().filter(|&&s| s == crown).count();
+                        let on_orders = self
+                            .orders
+                            .iter()
+                            .filter(|o| o.writer == Some((crown, p as u8)))
+                            .count();
+                        in_box + on_orders >= 2
+                    }).count())
+                } else {
+                    count(
+                        self.writers
+                            .iter()
+                            .filter(|w| w.iter().filter(|&&s| s == crown).count() >= 2)
+                            .count(),
+                    )
+                }
+            }
             "Crown Commanders" => count(self.armies.iter().filter(|a| a.commander == Some(crown)).count()),
             // player ships off their shipyards (on the map or a firm's charter)
             "Fitted Ships" => count(self.ships.iter().filter(|s| s.loc != ShipLoc::Yard).count()),
             other => panic!("unknown AI climate chart {other}"),
         }
+    }
+}
+
+
+#[cfg(test)]
+mod v18_tests {
+    use super::*;
+
+    #[test]
+    fn crown_writer_climate_counts_writers_on_orders_in_v18() {
+        let mut s = State::new(Config {
+            players: 2,
+            scenario: Scenario::S1710,
+            seed: 1,
+            ..Config::default()
+        })
+        .unwrap();
+        let crown = s.crown.unwrap();
+        s.writers = Default::default();
+        for o in s.orders.iter_mut() {
+            o.writer = None;
+        }
+        s.writers[0].push(crown);
+        assert_eq!(s.climate_value("Presidencies with >=2 Crown Writers"), 0);
+        s.orders[0].writer = Some((crown, 0));
+        assert_eq!(s.climate_value("Presidencies with >=2 Crown Writers"), 1);
+        s.config.version = Some(17);
+        assert_eq!(s.climate_value("Presidencies with >=2 Crown Writers"), 0);
+    }
+
+    #[test]
+    fn seas_climate_counts_the_three_sea_zones_not_china() {
+        let mut s = State::new(Config {
+            players: 2,
+            scenario: Scenario::S1710,
+            seed: 1,
+            ..Config::default()
+        })
+        .unwrap();
+        s.sy_owner = [None; SHIPYARDS];
+        s.company_ships = [0; ZONES];
+        s.extra_ships = [0; ZONES];
+        for sh in s.ships.iter_mut() {
+            sh.loc = ShipLoc::Yard;
+        }
+        s.company_ships[CHINA as usize] = 2;
+        assert_eq!(s.climate_value("Seas with >=2 Ships"), 0);
+        s.company_ships[0] = 2;
+        assert_eq!(s.climate_value("Seas with >=2 Ships"), 1);
     }
 }

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { seatColours } from "../labels.js";
 import { t } from "../protocol.js";
 
@@ -8,8 +8,18 @@ const props = defineProps({ chips: Array, question: String, at: Object, disabled
 const emit = defineEmits(["choose", "close"]);
 const box = ref(null);
 const above = computed(() => props.at.y > 130);
-const style = computed(() => ({ left: Math.max(150, Math.min(window.innerWidth - 150, props.at.x)) + "px", top: props.at.y + "px" }));
-onMounted(() => nextTick(() => box.value?.querySelector("button")?.focus()));
+// The bubble is up to 380px wide and centred on the click; keep it fully inside the viewport.
+const margin = computed(() => Math.min(202, window.innerWidth / 2));
+const style = computed(() => ({ left: Math.max(margin.value, Math.min(window.innerWidth - margin.value, props.at.x)) + "px", top: props.at.y + "px" }));
+let opener = null;
+onMounted(() => {
+	const active = document.activeElement;
+	opener = active && active !== document.body ? active : null;
+	nextTick(() => box.value?.querySelector("button")?.focus());
+});
+onBeforeUnmount(() => {
+	if (opener?.isConnected) opener.focus?.();
+});
 </script>
 
 <template>

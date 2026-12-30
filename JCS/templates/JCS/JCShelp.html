@@ -1,0 +1,181 @@
+{% extends "Lobby/help_shell.html" %}
+{% load static %}
+{% load i18n %}
+{% block title %}{% translate "John Company Help" %} | Online Board Gamers{% endblock title %}
+{% block description %}
+  <meta name="description"
+        content="{% translate "Rules and gameplay help for John Company: Second Edition. Play online for free." %}">
+{% endblock description %}
+{% block page_title %}{% translate "John Company Help" %}{% endblock %}
+{% block content %}
+  <div class="card section" id="overview">
+    <h2>{% translate "Overview" %}</h2>
+    <div class="help-qa">
+      <p>
+        {% blocktranslate trimmed %}
+          John Company: Second Edition is a game for two to six players about the British East India Company.
+          Each player leads a family that uses the Company for personal gain while trying to keep it from
+          collapsing. In a two-player game the Crown plays a third family, controlled by the Crown Handbook.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          A game turn runs through the London Season, Family, Hiring, Company Operation, Bonuses, Revenue,
+          Events in India, Parliament, and Upkeep and Refresh. After the closing turn, Final Scoring awards
+          victory points for power, Company shares, workshops, prizes and the Company failure card.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="rules">
+    <h2>{% translate "Rulebooks" %}</h2>
+    <div class="help-qa">
+      <p>
+        <a class="linkOther"
+           href="https://github.com/DodgerB85/OnlineBoardGamers-Server/blob/main/JCS/John%20Company%20Rules.pdf"
+           target="_blank" rel="noopener">{% translate "John Company Rules (PDF)" %}</a>
+      </p>
+      <p>
+        <a class="linkOther"
+           href="https://github.com/DodgerB85/OnlineBoardGamers-Server/blob/main/JCS/John%20Company%20Solo%20Handbook.pdf"
+           target="_blank" rel="noopener">{% translate "Crown Handbook (PDF)" %}</a>
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          The official rulebook and Crown Handbook are authoritative. The online rules engine follows them,
+          with a few documented interpretations for the Crown's handbook decisions.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="playing-online">
+    <h2>{% translate "Playing online" %}</h2>
+    <div class="help-qa">
+      <p>
+        {% blocktranslate trimmed %}
+          Most decisions are made by clicking what you would touch at the table: a region, an order, a sea zone,
+          an army, an office, a Writers box, a Stock Exchange space, a prize box, a card or a player board.
+          Legal targets are highlighted. Clicking a target either makes the choice immediately or opens a small
+          chooser with the different options at that spot. The instruction above the board says what to do and
+          where; buttons are used for choices with no place on the board, such as Done, Skip or a free amount.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          Choices are previewed before they are saved. Use Undo to take back the last choice, Reset turn to discard
+          all unsaved choices, and End turn when the turn is ready to pass on or must reveal dice or draws.
+          Transfers and requests made from Give / ask… save immediately. While a draft is open, finish or reset it
+          before responding to another player's transfer request.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          The Player Boards below the map show every family's cash, victory points, Company shares, offices,
+          London cards, promises, enterprises and firm charter. Hover or focus a card to inspect it large.
+          History lists every action and result; Replay steps through the game without saving; Rewind restores
+          the previous saved position when available. Chat, Notes and Bug report are in the top menu.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="phases">
+    <h2>{% translate "Phase guide" %}</h2>
+    <div class="help-qa">
+      <b><u>{% translate "London Season" %}</u></b>
+      <p>
+        {% blocktranslate trimmed %}
+          Attrition rolls one die per office card (plus fatigue and the Chairman penalty). Pensioners may retire
+          to a prize box, paying its cost and gaining its victory points. Players who retired take or discard a
+          card from the London Season Display and may peek at facedown blackmail cards there.
+        {% endblocktranslate %}
+      </p>
+      <b><u>{% translate "Family" %}</u></b>
+      <p>
+        {% blocktranslate trimmed %}
+          Each family takes one family action: enlist a writer or officer, buy a luxury, shipyard or workshop, or
+          seek a Company share. An opportunity marker already on the chosen action allows the action twice if you
+          wish; four or more vacant offices allow an optional extra writer. Shares on the Stock Exchange may join
+          the Court when Company Debt is paid down.
+        {% endblocktranslate %}
+      </p>
+      <b><u>{% translate "Firms" %}</u></b>
+      <p>
+        {% blocktranslate trimmed %}
+          In deregulated games players may form firms, invest shares and workshops, fit ships, take over, merge
+          or dissolve firms, and set a firm's secret trade strategy. Managers fill as many orders as possible;
+          firm expenses are paid from the London and India treasuries before dividends.
+        {% endblocktranslate %}
+      </p>
+      <b><u>{% translate "Hiring" %}</u></b>
+      <p>
+        {% blocktranslate trimmed %}
+          Vacant offices are filled in order. Hiring your own family member needs the consent of the other
+          candidates (nepotism), unless a promise is spent. The Chairman is elected with a majority of Company
+          shares, then allocates office funds and may ask for more Company Debt.
+        {% endblocktranslate %}
+      </p>
+      <b><u>{% translate "Company Operation and Events" %}</u></b>
+      <p>
+        {% blocktranslate trimmed %}
+          Company offices act from left to right: the Chairman, Director of Trade and Special Envoy, Manager of
+          Shipping, Military Affairs, Presidents (Trade or Commander), Governors, Governor General and
+          Superintendent of China. Actions use success checks, dice and office treasuries. Storm dice and event
+          tiles then resolve Events in India, including invasions, rebellions and region loss.
+        {% endblocktranslate %}
+      </p>
+      <b><u>{% translate "Parliament, Upkeep and Final Scoring" %}</u></b>
+      <p>
+        {% blocktranslate trimmed %}
+          The Prime Minister chooses a law and a policy on the dial; players vote, use enterprise votes and may
+          form coalitions. A passed law resolves its policy and effects. Upkeep is paid on prizes at the end of
+          the turn, and Final Scoring follows either the last scenario turn or the Company's failure.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="negotiation">
+    <h2>{% translate "Transfers and requests" %}</h2>
+    <div class="help-qa">
+      <p>
+        {% blocktranslate trimmed %}
+          Any seated player can use Give / ask… at any time, including off turn. Immediate transfers offered by
+          the rules are binding. Ask for creates a private request that the recipient can accept or decline; it
+          reserves nothing and does not change the turn. Further transfer rules are in the rulebook under Negotiation.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="practice-crown">
+    <h2>{% translate "Practice games and the Crown" %}</h2>
+    <div class="help-qa">
+      <p>
+        {% blocktranslate trimmed %}
+          A Practice game is a hotseat game on one device where the creator plays every seat, sees every seat's
+          view, may give each shadow seat a display name, and can rewind past private reveals. Practice games are
+          excluded from stats and cannot resign or kick out a seat.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          With two players the Crown occupies a third family. The Crown answers by the Crown Handbook; some of
+          its ties and unlisted choices go to the Player Button holder. Players trade promise cubes and the
+          Player Button with each other and buy Crown favors on the Crown's family board. Choose the Crown's
+          difficulty when creating a two-player game.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="further-help">
+    <h2>{% translate "Further Help" %}</h2>
+    <p>
+      <b>{% translate "For any questions / comments / suggestions, please contact" %}</b>
+      <img id="contactEmailImg" src="{% static 'Lobby/email.png' %}" alt="{% translate "Email Address" %}" width="400" height="30" />
+    </p>
+  </div>
+{% endblock %}

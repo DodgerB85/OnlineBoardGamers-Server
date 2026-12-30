@@ -6,7 +6,7 @@ use crate::data::*;
 use crate::flow::{Chk, Roll};
 use crate::state::*;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) enum BmWindow {
     BeforeFamily,
     Revenue,
@@ -15,8 +15,12 @@ pub(crate) enum BmWindow {
     Envoy,
     /// The seat that just took a scandal from the display may play it at once.
     Display,
+    /// After the Revenue phase: the scandals only (v16 end of Revenue, Parliament, Upkeep).
+    Scandals,
     /// After a Trade or Deploy check: the Connection cards.
     Reroll,
+    /// Resolve a pending card attempt's Man on the Inside window only.
+    Attempt,
 }
 
 impl BmWindow {
@@ -30,14 +34,22 @@ impl BmWindow {
                 "envoy_to_the_mughals",
             ],
             BmWindow::Envoy => &["envoy_to_the_mughals"],
-            BmWindow::Display => &["scandal_on_leadenhall_street", "scandal_in_india"],
+            BmWindow::Display | BmWindow::Scandals => {
+                &["scandal_on_leadenhall_street", "scandal_in_india"]
+            }
             BmWindow::Reroll => &["mercantile_connection", "diplomatic_connection"],
+            BmWindow::Attempt => &[],
         }
     }
 }
 
 impl State {
     fn window_now(&self) -> BmWindow {
+        if self.rules_v16() {
+            if let Some(w) = self.bm_win {
+                return w;
+            }
+        }
         if self.pending_roll.is_some() {
             return BmWindow::Reroll;
         }
@@ -67,6 +79,33 @@ impl State {
             .collect()
     }
 
+    /// The "any time" blackmail window offered in `self.phase` under v16, if any.
+    pub(crate) fn v16_phase_window(&self) -> Option<BmWindow> {
+        use Phase::*;
+        match self.phase {
+            Setup | FinalScoring | Over => None,
+            TurnStart | LondonAttrition | Retire | Prestige => Some(BmWindow::BeforeFamily),
+            Vote => {
+                let parliament = self
+                    .stack
+                    .last()
+                    .is_some_and(|(p, _)| *p == Phase::Parliament);
+                Some(if parliament {
+                    BmWindow::Scandals
+                } else {
+                    BmWindow::BeforeFamily
+                })
+            }
+            Family | NewShares | Firms | FirmStrategy | Operation | Bonuses | Revenue => {
+                Some(BmWindow::Envoy)
+            }
+            Hiring if self.ctx.only.is_none() => Some(BmWindow::Envoy),
+            Hiring => None,
+            Events => Some(BmWindow::AfterRevenue),
+            Parliament | Upkeep => Some(BmWindow::Scandals),
+        }
+    }
+
     /// Offer an "any time" window once per phase and turn. Returns true while a decision is pending.
     pub(crate) fn bm_gate(&mut self, w: BmWindow) -> bool {
         if self.bm_seen.contains(&self.phase) {
@@ -85,6 +124,7 @@ impl State {
         if self.ending.is_some() {
             return false;
         }
+        self.bm_win = Some(w);
         loop {
             if let Some((card, player, target)) = self.bm_attempt {
                 // Man on the Inside may cancel
@@ -220,6 +260,11 @@ impl State {
         self.start_attempt(c, s, x);
     }
 
+    /// v13: a card being played, while Man on the Inside is asked, has left its player's hand.
+    fn being_played(&self, card: u8) -> bool {
+        self.rules_v13() && self.bm_attempt.is_some_and(|(c, _, _)| c == card)
+    }
+
     fn start_attempt(&mut self, c: u8, s: u8, target: u32) {
         self.bm_attempt = Some((c, s, target));
         self.bm_cancel = 0;
@@ -325,7 +370,10 @@ impl State {
                 if !ok_seat(from) || !ok_seat(to) || from == to {
                     return Err(Illegal("bad seat"));
                 }
-                if card >= 10 || self.card_loc[card as usize] != CardLoc::Hand(from) {
+                if card >= 10
+                    || self.card_loc[card as usize] != CardLoc::Hand(from)
+                    || self.being_played(card)
+                {
                     return Err(Illegal("not a facedown blackmail card of the giver"));
                 }
                 if self.has_spouse(to, "esther_summerson") {
@@ -333,11 +381,23 @@ impl State {
                 }
                 self.card_loc[card as usize] = CardLoc::Hand(to);
             }
-            Action::GiveShare { from, to } => {
+            Action::GiveShare { from, to } | Action::GiveImmatureShare { from, to } => {
                 if !ok_seat(from) || !ok_seat(to) || from == to {
                     return Err(Illegal("bad seat"));
                 }
-                self.give_share(from, to)?;
+                self.give_share(from, to, matches!(a, Action::GiveImmatureShare { .. }))?;
+            }
+            Action::GiveFirmShare { from, to, manager } => {
+                if !ok_seat(from) || !ok_seat(to) || from == to {
+                    return Err(Illegal("bad seat"));
+                }
+                if !self.can_give_firm_share(from, to, manager) {
+                    return Err(Illegal("firm share cannot be transferred"));
+                }
+                self.take_piece(to);
+                let shares = &mut self.firms[manager as usize].as_mut().unwrap().shares;
+                let p = shares.iter().position(|&s| s == from).unwrap();
+                shares[p] = to;
             }
             Action::GivePromise {
                 from,
@@ -428,10 +488,47 @@ impl State {
         Ok(())
     }
 
-    fn give_share(&mut self, from: u8, to: u8) -> R {
-        let Some(p) = self.court.iter().position(|&x| x == from) else {
-            return Err(Illegal("no court share to give"));
-        };
+    fn has_gift_share(&self, seat: u8, immature: bool) -> bool {
+        let court = self.court.iter().filter(|&&s| s == seat).count();
+        if immature {
+            self.immature[seat as usize] > 0 && court > 0
+        } else {
+            let unavailable = if self.config.legacy_share_transfers {
+                0
+            } else {
+                self.immature[seat as usize] as usize
+            };
+            court > unavailable
+        }
+    }
+
+    fn can_give_firm_share(&self, from: u8, to: u8, manager: u8) -> bool {
+        if !self.can_take_piece(to)
+            || !self.manager_of(manager).is_some_and(|f| f.shares.contains(&from))
+        {
+            return false;
+        }
+        // Shareholder consent and the negotiated merger returns must keep the agreed owners.
+        if self
+            .dividend
+            .as_ref()
+            .is_some_and(|d| d.manager == manager)
+        {
+            return false;
+        }
+        !self.firm_prop.as_ref().is_some_and(|(a, proposer)| match a {
+            Action::Merge { with } => manager == *proposer || manager == *with,
+            Action::MergeMany { with } => manager == *proposer || with.contains(&manager),
+            Action::Takeover { manager: m } | Action::Dissolve { manager: m } => manager == *m,
+            _ => false,
+        })
+    }
+
+    fn give_share(&mut self, from: u8, to: u8, immature: bool) -> R {
+        if !self.has_gift_share(from, immature) {
+            return Err(Illegal("no matching court share to give"));
+        }
+        let p = self.court.iter().position(|&x| x == from).unwrap();
         if self.support_declared(from) {
             return Err(Illegal("your shares are already counted in this election"));
         }
@@ -444,6 +541,10 @@ impl State {
         // the receiver places a family piece and the giver's piece goes home
         self.take_piece(to);
         self.court[p] = to;
+        if immature {
+            self.immature[from as usize] -= 1;
+            self.immature[to as usize] += 1;
+        }
         Ok(())
     }
 
@@ -483,17 +584,31 @@ impl State {
         if seat == crown || seat >= self.n() {
             return None;
         }
-        let gain = |printed: u8| Some(printed.min(self.cubes[crown as usize]) as i8);
+        let gain = |printed: u8| {
+            let available = self.cubes[crown as usize];
+            // v18 handbook: with 0 cubes available a gain of 0 is not an offer
+            if self.rules_v18() && available == 0 {
+                None
+            } else {
+                Some(printed.min(available) as i8)
+            }
+        };
         let pay = |cost: u8| (self.cubes[seat as usize] >= cost).then_some(-(cost as i8));
         let by_climate = |cubes: [u8; 5]| cubes[self.climate as usize];
         let crown_majority = 2 * self.shares_of(crown) > self.total_shares();
         let may_own_share = |s: u8| !self.has_spouse(s, "joseph_sedley") && self.can_take_piece(s);
-        let may_give_share = |s: u8| self.court.contains(&s) && !self.support_declared(s);
+        let may_give_share = |s: u8, immature| {
+            self.has_gift_share(s, immature) && !self.support_declared(s)
+        };
         match trade {
             Trade::Pound if hiring && crown_majority && self.players[seat as usize].cash > 0 => {
                 gain(1)
             }
-            Trade::GiveShare if hiring && may_give_share(seat) && may_own_share(crown) => {
+            Trade::GiveShare | Trade::GiveImmatureShare
+                if hiring
+                    && may_give_share(seat, trade == Trade::GiveImmatureShare)
+                    && may_own_share(crown) =>
+            {
                 // bull: the Crown gives 2; any other climate: you pay
                 if self.climate == BULL {
                     gain(2)
@@ -501,7 +616,11 @@ impl State {
                     pay(by_climate([0, 3, 3, 4, 4]))
                 }
             }
-            Trade::TakeShare if hiring && may_give_share(crown) && may_own_share(seat) => {
+            Trade::TakeShare | Trade::TakeImmatureShare
+                if hiring
+                    && may_give_share(crown, trade == Trade::TakeImmatureShare)
+                    && may_own_share(seat) =>
+            {
                 pay(by_climate([6, 4, 4, 3, 3]))
             }
             _ if !board => None,
@@ -555,8 +674,10 @@ impl State {
                 self.players[seat as usize].cash -= 1;
                 self.players[crown as usize].cash += 1;
             }
-            Trade::GiveShare => self.give_share(seat, crown)?,
-            Trade::TakeShare => self.give_share(crown, seat)?,
+            Trade::GiveShare => self.give_share(seat, crown, false)?,
+            Trade::GiveImmatureShare => self.give_share(seat, crown, true)?,
+            Trade::TakeShare => self.give_share(crown, seat, false)?,
+            Trade::TakeImmatureShare => self.give_share(crown, seat, true)?,
         }
         let (from, to) = if cubes > 0 {
             (crown, seat)
@@ -606,6 +727,7 @@ impl State {
             let blackmail_ok = !self.has_spouse(to, "esther_summerson");
             for card in (0..10u8)
                 .filter(|&c| blackmail_ok && self.card_loc[c as usize] == CardLoc::Hand(seat))
+                .filter(|&c| !self.being_played(c))
             {
                 v.push(Action::GiveBlackmail {
                     from: seat,
@@ -616,8 +738,16 @@ impl State {
             let share_ok = !self.has_spouse(to, "joseph_sedley")
                 && self.can_take_piece(to)
                 && !self.support_declared(seat);
-            if self.court.contains(&seat) && share_ok {
+            if self.has_gift_share(seat, false) && share_ok {
                 v.push(Action::GiveShare { from: seat, to });
+            }
+            if self.has_gift_share(seat, true) && share_ok {
+                v.push(Action::GiveImmatureShare { from: seat, to });
+            }
+            for manager in 0..self.n() {
+                if self.can_give_firm_share(seat, to, manager) {
+                    v.push(Action::GiveFirmShare { from: seat, to, manager });
+                }
             }
             for g in 0..self.n() {
                 for kind in 0..5u8 {
@@ -650,7 +780,9 @@ impl State {
                 Trade::Cash,
                 Trade::Pound,
                 Trade::GiveShare,
+                Trade::GiveImmatureShare,
                 Trade::TakeShare,
+                Trade::TakeImmatureShare,
             ]);
             for (g, row) in self.promises.iter().enumerate() {
                 for kind in (0..5).filter(|&k| row[k] == seat) {
@@ -818,6 +950,24 @@ mod tests {
                 .iter()
                 .any(|a| matches!(a, Action::CrownTrade { .. }))
         );
+    }
+
+    #[test]
+    fn zero_crown_cubes_offer_no_zero_gain_crown_trade() {
+        let mut s = crown_game(Difficulty::Normal);
+        s.players[0].cash = 3;
+        s.cubes = vec![4, 4, 0];
+        assert_eq!(s.trade_cubes(0, Trade::Cash), None, "v18: zero cubes, no zero-gain offer");
+        assert!(!s.legal_transfers(0).iter().any(|a| matches!(
+            a,
+            Action::CrownTrade { trade: Trade::Cash, .. }
+        )));
+        s.config.version = Some(17);
+        assert_eq!(s.trade_cubes(0, Trade::Cash), Some(0), "legacy keeps the 0-gain trade");
+        assert!(s.legal_transfers(0).iter().any(|a| matches!(
+            a,
+            Action::CrownTrade { trade: Trade::Cash, cubes: 0, .. }
+        )));
     }
 
     #[test]
@@ -1049,5 +1199,213 @@ mod tests {
         } else {
             BmWindow::Envoy
         }
+    }
+
+    fn clean_with_card(card: &str) -> State {
+        let mut s = game();
+        s.card_loc = [CardLoc::Deck; LONDON_CARDS];
+        s.card_loc[data().card_ix(card)] = CardLoc::Hand(0);
+        s.display.clear();
+        s.bm_seen.clear();
+        s.bm_win = None;
+        s.ctx = Ctx::default();
+        s.stack.clear();
+        s
+    }
+
+    #[test]
+    fn v16_windows_cover_every_phase_the_cards_name() {
+        let ear = data().card_ix("the_prime_ministers_ear") as u8;
+        let envoy = data().card_ix("envoy_to_the_mughals") as u8;
+        let scandal = data().card_ix("scandal_on_leadenhall_street") as u8;
+
+        // Ear: anytime on a turn before the Family phase.
+        for phase in [
+            Phase::TurnStart,
+            Phase::LondonAttrition,
+            Phase::Retire,
+            Phase::Prestige,
+        ] {
+            let mut s = clean_with_card("the_prime_ministers_ear");
+            s.phase = phase;
+            let w = s.v16_phase_window().unwrap();
+            assert!(s.playable(0, w).contains(&ear), "Ear in {phase:?}");
+        }
+        for phase in [
+            Phase::Family,
+            Phase::NewShares,
+            Phase::Firms,
+            Phase::FirmStrategy,
+            Phase::Hiring,
+            Phase::Operation,
+            Phase::Bonuses,
+            Phase::Revenue,
+            Phase::Events,
+            Phase::Parliament,
+            Phase::Upkeep,
+        ] {
+            let mut s = clean_with_card("the_prime_ministers_ear");
+            s.phase = phase;
+            let w = s.v16_phase_window().unwrap();
+            assert!(!s.playable(0, w).contains(&ear), "no Ear in {phase:?}");
+        }
+
+        // Envoy: anytime on a turn before the Events in India phase.
+        for phase in [
+            Phase::TurnStart,
+            Phase::LondonAttrition,
+            Phase::Retire,
+            Phase::Prestige,
+            Phase::Family,
+            Phase::NewShares,
+            Phase::Firms,
+            Phase::FirmStrategy,
+            Phase::Hiring,
+            Phase::Operation,
+            Phase::Bonuses,
+            Phase::Revenue,
+            Phase::Events,
+        ] {
+            let mut s = clean_with_card("envoy_to_the_mughals");
+            s.phase = phase;
+            let w = s.v16_phase_window().unwrap();
+            assert!(s.playable(0, w).contains(&envoy), "Envoy in {phase:?}");
+        }
+        for phase in [Phase::Parliament, Phase::Upkeep] {
+            let mut s = clean_with_card("envoy_to_the_mughals");
+            s.phase = phase;
+            let w = s.v16_phase_window().unwrap();
+            assert!(!s.playable(0, w).contains(&envoy), "no Envoy in {phase:?}");
+        }
+
+        // Scandals: only after the Revenue phase (or when taken from the display).
+        for phase in [Phase::Events, Phase::Parliament, Phase::Upkeep] {
+            let mut s = clean_with_card("scandal_on_leadenhall_street");
+            s.phase = phase;
+            let w = s.v16_phase_window().unwrap();
+            assert!(s.playable(0, w).contains(&scandal), "Scandal in {phase:?}");
+        }
+        for phase in [
+            Phase::TurnStart,
+            Phase::LondonAttrition,
+            Phase::Retire,
+            Phase::Prestige,
+            Phase::Family,
+            Phase::NewShares,
+            Phase::Firms,
+            Phase::FirmStrategy,
+            Phase::Hiring,
+            Phase::Operation,
+            Phase::Bonuses,
+            Phase::Revenue,
+        ] {
+            let mut s = clean_with_card("scandal_on_leadenhall_street");
+            s.phase = phase;
+            let w = s.v16_phase_window().unwrap();
+            assert!(!s.playable(0, w).contains(&scandal), "no Scandal in {phase:?}");
+        }
+
+        // The vote pushed from Parliament is after Revenue; the turn-start vote is before Family.
+        let mut s = clean_with_card("scandal_on_leadenhall_street");
+        s.phase = Phase::Vote;
+        s.stack = vec![(Phase::Parliament, Ctx::default())];
+        let w = s.v16_phase_window().unwrap();
+        assert!(s.playable(0, w).contains(&scandal));
+        let mut s = clean_with_card("the_prime_ministers_ear");
+        s.phase = Phase::Vote;
+        s.stack = vec![(Phase::TurnStart, Ctx::default())];
+        let w = s.v16_phase_window().unwrap();
+        assert!(s.playable(0, w).contains(&ear));
+
+        // Special China hiring during Parliament is not a turn phase before Events.
+        let mut s = clean_with_card("envoy_to_the_mughals");
+        s.phase = Phase::Hiring;
+        s.ctx.only = Some(Office::China);
+        assert!(s.v16_phase_window().is_none());
+    }
+
+    #[test]
+    fn missing_phase_gates_offer_the_card_before_the_phase_decision() {
+        let envoy = data().card_ix("envoy_to_the_mughals") as u8;
+        let scandal = data().card_ix("scandal_on_leadenhall_street") as u8;
+        for phase in [
+            Phase::LondonAttrition,
+            Phase::Family,
+            Phase::NewShares,
+            Phase::Firms,
+            Phase::FirmStrategy,
+            Phase::Hiring,
+            Phase::Operation,
+            Phase::Bonuses,
+            Phase::Revenue,
+            Phase::Events,
+        ] {
+            let mut s = clean_with_card("envoy_to_the_mughals");
+            s.phase = phase;
+            s.decision = Decision { seat: None, kind: Kind::Over, proxy: None };
+            s.advance();
+            assert_eq!(
+                (s.decision.seat, s.decision.kind),
+                (Some(0), Kind::BlackmailWindow),
+                "Envoy offered in {phase:?}"
+            );
+            assert!(
+                s.legal_actions().contains(&Action::Play(envoy)),
+                "Envoy playable in {phase:?}"
+            );
+        }
+        for phase in [Phase::Events, Phase::Parliament, Phase::Upkeep] {
+            let mut s = clean_with_card("scandal_on_leadenhall_street");
+            s.phase = phase;
+            s.decision = Decision { seat: None, kind: Kind::Over, proxy: None };
+            s.advance();
+            assert_eq!(
+                (s.decision.seat, s.decision.kind),
+                (Some(0), Kind::BlackmailWindow),
+                "Scandal offered in {phase:?}"
+            );
+            assert!(s.legal_actions().contains(&Action::Play(scandal)));
+        }
+    }
+
+    #[test]
+    fn declining_in_one_phase_still_offers_the_card_in_a_later_phase() {
+        let mut s = clean_with_card("the_prime_ministers_ear");
+        s.phase = Phase::LondonAttrition;
+        assert!(s.bm_gate(BmWindow::BeforeFamily));
+        assert_eq!((s.decision.seat, s.decision.kind), (Some(0), Kind::BlackmailWindow));
+        s.do_blackmail_window(Action::Done);
+        assert!(!s.bm_gate(BmWindow::BeforeFamily), "not asked twice in one phase");
+        assert!(s.bm_seen.contains(&Phase::LondonAttrition));
+        s.phase = Phase::Retire;
+        assert!(s.bm_gate(BmWindow::BeforeFamily), "still asked later in the turn");
+        assert_eq!(s.decision.kind, Kind::BlackmailWindow);
+    }
+
+    #[test]
+    fn legacy_v15_saves_keep_the_old_narrower_phase_gates() {
+        // New phase gates do not run: London Attrition goes straight to the Family phase pick.
+        let mut s = clean_with_card("envoy_to_the_mughals");
+        s.config.version = Some(15);
+        s.phase = Phase::LondonAttrition;
+        s.decision = Decision { seat: None, kind: Kind::Over, proxy: None };
+        s.advance();
+        assert_eq!(s.decision.kind, Kind::FamilyPick);
+        // A scandal is not offered in Parliament under v15.
+        let mut s = clean_with_card("scandal_on_leadenhall_street");
+        s.config.version = Some(15);
+        s.phase = Phase::Parliament;
+        s.decision = Decision { seat: None, kind: Kind::Over, proxy: None };
+        s.advance();
+        assert_ne!(s.decision.kind, Kind::BlackmailWindow);
+        // Existing windows still work for older saves.
+        let mut s = clean_with_card("the_prime_ministers_ear");
+        s.config.version = Some(15);
+        s.phase = Phase::Retire;
+        s.ctx = Ctx::default();
+        s.decision = Decision { seat: None, kind: Kind::Over, proxy: None };
+        s.advance();
+        assert_eq!(s.decision.kind, Kind::BlackmailWindow);
+        assert_eq!(s.decision.seat, Some(0));
     }
 }

@@ -31,7 +31,8 @@ impl State {
             FamilyExtra => self.legal_family_extra(),
             Hire => self.legal_hire(),
             HirePreference => self.legal_hire_preference(),
-            HireConsent | HirePromise => vec![Action::Yes, Action::No],
+            HireConsent => self.legal_hire_consent(),
+            HirePromise | StockBrokerConsent => vec![Action::Yes, Action::No],
             ChairmanSupport => self.legal_chairman_support(),
             ChairmanPick => self.legal_chairman_pick(),
             ChairmanDebt => self.legal_chairman_debt(),
@@ -79,8 +80,11 @@ impl State {
             TakePiece => self.legal_take_piece(),
             DefenceChoice => self.legal_defence_choice(),
             FirmDividend => self.legal_firm_dividend(),
+            FirmDividendForgo => self.legal_firm_dividend_forgo(),
+            FirmDividendConsent => self.legal_firm_dividend_consent(),
             FirmPayFrom => self.legal_firm_pay_from(),
             MergeDrop => self.legal_merge_drop(),
+            MergePrimary => self.legal_merge_primary(),
             BlackmailWindow => self.legal_blackmail_window(),
             BlackmailCancel => self.legal_blackmail_cancel(),
             Vote => self.legal_vote(),
@@ -106,6 +110,8 @@ impl State {
                 | Action::GiveEnterprise { .. }
                 | Action::GiveBlackmail { .. }
                 | Action::GiveShare { .. }
+                | Action::GiveImmatureShare { .. }
+                | Action::GiveFirmShare { .. }
                 | Action::GivePromise { .. }
                 | Action::CallPromise { .. }
                 | Action::GiveCubes { .. }
@@ -127,6 +133,8 @@ impl State {
                 | Action::GiveEnterprise { from, .. }
                 | Action::GiveBlackmail { from, .. }
                 | Action::GiveShare { from, .. }
+                | Action::GiveImmatureShare { from, .. }
+                | Action::GiveFirmShare { from, .. }
                 | Action::GivePromise { from, .. }
                 | Action::GiveCubes { from, .. }
                 | Action::GiveButton { from, .. }
@@ -169,7 +177,7 @@ impl State {
         Ok(s)
     }
 
-    /// A viewer names a facedown display card by `OPAQUE + slot`.
+    /// A viewer names a facedown display/setup card by `OPAQUE + slot`.
     fn resolve_opaque(&self, a: &Action) -> Action {
         let real = |c: u8| match c.checked_sub(OPAQUE) {
             Some(slot) => self.display.get(slot as usize).copied().unwrap_or(c),
@@ -178,6 +186,14 @@ impl State {
         match *a {
             Action::TakeCard(c) => Action::TakeCard(real(c)),
             Action::DiscardCard(c) => Action::DiscardCard(real(c)),
+            Action::Card(c) if c >= OPAQUE && self.decision.kind == Kind::SetupDraft => {
+                let slot = (c - OPAQUE) as usize;
+                self.draft
+                    .as_ref()
+                    .and_then(|d| d.drawn.get(slot))
+                    .map(|&c| Action::Card(c as u8))
+                    .unwrap_or(Action::Card(c))
+            }
             _ => a.clone(),
         }
     }
@@ -202,6 +218,7 @@ impl State {
             HirePreference => self.do_hire_preference(a),
             HireConsent => self.do_hire_consent(a),
             HirePromise => self.do_hire_promise(a),
+            StockBrokerConsent => self.do_stock_broker_consent(a),
             ChairmanSupport => self.do_chairman_support(a),
             ChairmanPick => self.do_chairman_pick(a),
             ChairmanDebt => self.do_chairman_debt(a),
@@ -249,8 +266,11 @@ impl State {
             TakePiece => self.do_take_piece(a),
             DefenceChoice => self.do_defence_choice(a),
             FirmDividend => self.do_firm_dividend(a),
+            FirmDividendForgo => self.do_firm_dividend_forgo(a),
+            FirmDividendConsent => self.do_firm_dividend_consent(a),
             FirmPayFrom => self.do_firm_pay_from(a),
             MergeDrop => self.do_merge_drop(a),
+            MergePrimary => self.do_merge_primary(a),
             BlackmailWindow => self.do_blackmail_window(a),
             BlackmailCancel => self.do_blackmail_cancel(a),
             Vote => self.do_vote(a),
@@ -277,11 +297,17 @@ impl State {
         let mut v = self.clone();
         v.rng = 0;
         v.config.seed = 0;
-        // other managers' strategy cards stay facedown until revealed
+        let bids_revealed = self.firms.iter().flatten().all(|f| f.strategy.is_some());
+        // Bids stay sealed until every manager commits; cards until their Presidency acts.
         for (m, f) in v.firms.iter_mut().enumerate() {
             if let Some(st) = f.as_mut().and_then(|f| f.strategy.as_mut()) {
-                if !st.revealed && Some(m as u8) != seat {
-                    st.zone = Some(255);
+                if Some(m as u8) != seat {
+                    if !st.revealed {
+                        st.zone = Some(255);
+                    }
+                    if !bids_revealed {
+                        st.cash = 0;
+                    }
                 }
             }
         }
@@ -290,7 +316,7 @@ impl State {
             d.fill(255);
         }
         v.ai_deck.fill(255);
-        // 2-player draft: a player sees only their own drawn and dealt setup cards
+        // Setup draft: a player sees only their own hand, drawn and dealt setup cards
         if let Some(draft) = v.draft.as_mut() {
             draft.pool.fill(255);
             if self.decision.seat != seat {
@@ -301,12 +327,23 @@ impl State {
                     *card = 255;
                 }
             }
+            for (owner, hand) in draft.hands.iter_mut().enumerate() {
+                if Some(owner as u8) != seat {
+                    hand.fill(255);
+                }
+            }
         }
-        // "Take my London card": its holder may peek at the display blackmail
+        // "Take my London card": its holder, and the actor choosing a Prestige card, may peek
+        // at the display blackmail.
         let peek = seat.is_some_and(|s| {
             (self.decision.kind == Kind::LondonPromise && self.decision.seat == Some(s))
+                || (self.decision.kind == Kind::Prestige && self.decision.seat == Some(s))
                 || (self.phase == Phase::Prestige && self.ctx.n == s as u32 + 1)
         });
+        // the card whose target is being chosen can still be taken back unplayed
+        if self.decision.seat != seat {
+            v.bm_card = None;
+        }
         v.bm_counts = vec![0; self.players.len()];
         for i in 0..10 {
             if let CardLoc::Hand(o) = v.card_loc[i] {
@@ -322,6 +359,10 @@ impl State {
             if *c < 10 && !peek {
                 *c = OPAQUE + slot as u8;
             }
+        }
+        // The display-blackmail cursor must not tell other viewers which card was just taken.
+        if self.phase == Phase::Prestige && (seat.is_none() || seat != self.decision.seat) {
+            v.ctx.k = 0;
         }
         v
     }

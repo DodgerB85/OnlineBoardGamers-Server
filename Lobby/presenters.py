@@ -4436,6 +4436,35 @@ class PPFpresenter(GamePresenter):
 
 
 class JCSpresenter(GamePresenter):
+    def _crown_seat(self):
+        if self.gameObj.maxPlayers == 1:
+            return rfJCS.SOLO_CROWN_SEAT
+        if self.gameObj.maxPlayers == 2:
+            return rfJCS.CROWN_SEAT
+        return None
+
+    def _crown_representative_seat(self):
+        """The human seat to show when the engine reports the Crown's seat as acting."""
+        fallback_gp = self.gameObj.players.order_by("seat_order").first()
+        fallback = fallback_gp.seat_order if fallback_gp else 0
+        if self.gameObj.maxPlayers == 2 and self.gameObj.gameData:
+            from JCS import gameplay, rules_engine
+            try:
+                state = rules_engine.load(self.gameObj.gameData)
+                button = rules_engine.run(state, -1)["view"].get("button")
+                if isinstance(button, int) and self.gameObj.players.filter(seat_order=button).exists():
+                    return button
+            except (rules_engine.EngineError, KeyError, TypeError):
+                pass
+        return fallback
+
+    def namesForSeats(self, seats, fallback=None):
+        crown = self._crown_seat()
+        if crown is not None and isinstance(seats, list) and crown in seats:
+            substitute = self._crown_representative_seat()
+            seats = [substitute if seat == crown else seat for seat in seats]
+        return super().namesForSeats(seats, fallback)
+
     def startGame(self, request):
         from Lobby.models import GamePlayer
 
@@ -4481,8 +4510,9 @@ class JCSpresenter(GamePresenter):
 
         winner_usernames = self.winnerNamesForSeats(winnerSeats, _winnerUsernames)
         self.markWinnerNames(winner_usernames)
-        # 2 players: the Crown's seat has no player; when the Crown wins, the players place from 2nd
-        crown_won = self.gameObj.maxPlayers == 2 and winnerSeats == [rfJCS.CROWN_SEAT]
+        # 1/2 players: the Crown's seat has no player; when the Crown wins, the players place from 2nd
+        crown_seat = self._crown_seat()
+        crown_won = crown_seat is not None and winnerSeats == [crown_seat]
 
         self.gameObj.save()
         self.markPlayersPendingFinish(request)

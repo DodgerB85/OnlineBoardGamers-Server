@@ -37,6 +37,12 @@ impl State {
                     if self.firms_reveal(p) {
                         return false; // `ph_operation` runs the Connection window, then calls again
                     }
+                    // Firms fill after the Commander and Governors when the Company does not
+                    // trade (vacant Presidency, skipped Trade, failed Trade, or catastrophe).
+                    // A successful Trade sets this false and queues firms with the Company.
+                    if self.rules_v13() {
+                        self.ctx.flag2 = true;
+                    }
                     let mut pos: Vec<u32> = vec![];
                     if self.president_seat(p).is_some() {
                         pos.push(TRADE);
@@ -75,6 +81,23 @@ impl State {
                         (1, _) | (_, None) => {
                             let pos = self.ctx.pos.remove(0);
                             self.start_pos(pos, p);
+                        }
+                        // v15: a Crown Chairman covering a vacant Presidency has no handbook
+                        // priority; the Button holder makes the free choice (Clarifications).
+                        (_, Some(d))
+                            if self.rules_v15()
+                                && self.president_seat(p).is_none()
+                                && Some(d) == self.crown
+                                && self.button.is_some() =>
+                        {
+                            let choices = self.legal_pres_order();
+                            self.decision = Decision {
+                                seat: self.button,
+                                kind: Kind::PresOrder,
+                                proxy: self.crown,
+                            };
+                            self.crown_tie = choices;
+                            return true;
                         }
                         (_, Some(d)) => {
                             self.decide(d, Kind::PresOrder);
@@ -149,6 +172,13 @@ impl State {
                 }
                 // ---- Commander
                 20 => {
+                    if let Some(next) = self.ctx.ally_queue.first().copied() {
+                        self.ctx.ally_queue.remove(0);
+                        if self.legal_ally_buy().contains(&Action::BuyAlly(next)) {
+                            self.do_ally_buy(Action::BuyAlly(next));
+                        }
+                        continue;
+                    }
                     let c = self.armies[p as usize].commander.unwrap();
                     if self.legal_ally_buy().len() > 1 {
                         self.decide(c, Kind::AllyBuy);
@@ -207,6 +237,10 @@ impl State {
                         let q = self.firm_queue(p);
                         if !q.is_empty() {
                             self.ctx.queue = q;
+                            self.ctx.amounts.clear();
+                            self.ctx.cards.clear();
+                            self.ctx.cur = 0;
+                            self.ctx.flag = false;
                             self.ctx.j = 12;
                             continue;
                         }
@@ -233,7 +267,10 @@ impl State {
                 self.ctx.list.clear();
                 self.ctx.j = 10;
             }
-            COMMANDER => self.ctx.j = 20,
+            COMMANDER => {
+                self.ctx.ally_queue.clear();
+                self.ctx.j = 20;
+            }
             r => {
                 self.ctx.target = r as u8;
                 self.ctx.pool = self.governor_pool(r as u8);
@@ -287,7 +324,7 @@ impl State {
         !self.orders[hp].closed && self.order_empty_for_company(hp)
     }
 
-    fn order_empty_for_company(&self, o: usize) -> bool {
+    pub(crate) fn order_empty_for_company(&self, o: usize) -> bool {
         self.orders[o].writer.is_none() && self.orders[o].filled != 1
     }
 
@@ -325,8 +362,44 @@ impl State {
         seen
     }
 
+    /// Orders fillable by a single Trade with `max_orders` ships: a connected path of open,
+    /// company-empty orders starting at the home port, at most one order per ship.
+    fn reachable_within(&self, p: u8, declared: &[u32], max_orders: u32) -> Vec<usize> {
+        let home = PRES_REGION[p as usize];
+        let hp = data().home_port(home).unwrap();
+        let allowed = |r: u8| r == home || declared.contains(&(r as u32));
+        let mut seen: Vec<usize> = vec![];
+        if max_orders == 0 || self.orders[hp].closed || !self.order_empty_for_company(hp) {
+            return seen;
+        }
+        // breadth first, so every order is reached by its shortest path
+        let mut queue = std::collections::VecDeque::from([(hp, 1u32)]);
+        while let Some((o, depth)) = queue.pop_front() {
+            if seen.contains(&o) {
+                continue;
+            }
+            seen.push(o);
+            if depth >= max_orders {
+                continue;
+            }
+            for &c in &data().orders[o].conn {
+                let c = c as usize;
+                let r = data().orders[c].region;
+                if !seen.contains(&c)
+                    && allowed(r)
+                    && !self.orders[c].closed
+                    && self.order_empty_for_company(c)
+                {
+                    queue.push_back((c, depth + 1));
+                }
+            }
+        }
+        seen
+    }
+
     fn trade_regions_ok(&self, p: u8) -> Vec<u8> {
         let home = PRES_REGION[p as usize];
+        let max_orders = self.ships_in_zone(p);
         (0..REGIONS as u8)
             .filter(|&r| r != home && !PRES_REGION.contains(&r))
             .filter(|&r| {
@@ -334,9 +407,12 @@ impl State {
                 if !d.contains(&(r as u32)) {
                     d.push(r as u32);
                 }
-                self.reachable(p, &d)
-                    .iter()
-                    .any(|&o| data().orders[o].region == r)
+                let seen = if self.rules_v13() {
+                    self.reachable_within(p, &d, max_orders)
+                } else {
+                    self.reachable(p, &d)
+                };
+                seen.iter().any(|&o| data().orders[o].region == r)
             })
             .collect()
     }
@@ -757,7 +833,11 @@ impl State {
     }
 
     pub(crate) fn legal_deploy_exhaust(&self) -> Vec<Action> {
-        let mut v = vec![Action::Done];
+        let mut v = if self.rules_v14() && self.ctx.cur > 0 {
+            vec![]
+        } else {
+            vec![Action::Done]
+        };
         let mut units = self.ready_units(self.pres_in_progress());
         units.dedup();
         v.extend(units.into_iter().map(Action::Exhaust));
@@ -798,7 +878,15 @@ impl State {
                 self.ctx.cur += data().allies[i as usize].strength;
             }
             Action::Roll => self.deploy_roll(p),
-            _ => self.ctx.j = 1,
+            _ => {
+                if self.rules_v13() {
+                    self.ctx.cur = 0;
+                    self.ctx.amounts.clear();
+                    self.ctx.used_other = 0;
+                    self.ctx.survivors.clear();
+                }
+                self.ctx.j = 1;
+            }
         }
     }
 
@@ -847,7 +935,8 @@ impl State {
         // 3. check for losses after every attempt, whatever its result
         self.deploy_losses(p);
         match kind {
-            // the Crown looks for a target again; a player may retry this one
+            // retry the same target or choose another Deploy action.
+            Chk::Failure if self.rules_v13() => self.ctx.j = 22,
             Chk::Failure if Some(cmd) == self.crown => self.ctx.j = 22,
             Chk::Failure => {}
             Chk::Catastrophe => {
@@ -920,6 +1009,9 @@ impl State {
         if self.regions[r as usize].ctrl.is_none() {
             self.regions[r as usize].ctrl = Some(p);
             self.regions[r as usize].loot_up = false;
+            if self.rules_v18() && !self.gov_order.contains(&r) {
+                self.gov_order.push(r);
+            }
             if !self.in_play(Office::GovernorGeneral) {
                 self.offices[Office::Governor(r).ix()].in_play = true;
             }
@@ -1026,7 +1118,9 @@ impl State {
             Action::Tax { to_company: true },
             Action::Tax { to_company: false },
         ];
-        if self.total_ship_pieces() < SHIP_PIECES {
+        if self.total_ship_pieces() < SHIP_PIECES
+            || (self.rules_v14() && self.regions[self.ctx.target as usize].ship)
+        {
             v.push(Action::BuildShip);
         }
         if self.regiments_in_play() < REGIMENTS as u32 {
@@ -1130,5 +1224,114 @@ mod tests {
         assert_ne!(s.decision.kind, Kind::PresOrder);
         assert_ne!(s.decision.kind, Kind::TradeDeclare);
         assert_ne!(s.decision.kind, Kind::DeployTarget);
+    }
+}
+
+#[cfg(test)]
+mod audit_tests {
+    use super::*;
+
+    #[test]
+    fn deploy_records_gov_order_when_regions_become_controlled() {
+        let mut s = State::new(Config {
+            players: 3,
+            scenario: Scenario::S1710,
+            seed: 3,
+            ..Config::default()
+        })
+        .unwrap();
+        for r in s.regions.iter_mut() {
+            r.ctrl = None;
+            r.tower = 1;
+            r.flag = None;
+            r.loot_up = false;
+        }
+        s.gov_order.clear();
+        s.offices[Office::President(1).ix()].holder = Some(0);
+        s.armies[1].commander = Some(0);
+        s.ctx = Ctx::default();
+        s.deploy_success(1, MYSORE, 0);
+        s.deploy_success(1, MADRAS, 0);
+        assert_eq!(s.gov_order, vec![MYSORE, MADRAS]);
+        assert_eq!(s.regions[MYSORE as usize].ctrl, Some(1));
+    }
+
+    #[test]
+    fn failed_deploy_returns_to_target_selection() {
+        let mut s = State::new(Config {
+            players: 3,
+            scenario: Scenario::S1710,
+            seed: 3,
+            ..Config::default()
+        })
+        .unwrap();
+        for r in s.regions.iter_mut() {
+            r.ctrl = None;
+            r.tower = 0;
+            r.flag = None;
+        }
+        s.cap = [None; 3];
+        s.ctx = Ctx::default();
+        s.ctx.i = 5; // Madras
+        s.ctx.j = 23;
+        s.ctx.target = MYSORE;
+        s.offices[Office::President(1).ix()].holder = Some(0);
+        s.armies[1].commander = Some(0);
+        s.armies[1].officers = vec![(0, false), (0, false)];
+        s.deploy_result(1, crate::flow::Chk::Failure);
+        assert_eq!(s.ctx.j, 22, "failure allows choosing the same or another target");
+    }
+}
+
+#[cfg(test)]
+mod v15_audit_tests {
+    use super::*;
+
+    #[test]
+    fn vacant_presidency_with_crown_chairman_gives_the_button_holder_the_order_choice() {
+        let mut s = State::new(Config {
+            players: 2,
+            scenario: Scenario::S1710,
+            seed: 3,
+            ..Config::default()
+        })
+        .unwrap();
+        let crown = s.crown.unwrap();
+        s.offices[Office::Chairman.ix()].holder = Some(crown);
+        s.armies[0].commander = Some(0);
+        s.regions[BOMBAY as usize].ctrl = Some(0);
+        s.offices[Office::Governor(BOMBAY).ix()].holder = Some(1);
+        s.button = Some(0);
+        s.phase = Phase::Operation;
+        s.ctx = Ctx { i: 4, j: 1, pos: vec![COMMANDER, BOMBAY as u32], ..Ctx::default() };
+        assert!(s.op_presidency(0));
+        assert_eq!(s.decision.kind, Kind::PresOrder);
+        assert_eq!((s.decision.seat, s.decision.proxy), (Some(0), Some(crown)));
+        assert_eq!(s.legal_actions().len(), 2);
+        let chosen = s.legal_actions()[0].clone();
+        s = s.apply(0, &chosen).unwrap();
+        assert_eq!(s.button, Some(1), "the Button passed after the free choice");
+    }
+}
+
+#[cfg(test)]
+mod v14_audit_tests {
+    use super::*;
+
+    #[test]
+    fn administer_completes_a_partial_ship_when_the_pool_is_full() {
+        let mut s = State::new(Config {
+            players: 3,
+            scenario: Scenario::S1813,
+            seed: 1,
+            ..Config::default()
+        })
+        .unwrap();
+        s.company_ships = [0; ZONES];
+        s.company_ships[0] = SHIP_PIECES as u8 - 1;
+        s.regions[2].ship = true;
+        s.ctx.target = 2;
+        assert_eq!(s.total_ship_pieces(), SHIP_PIECES);
+        assert!(s.legal_administer_choose().contains(&Action::BuildShip));
     }
 }

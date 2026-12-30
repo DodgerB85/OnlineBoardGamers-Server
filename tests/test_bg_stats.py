@@ -27,6 +27,7 @@ GAME_TEMPLATES = [
     "DDL/templates/DDL/showDDLgame.html",
     "LBR/templates/LBR/showLBRgame.html",
     "PPF/templates/PPF/showPPFgame.html",
+    "JCS/templates/JCS/showJCSgame.html",
 ]
 
 GAME_BG_STATS_COMPONENTS = [
@@ -40,6 +41,7 @@ GAME_BG_STATS_COMPONENTS = [
     "KFW/vueKFW/src/components/MainArea.vue",
     "LBR/vueLBR/src/components/GameOverPanel.vue",
     "PPF/vuePPF/src/components/GameOverPanel.vue",
+    "JCS/vueJCS/src/components/GameOverPanel.vue",
     "RNB/vueRNB/src/components/ActionArea.vue",
     "ROW/vueROW/src/components/EndedDialog.vue",
     "TGZ/vueTGZ/src/components/ActionArea.vue",
