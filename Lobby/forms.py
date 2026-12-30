@@ -12,7 +12,7 @@ from django.utils.translation import gettext_lazy
 
 from Lobby.sharedFunctions.constants import RESERVED_USERNAMES_CASEFOLD
 
-from .models import Profile, changelog
+from .models import DirectMessage, Profile, changelog
 
 User = get_user_model()
 
@@ -46,6 +46,13 @@ class changelogForm(forms.ModelForm):
         model = changelog
         fields = ["update"]
         # fields = "__all__"
+
+
+class DirectMessageForm(forms.ModelForm):
+    class Meta:
+        model = DirectMessage
+        fields = ["body"]
+        widgets = {"body": forms.Textarea(attrs={"rows": 4})}
 
 
 class SetPasswordFormCustom(SetPasswordForm):

@@ -1,0 +1,18 @@
+{% load static i18n %}
+{% if unreadMessages %}
+    <div class="notice">
+        <img src="{% static 'Lobby/images/icon-chat-lobby.svg' %}"
+             alt=""
+             width="28"
+             height="28"
+             class="notice-icon" />
+        <span>
+            {% blocktranslate trimmed count counter=unreadMessages %}
+                You have {{ counter }} unread message.
+            {% plural %}
+                You have {{ counter }} unread messages.
+            {% endblocktranslate %}
+            <a href="{% url 'inbox' %}">{% translate "Open inbox" %}</a>
+        </span>
+    </div>
+{% endif %}

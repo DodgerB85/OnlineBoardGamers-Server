@@ -181,13 +181,16 @@ the new environment value is loaded. If they differ, Telegram messages stop.
 - Game and tournament chat accepts any authenticated user, but entries are
   validated and capped at 500 stored entries. Messages longer than 2000
   characters are rejected.
+- Direct messages are shown only to their sender and recipient, capped at 2000
+  characters, and refused if either player has blacklisted the other. They are
+  deliberately not registered in Django admin.
 - `validated_actor_name` lets a player charge their own flexi-time, lets game
   admins act for a seat, and lets any player act for a missing or kicked seat.
   It does not let a player act for another active player.
 - `latest_update_ok` permits the magic `9999999999999` value only on the first
   save of an empty game, or for a game admin.
 - Rate limits cover registration, password reset, feedback, 404/admin alerts,
-  tournament nudges, extra stats, webhook tests and the authenticated admin-message endpoint.
+  direct messages, tournament nudges, extra stats, webhook tests and the authenticated admin-message endpoint.
   Activation-email resends have a 60-second cooldown, 3/hour per email address,
   5/hour per IP and a 50/hour global send cap.
 - Generic ("Other") webhook URLs are user-supplied outbound POST targets.

@@ -1,0 +1,47 @@
+{% extends "Lobby/layout.html" %}
+{% block analytics %}{% endblock analytics %}
+{% load static i18n compress %}
+{% block title %}{{ partner.username }} | Online Board Gamers{% endblock title %}
+{% block body %}
+    {% compress js %}
+        <script src="{% static 'Lobby/common.js' %}"></script>
+    {% endcompress %}
+    <div class="page page-narrow">
+        {% include "Lobby/messages.html" %}
+        <div class="page-header">
+            <h1 class="page-title">{{ partner.username }}</h1>
+            <a class="button button-ghost" href="{% url 'inbox' %}">{% translate "Messages" %}</a>
+        </div>
+        <div class="card section">
+            {% if is_blocked %}
+                <p>{% translate "You and this player can't message each other because one of you has blacklisted the other." %}</p>
+            {% else %}
+                <form method="post" class="stacked-form">
+                    {% csrf_token %}
+                    <div class="form-row">
+                        <label for="{{ form.body.id_for_label }}" class="form-label">{% translate "Your message" %}</label>
+                        {{ form.body }}
+                        {{ form.body.errors }}
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="button button-primary">{% translate "Send" %}</button>
+                    </div>
+                </form>
+            {% endif %}
+        </div>
+        <div class="card section">
+            {% for message in thread %}
+                <div class="log-entry">
+                    <div class="log-date"><span class="timeToConvertSpan">{{ message.sent_at|date:"U" }}000</span></div>
+                    <div class="log-text">
+                        <strong>{{ message.sender.username }}</strong>
+                        <br />
+                        {{ message.body|linebreaksbr }}
+                    </div>
+                </div>
+            {% empty %}
+                <p>{% translate "No messages yet." %}</p>
+            {% endfor %}
+        </div>
+    </div>
+{% endblock body %}
