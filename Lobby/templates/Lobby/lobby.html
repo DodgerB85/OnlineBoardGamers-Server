@@ -46,6 +46,9 @@
     {% endcompress %}
     <div class="lobby" id="lobbyPage">
         {% include "Lobby/messages.html" %}
+        <div id="lobbyMessageBanner">
+            {% include "Lobby/unread_messages_banner.html" %}
+        </div>
         <div class="lobby-social">
             {% include "Lobby/socialButtons.html" %}
         </div>

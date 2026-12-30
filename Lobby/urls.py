@@ -20,6 +20,7 @@ from django.views.generic import RedirectView, TemplateView
 
 from . import views
 from . import bugReports
+from . import directMessages
 from .momentumViews import game_momentum, nudge_player
 from .views import ActivateAccount, registerView
 
@@ -31,6 +32,8 @@ urlpatterns = [
     path("bugReports/options/", bugReports.report_options, name="bugReportOptions"),
     path("bugReports/images/<uuid:image_id>.webp", bugReports.report_image, name="bugReportImage"),
     path("bugReports/<uuid:report_id>/snapshot/", bugReports.report_snapshot, name="bugReportSnapshot"),
+    path("messages/", directMessages.inbox, name="inbox"),
+    path("messages/<str:username>/", directMessages.conversation, name="conversation"),
     path("", views.index, name="index"),
     path("index/<str:listType>/", views.indexListType, name="indexListType"),
     path("indexSpecialRedirect/", views.indexSpecialRedirect, name="indexSpecialRedirect"),
