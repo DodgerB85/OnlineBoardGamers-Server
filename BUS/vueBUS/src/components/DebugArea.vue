@@ -18,7 +18,7 @@ const showAllBuildings = ref(false)
 
 function test() {
 	alert(store.players[0].name)
-	let res = model.getJunctionsReachableFromJunction(0, 25)
+	let res = model.getConnectedJunctions(store.players[0], [25])
 	alert(JSON.stringify(res))
 }
 function test2() {

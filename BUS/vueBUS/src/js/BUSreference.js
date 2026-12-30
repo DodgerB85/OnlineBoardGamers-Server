@@ -45,7 +45,7 @@ export const HIST_KICKOUT = 4
 
 /********** SIMPLE PLAYER ACTIONS */
 export const HIST_ADD_BLDG = 10
-export const HIST_ADD_LINE = 11
+export const HIST_ADD_LINE = 11 // [[lineID, position on the street, chosen end junction (only if it closed a full loop)], ...]
 export const HIST_CHOOSE_ACTION = 12
 export const HIST_ADD_BUS = 13
 export const HIST_ADD_PAX = 14

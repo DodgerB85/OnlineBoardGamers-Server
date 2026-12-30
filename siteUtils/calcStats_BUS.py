@@ -130,8 +130,8 @@ def parse_game(game_id, game_data, seats):
 
     turns = sum(1 for entry in history if entry[0] == HIST_NEW_TURN)
 
-    # 2 - lines, compressed to {player index (as a string): [line ids]}
-    lines_by_player = {int(player_index): line_ids for player_index, line_ids in data[2].items()}
+    # 2 - lines, compressed to {player colour (as a string): [line ids]}
+    lines_by_colour = {int(colour): line_ids for colour, line_ids in data[2].items()}
 
     players = []
     for seat, player_data in enumerate(data[0]):
@@ -151,7 +151,8 @@ def parse_game(game_id, game_data, seats):
                     action_counts[action] += 1
             elif entry[0] == HIST_ADD_BLDG:
                 buildings += 1
-            elif entry[0] == HIST_ADD_BUS:
+            elif entry[0] == HIST_ADD_BUS and (len(entry[3]) < 2 or entry[3][1] == 1):
+                # The second item is 0 if the player already had the maximum of 5 buses
                 buses += 1
             elif entry[0] == HIST_ALTER_TIME and len(entry[3]) > 1 and entry[3][1] != 0:
                 time_stones += 1
@@ -166,7 +167,7 @@ def parse_game(game_id, game_data, seats):
                 "is_winner": seats[seat],
                 "score": math.floor(player_data[2]),
                 "action_counts": action_counts,
-                "lines_placed": len(lines_by_player.get(seat, [])),
+                "lines_placed": len(lines_by_colour.get(player_data[1], [])),
                 "buildings": buildings,
                 "buses": buses,
                 "time_stones": time_stones,

@@ -16,20 +16,24 @@ export function goToReplayStep(step) {
 	performStep(0)
 }
 
-export function exitReplay() {
+export function closeReplay() {
 	const store = useModelStore()
 	store.clearHistoryHelpers()
 	store.topMenuViews.showReplay = false
 	store.topMenuViews.generatingReplay = false
 	store.topMenuViews.replayProgress = 0
-	funcs.importBUSmodel(store.endReplayResetData, false, true)
 	store.replayData.splice(0)
 	store.replayStep = 0
 }
 
+export function exitReplay() {
+	const store = useModelStore()
+	closeReplay()
+	funcs.importBUSmodel(store.endReplayResetData, false, true)
+}
+
 export function performStep(amount) {
 	const store = useModelStore()
-	const personal = usePersonalStore()
 
 	store.clearHistoryHelpers()
 	if (amount === -99) store.replayStep = 0
@@ -38,20 +42,6 @@ export function performStep(amount) {
 	if (amount === 1) store.replayStep++
 	if (amount === 9) store.replayStep += 5
 	if (amount === 99) store.replayStep = store.replayData.length - 1
-
-	// Performing back to my last
-	if (amount === -999) {
-		let idx = store.replayStep
-		idx--
-		while (idx >= 0) {
-			let histEntry = store.history[idx]
-			if (histEntry[1] === personal.pov) {
-				store.replayStep = idx
-				break
-			}
-			idx--
-		}
-	}
 
 	if (store.replayStep < 0) store.replayStep = 0
 	if (store.replayStep > store.replayData.length - 1) store.replayStep = store.replayData.length - 1
@@ -97,7 +87,7 @@ export function setupHistoryHighlight(action, entry3) {
 	}
 }
 
-async function resetDataForReplay() {
+function resetDataForReplay() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 
@@ -123,7 +113,7 @@ async function resetDataForReplay() {
 			}
 		}
 	}
-store.desiredBuilding = rf.BLDG_HOME
+	store.desiredBuilding = rf.BLDG_HOME
 	store.remainingTimeStones = 5
 	if (store.players.length === 3) store.remainingTimeStones--
 	store.remainingPassengers = 11
@@ -153,154 +143,85 @@ store.desiredBuilding = rf.BLDG_HOME
 	store.clearHistoryHelpers()
 }
 
+const NOTHING = 0
+const PUSH_SHIFT = 1
+const SHIFT = 2
+
+// Each history entry is added at the end of a turn, so the previous turn is only ended once the next entry is replayed.
+// This returns how the previous turn needs to be ended
 function turnEndToPerform(historyIndex) {
 	const store = useModelStore()
+	const [type, playerIndex] = store.history[historyIndex]
+	const previousEntry = store.history
+		.slice(0, historyIndex)
+		.filter((entry) => entry[0] !== rf.HIST_REWIND)
+		.pop()
 
-	const NOTHING = 0
-	const PUSH_SHIFT = 1
-	const SHIFT = 2
+	// First turn of the game
+	if (!previousEntry) return NOTHING
+	// No one had a turn to create these entries
+	if (type === rf.HIST_ADD_BUS) return NOTHING
+	if ((type === rf.HIST_ALTER_TIME || type === rf.HIST_STARTING_PLAYER) && playerIndex === -1) return NOTHING
 
-	if (store.gameflow.turnOrder.length === 0) {
-		if (store.gameflow.phase === rf.PHASE_SETUP_BLDGS) return NOTHING
-		if (store.history[historyIndex][0] === rf.HIST_VROM) return SHIFT
-		if (store.history[historyIndex][0] === rf.HIST_ALTER_TIME) return SHIFT
-		return SHIFT
-	}
-	let entriesToIgnore = [rf.HIST_REWIND, rf.HIST_RESIGN, rf.HIST_KICKOUT]
-
-	if (store.gameflow.turn === 0 && store.history[historyIndex][0] === rf.HIST_ADD_BLDG) {
-		let index = historyIndex
-		while (index >= 0 /*&& !entriesToIgnore.includes(store.history[index][0])*/) {
-			if (index === 0) return NOTHING
-			index--
-			// if previous entry was differnt phase, do nothing. Else shift
-			if (!entriesToIgnore.includes(store.history[index][0]) && store.history[index][0] !== rf.HIST_ADD_BLDG) return NOTHING
-			else if (!entriesToIgnore.includes(store.history[index][0]) && store.history[index][0] === rf.HIST_ADD_BLDG) return SHIFT
-		}
-	} else if (store.history[historyIndex][0] === rf.HIST_ADD_LINE) return SHIFT
-	else if (store.history[historyIndex][0] === rf.HIST_CHOOSE_ACTION) {
-		// Need to find if the previous entry was a pass or not
-		historyIndex--
-		while (entriesToIgnore.includes(store.history[historyIndex][0])) historyIndex--
-		if (store.history[historyIndex][0] === rf.HIST_NEW_TURN) return NOTHING
-		if (store.history[historyIndex][3][0] >= 10) return SHIFT
-		return PUSH_SHIFT
-	} else if (store.history[historyIndex][0] === rf.HIST_ADD_BUS) return NOTHING
-	else if (store.history[historyIndex][0] === rf.HIST_ADD_PAX) return SHIFT
-	else if (store.gameflow.turn > 0 && store.history[historyIndex][0] === rf.HIST_ADD_BLDG) return SHIFT
-	else if (store.history[historyIndex][0] === rf.HIST_ALTER_TIME) {
-		// Auto-alter (player -1): no one took a turn, just an info entry. Don't shift.
-		if (store.history[historyIndex][1] === -1) return NOTHING
-		return SHIFT
-	}
-	else if (store.history[historyIndex][0] === rf.HIST_VROM) return SHIFT
-	else if (store.history[historyIndex][0] === rf.HIST_STARTING_PLAYER) {
-		// No one chose starting player: info entry, don't shift.
-		if (store.history[historyIndex][1] === -1) return NOTHING
-		return SHIFT
+	// Choosing an action rotates the turn order, unless the player passed or left the game
+	if (store.gameflow.phase === rf.PHASE_CHOOSE_ACTIONS) {
+		if (previousEntry[0] === rf.HIST_NEW_TURN) return NOTHING
+		if (previousEntry[0] === rf.HIST_CHOOSE_ACTION && previousEntry[3][0] < 10) return PUSH_SHIFT
 	}
 	return SHIFT
 }
 
-function replayCanSkipPhase() {
+// Kicked out players, and players with no actions left to choose, get skipped without a history entry
+function skipTurnsWithoutHistory(historyIndex) {
 	const store = useModelStore()
+	const [type, playerIndex] = store.history[historyIndex]
+	const isChoosingActions = store.gameflow.phase === rf.PHASE_CHOOSE_ACTIONS
 
-	if (store.gameflow.phase === rf.PHASE_LINE_EXPANSION && funcs.removeItemAll(store.actionAreaData[0], -1).length === 0) return true
-	if (store.gameflow.phase === rf.PHASE_ADD_BUS && funcs.removeItemAll(store.actionAreaData[1], -1).length === 0) return true
-	if (store.gameflow.phase === rf.PHASE_ADD_PAX && funcs.removeItemAll(store.actionAreaData[2], -1).length === 0) return true
-	if (store.gameflow.phase === rf.PHASE_ADD_BLDGS && funcs.removeItemAll(store.actionAreaData[3], -1).length === 0) return true
-	if (store.gameflow.phase === rf.PHASE_VROM && funcs.removeItemAll(store.actionAreaData[5], -1).length === 0) return true
-	return false
+	while (store.gameflow.turnOrder.length > 0) {
+		const nextPlayer = store.gameflow.turnOrder[0]
+		const hasHistory = nextPlayer === playerIndex && type === controller.PHASE_HISTORY_TYPES[store.gameflow.phase]
+		const isBot = store.players[nextPlayer].displayName === rf.BOT_NAME
+		const hasNoActions = isChoosingActions && store.players[nextPlayer].remainingActions === 0
+		if (hasHistory || !(isBot || hasNoActions)) return
+		store.gameflow.turnOrder.shift()
+	}
 }
 
 function performReplayEndTurn(historyIndex) {
-	const NOTHING = 0
-	const PUSH_SHIFT = 1
-	const SHIFT = 2
-
 	const store = useModelStore()
 
-	if (turnEndToPerform(historyIndex) === NOTHING) return
-	else if (turnEndToPerform(historyIndex) === PUSH_SHIFT) {
-		store.gameflow.turnOrder.push(store.gameflow.turnOrder.shift())
-		return
-	} else if (turnEndToPerform(historyIndex) === SHIFT && store.gameflow.turnOrder.length > 0) store.gameflow.turnOrder.shift()
+	const turnEnd = turnEndToPerform(historyIndex)
+	if (turnEnd === PUSH_SHIFT) store.gameflow.turnOrder.push(store.gameflow.turnOrder[0])
+	if (turnEnd !== NOTHING) store.gameflow.turnOrder.shift()
+	skipTurnsWithoutHistory(historyIndex)
+	if (turnEnd === NOTHING) return
 
-	if (store.gameflow.turnOrder.length === 0) {
-		// Advance past pass-through phases (ADD_BUS, ALTER_TIME auto, CHANGE_START_PLAYER)
-		// that don't set turnOrder, matching how the real endCurrentPhase() recurses.
-		let safetyCounter = 0
+	// Move on to the next phase where someone has a turn, like endCurrentPhase() does during play
+	while (store.gameflow.turnOrder.length === 0 && store.gameflow.phase < rf.PHASE_CHANGE_START_PLAYER) {
+		// Skip phases that no one has chosen
 		do {
-			// Skip phases that no one has chosen
-			do {
-				store.gameflow.phase++
-				if (store.gameflow.phase > rf.PHASE_CHANGE_START_PLAYER) store.gameflow.phase = rf.PHASE_CHOOSE_ACTIONS
-			} while (replayCanSkipPhase())
+			store.gameflow.phase++
+		} while (controller.canSkipPhase())
 
-			if (store.gameflow.phase === rf.PHASE_SETUP_LINES) {
-				store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder].concat([...store.gameflow.fullTurnOrder].reverse())
-				store.gameflow.turnOrder.splice(store.players.length, 1)
-			}
-			// Phase Line Expansion
-			else if (store.gameflow.phase === rf.PHASE_LINE_EXPANSION) {
-				store.gameflow.turnOrder = funcs.removeItemAll([...store.actionAreaData[0]], -1)
-				// Swap colour number for array index number
-				for (let i = 0; i < store.gameflow.turnOrder.length; i++) store.gameflow.turnOrder[i] = controller.getPlayerIndexFromColour(store.gameflow.turnOrder[i])
-				store.gameflow.fullActionTurnOrder = [...store.gameflow.turnOrder]
-			}
-			// Phase Add Bus - pass-through, bus given by replayAddBus handler
-			else if (store.gameflow.phase === rf.PHASE_ADD_BUS) {
-				// turnOrder stays empty → loop continues past this phase
-			}
-			// Phase Add Pax
-			else if (store.gameflow.phase === rf.PHASE_ADD_PAX) {
-				store.gameflow.turnOrder = funcs.removeItemAll([...store.actionAreaData[2]], -1)
-				// Swap colour number for array index number
-				for (let i = 0; i < store.gameflow.turnOrder.length; i++) store.gameflow.turnOrder[i] = controller.getPlayerIndexFromColour(store.gameflow.turnOrder[i])
-				store.gameflow.fullActionTurnOrder = [...store.gameflow.turnOrder]
-			}
-			// Phase Add Bldgs
-			else if (store.gameflow.phase === rf.PHASE_ADD_BLDGS) {
-				store.gameflow.turnOrder = funcs.removeItemAll([...store.actionAreaData[3]], -1)
-				// Swap colour number for array index number
-				for (let i = 0; i < store.gameflow.turnOrder.length; i++) store.gameflow.turnOrder[i] = controller.getPlayerIndexFromColour(store.gameflow.turnOrder[i])
-				store.gameflow.fullActionTurnOrder = [...store.gameflow.turnOrder]
-			}
-			// Phase alter time
-			else if (store.gameflow.phase === rf.PHASE_ALTER_TIME) {
-				if (store.actionAreaData[4][0] !== -1) {
-					let playerIdx = controller.getPlayerIndexFromColour(store.actionAreaData[4][0])
-					if (store.players[playerIdx].displayName !== rf.BOT_NAME) {
-						store.gameflow.turnOrder = [playerIdx]
-						store.gameflow.fullActionTurnOrder = [...store.gameflow.turnOrder]
-					}
-					// Bot: turnOrder stays empty → loop continues past this phase
-				}
-				// No one chose it: turnOrder stays empty → loop continues
-			}
-			// Phase VROM
-			else if (store.gameflow.phase === rf.PHASE_VROM) {
-				model.moveAllPassengersOntoCorrectBuilding(store.desiredBuilding)
-				store.gameflow.turnOrder = funcs.removeItemAll([...store.actionAreaData[5]], -1)
-				// Swap colour number for array index number
-				for (let i = 0; i < store.gameflow.turnOrder.length; i++) store.gameflow.turnOrder[i] = controller.getPlayerIndexFromColour(store.gameflow.turnOrder[i])
-				store.gameflow.fullActionTurnOrder = [...store.gameflow.turnOrder]
-			}
-			// Phase Change Start Player - pass-through
-			else if (store.gameflow.phase === rf.PHASE_CHANGE_START_PLAYER) {
-				// turnOrder stays empty → loop continues
-			}
-
-			safetyCounter++
-		} while (store.gameflow.turnOrder.length === 0 && store.gameflow.phase !== rf.PHASE_CHANGE_START_PLAYER && safetyCounter < 20)
+		if (store.gameflow.phase === rf.PHASE_SETUP_LINES) controller.setSetupLinesTurnOrder()
+		else if ([rf.PHASE_LINE_EXPANSION, rf.PHASE_ADD_PAX, rf.PHASE_ADD_BLDGS].includes(store.gameflow.phase)) controller.setPhaseTurnOrder()
+		else if (store.gameflow.phase === rf.PHASE_ALTER_TIME && store.actionAreaData[4][0] !== -1) {
+			store.gameflow.turnOrder = [controller.getPlayerIndexFromColour(store.actionAreaData[4][0])]
+		} else if (store.gameflow.phase === rf.PHASE_VROM) {
+			model.moveAllPassengersOntoCorrectBuilding(store.desiredBuilding)
+			controller.setPhaseTurnOrder()
+		}
+		skipTurnsWithoutHistory(historyIndex)
 	}
 }
 
 function replayAddLine(historyIndex, playerIndex, entry3) {
 	performReplayEndTurn(historyIndex)
 
-	for (let i = 0; i < entry3.length; i++) {
-		model.addLine_core(playerIndex, entry3[i][0])
+	for (const [lineID, , chosenEnd] of entry3) {
+		model.addLine_core(playerIndex, lineID)
+		// Older games didn't save which end was chosen
+		if (chosenEnd !== undefined) model.setLoopEnd(playerIndex, lineID, chosenEnd)
 	}
 }
 
@@ -325,38 +246,18 @@ function replayChooseAction(historyIndex, playerIndex, entry3) {
 	}
 }
 
-function replayNewTurn(historyIndex, _playerIndex, _entry3) {
+function replayNewTurn(_historyIndex, _playerIndex, _entry3) {
 	const store = useModelStore()
 
-	performReplayEndTurn(historyIndex)
-
-	/** Cheat detection - check for real time end game */
-	if (model.getEmptyBuildingSpots(true).length === 0) store.gameflow.gameEnded = 2
-	var eligiblePlayers = 0
-	for (let i = 0; i < store.players.length; i++) {
-		if (store.players[i].remainingActions > 0) eligiblePlayers++
-	}
-	if (eligiblePlayers <= 1) store.gameflow.gameEnded = 3
-	if (store.gameflow.gameEnded > 0) {
+	// Older games could carry on for another turn after they had ended
+	if (model.getRoundEndReason() > 0) {
 		store.gameflow.phase = rf.PHASE_GAME_OVER
-		model.endGame()
 		return
 	}
 
 	store.gameflow.turn++
 	store.gameflow.phase = rf.PHASE_CHOOSE_ACTIONS
-	store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
-	// remove all non players
-	for (let i = store.gameflow.turnOrder.length - 1; i >= 0; i--) {
-		if (store.players[store.gameflow.turnOrder[i]].displayName === rf.BOT_NAME || store.players[store.gameflow.turnOrder[i]].remainingActions === 0) {
-			store.gameflow.turnOrder.splice(i, 1)
-		}
-	}
-	for (let i = 0; i < store.actionAreaData.length; i++) {
-		for (let j = 0; j < store.actionAreaData[i].length; j++) {
-			store.actionAreaData[i][j] = -1
-		}
-	}
+	controller.resetActionSelection()
 }
 
 function replayAddBus(historyIndex, playerIndex, entry3) {
@@ -393,10 +294,8 @@ function replayAlterTime(historyIndex, playerIndex, entry3) {
 	performReplayEndTurn(historyIndex)
 
 	// If no player, or not stopping
-	if (store.history[historyIndex][1] === -1 || entry3[1] === 0) {
-		store.desiredBuilding++
-		if (store.desiredBuilding > rf.BLDG_PUB) store.desiredBuilding = rf.BLDG_HOME
-	} else if (entry3[1] === 1) {
+	if (playerIndex === -1 || entry3[1] === 0) model.advanceTime()
+	else if (entry3[1] === 1) {
 		store.players[playerIndex].timeStones++
 		model.decreaseScore(store.players[playerIndex])
 		store.remainingTimeStones--
@@ -433,7 +332,7 @@ function replayVrom(historyIndex, playerIndex, entry3) {
 			}
 			model.increaseScore(store.players[playerIndex])
 			// PITTS bonus: 2 points if delivered to Convention in the same round they arrived at Airport
-			if (entry3[i][2] !== rf.VROM_DEST_AIRPORT && pitts.designerPlacedAtAirportThisRound(designerIdx, historyIndex)) {
+			if ([rf.VROM_DEST_JEROEN_CON, rf.VROM_DEST_JORIS_CON].includes(entry3[i][2]) && pitts.designerPlacedAtAirportThisRound(designerIdx, historyIndex)) {
 				model.increaseScore(store.players[playerIndex])
 			}
 			continue
@@ -449,27 +348,14 @@ function replayVrom(historyIndex, playerIndex, entry3) {
 	}
 }
 
-function replayStartingPlayer(historyIndex, _playerIndex, _entry3) {
+function replayStartingPlayer(historyIndex, playerIndex, _entry3) {
 	const store = useModelStore()
 
 	performReplayEndTurn(historyIndex)
 
 	model.moveAllPassengersOntoJunctions()
-	// change start plasyer
-	if (store.actionAreaData[6][0] !== -1) {
-		store.gameflow.turnOrder = [controller.getPlayerIndexFromColour(store.actionAreaData[6][0])]
-		let newStartPlayer = controller.getPlayerIndexFromColour(store.actionAreaData[6][0])
-		var i = 0
-		do {
-			store.gameflow.fullTurnOrder.push(store.gameflow.fullTurnOrder.shift())
-			i++
-			if (i === 10) break
-		} while (store.gameflow.fullTurnOrder[0] !== newStartPlayer)
-	}
-	// Otherwise player to the left is now starting
-	else {
-		store.gameflow.fullTurnOrder.push(store.gameflow.fullTurnOrder.shift())
-	}
+	controller.changeStartPlayer(playerIndex)
+	if (playerIndex !== -1) store.gameflow.turnOrder = [playerIndex]
 
 	// Required as pausing here in replay
 	store.gameflow.phase = rf.PHASE_CHANGE_START_PLAYER
@@ -482,14 +368,29 @@ function replayGameEnd(_historyIndex, _playerIndex, _entry3) {
 	if (order.length > 0) store.gameflow.turnOrder.push(order[0])
 }
 
-function replayMissingPlayer(historyIndex, _playerIndex, _entry3) {
+function replayMissingPlayer(historyIndex, playerIndex, entry3) {
 	const store = useModelStore()
 
 	performReplayEndTurn(historyIndex)
 
-	store.players[store.history[historyIndex][1]].displayName = rf.BOT_NAME
-	store.players[store.history[historyIndex][1]].remainingActions = 0
-	store.players[store.history[historyIndex][1]].score = 0
+	// A kickout entry belongs to the player who kicked, and holds the player who was kicked out
+	const missingPlayer = entry3[0] ?? playerIndex
+	model.replaceWithBot(store.players[missingPlayer])
+}
+
+const REPLAY_FUNCTIONS = {
+	[rf.HIST_ADD_LINE]: replayAddLine,
+	[rf.HIST_ADD_BLDG]: replayAddBuilding,
+	[rf.HIST_CHOOSE_ACTION]: replayChooseAction,
+	[rf.HIST_NEW_TURN]: replayNewTurn,
+	[rf.HIST_ADD_BUS]: replayAddBus,
+	[rf.HIST_ADD_PAX]: replayAddPax,
+	[rf.HIST_ALTER_TIME]: replayAlterTime,
+	[rf.HIST_VROM]: replayVrom,
+	[rf.HIST_STARTING_PLAYER]: replayStartingPlayer,
+	[rf.HIST_KICKOUT]: replayMissingPlayer,
+	[rf.HIST_RESIGN]: replayMissingPlayer,
+	[rf.HIST_GAME_END]: replayGameEnd,
 }
 
 export async function generateReplayData(spoilerFree = false) {
@@ -499,22 +400,14 @@ export async function generateReplayData(spoilerFree = false) {
 	store.replayData.splice(0)
 	let lastYield = performance.now()
 	try {
-	// Reset the data
-	await resetDataForReplay()
 	await funcs.sleep(0)
+	store.endReplayResetData = funcs.exportBUSmodel(false, true)
+	// Reset the data
+	resetDataForReplay()
 	for (let i = 0; i < store.history.length; i++) {
-		if (store.history[i][0] === rf.HIST_ADD_LINE) replayAddLine(i, store.history[i][1], store.history[i][3])
-		else if (store.history[i][0] === rf.HIST_ADD_BLDG) replayAddBuilding(i, store.history[i][1], store.history[i][3])
-		else if (store.history[i][0] === rf.HIST_CHOOSE_ACTION) replayChooseAction(i, store.history[i][1], store.history[i][3])
-		else if (store.history[i][0] === rf.HIST_NEW_TURN) replayNewTurn(i, store.history[i][1], store.history[i][3])
-		else if (store.history[i][0] === rf.HIST_ADD_BUS) replayAddBus(i, store.history[i][1], store.history[i][3])
-		else if (store.history[i][0] === rf.HIST_ADD_PAX) replayAddPax(i, store.history[i][1], store.history[i][3])
-		else if (store.history[i][0] === rf.HIST_ALTER_TIME) replayAlterTime(i, store.history[i][1], store.history[i][3])
-		else if (store.history[i][0] === rf.HIST_VROM) replayVrom(i, store.history[i][1], store.history[i][3])
-		else if (store.history[i][0] === rf.HIST_STARTING_PLAYER) replayStartingPlayer(i, store.history[i][1], store.history[i][3])
-		else if (store.history[i][0] === rf.HIST_KICKOUT) replayMissingPlayer(i, store.history[i][1], store.history[i][3])
-		else if (store.history[i][0] === rf.HIST_RESIGN) replayMissingPlayer(i, store.history[i][1], store.history[i][3])
-		else if (store.history[i][0] === rf.HIST_GAME_END) replayGameEnd(i, store.history[i][1], store.history[i][3])
+		const [type, playerIndex, , entry3] = store.history[i]
+		// Rewinds have nothing to replay
+		REPLAY_FUNCTIONS[type]?.(i, playerIndex, entry3)
 
 		store.replayData.push(funcs.exportBUSmodel(false, undefined, true))
 
@@ -522,6 +415,8 @@ export async function generateReplayData(spoilerFree = false) {
 			store.topMenuViews.replayProgress = Math.round(((i + 1) / store.history.length) * 100)
 			if (typeof requestAnimationFrame !== "undefined") await new Promise((resolve) => requestAnimationFrame(resolve))
 			else await funcs.sleep(0)
+			// The replay may have been closed in the meantime
+			if (!store.topMenuViews.generatingReplay) return
 			lastYield = performance.now()
 		}
 	}
