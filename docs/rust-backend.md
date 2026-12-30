@@ -30,8 +30,10 @@ viewer, so these client-owned rules from
   final-reveal request and hidden-blob save permissions: the client never holds
   or sends the hidden position, so there is nothing to split or permit.
   Responses still need `Cache-Control: private, no-store` (`@never_cache`).
-- **Compact client export** (`rf.EXPORT_*`, setup recipe, gzip `gameData`): the
+- **Compact client export** (`rf.EXPORT_*`, setup recipe, positional `gameData`): the
   engine deals and stores the position; the client only receives projections.
+  LBR still gzips its engine JSON at rest (legacy plain JSON loads too), and
+  stores rewind points as a flat array of those compressed strings.
 
 - **Replay data** (client rebuild from history, `RNBreplay.js`): the browser
   has neither the engine nor the hidden state, so the engine rebuilds instead.
@@ -43,6 +45,46 @@ viewer, so these client-owned rules from
 
 Everything else in that guide (page shell, chat, history panel, replay UI,
 Rocket Loader attributes) applies unchanged.
+
+### Persistence target — LBR worked example
+
+Store the engine position compactly, keep rewind points bounded and flat, and
+keep readers for the old shapes. The LBR implementation is the reference
+(`LBR/rules_engine.py`, `LBR/gameplay.py`, `LBR/views.py`):
+
+```python
+# LBR/rules_engine.py — at-rest codec; old plain JSON still loads
+def dump(state):
+    raw = json.dumps(state, separators=(",", ":")).encode("utf-8")
+    return base64.b64encode(gzip.compress(raw, compresslevel=9)).decode("ascii")
+
+def load(stored):
+    if stored.lstrip().startswith("{"):          # legacy plain JSON save
+        return json.loads(stored)
+    raw = safe_gzip_decompress(base64.b64decode(stored)).decode("utf-8")
+    return json.loads(raw)
+```
+
+- **State:** `Game.gameData` is gzip+base64 JSON, not plain JSON. Every server
+  path that reads or edits it goes through `dump`/`load` (history append,
+  commit/departure saves, rewind load, copy-to-practice, rematch display names).
+  Admin debug payloads decode it before sending JSON to the browser.
+- **Rewind:** `Game.rewindData` is a flat JSON array of compressed state
+  strings, capped at 20. `rewindTempData` is one JSON-encoded point. Readers
+  accept the legacy nested `[[json]]` wrapper and legacy plain-JSON points.
+  Rewind still refuses to cross a hidden draw; do not keep older points there.
+- **History:** rows stay `[event, seat, deltaSeconds, params]` compact arrays.
+  Server-appended rows decode the state, append, and re-encode; never
+  `json.dumps` a recently dumped payload.
+- **Private engine fields:** the engine's `replay` log and the starting hands
+  in its first history row stay in the private server state because the Rust
+  replay needs them; projections redact them. Do not copy them into public
+  payloads, and do not delete them without changing the engine replay.
+
+Measured on the early LBR game: `gameData` dropped from 6,283 to 1,272 chars and
+one rewind point from 6,756 to ~1,300 chars. `tests/test_lbr_setup.py` pins the
+format with compressed-state, flat-rewind and legacy plain-JSON/nested-rewind
+tests.
 
 Dev tool: [`tools/playtest/rust_game_fixture.py`](../tools/playtest/README.md) saves a game's `gameData` as a fixture and loads it as a new game, and PPF's `find_decision` example finds positions with a given pending decision.
 

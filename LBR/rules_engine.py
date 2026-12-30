@@ -6,11 +6,14 @@ browser as WebAssembly. History rows use the compact storage shape at this
 boundary; the adapter keeps its older keyed-object shape internally.
 """
 
+import base64
+import gzip
 import json
 import secrets
 
 from django.utils.translation import gettext
 
+from Lobby.sharedFunctions.safeCompression import safe_gzip_decompress
 from LBR import history as lbr_history
 
 try:
@@ -49,10 +52,24 @@ def _extension():
     return _native
 
 
+def dump(state):
+    """Store the engine position as compact gzip+base64 JSON."""
+    raw = json.dumps(state, separators=(",", ":")).encode("utf-8")
+    return base64.b64encode(gzip.compress(raw, compresslevel=9)).decode("ascii")
+
+
 def load(state_json):
     try:
-        state = json.loads(state_json) if isinstance(state_json, str) else state_json
-    except (TypeError, ValueError) as error:
+        if isinstance(state_json, str):
+            text = state_json.lstrip()
+            if text.startswith("{"):
+                state = json.loads(text)
+            else:
+                raw = safe_gzip_decompress(bytearray(base64.b64decode(text))).decode("utf-8")
+                state = json.loads(raw)
+        else:
+            state = state_json
+    except (TypeError, ValueError, UnicodeDecodeError) as error:
         raise EngineError("The saved position is not valid JSON.") from error
     if not isinstance(state, dict):
         raise EngineError("The saved position is not a position.")

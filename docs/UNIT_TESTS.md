@@ -126,8 +126,8 @@ history naming, pending-decision board targets, server replay, live updates,
 kickout history, and BG Stats export.
 The Django tests cover server-authoritative moves, stale and retried batches,
 the private deal, visibility by seat, anonymous public data, superuser seat
-projection and moves, the final standings with departed seats, and AI hand
-delivery:
+projection and moves, the final standings with departed seats, AI hand
+delivery, compressed state/rewind storage and legacy plain-JSON saves:
 `manage.py test tests.test_lbr_setup tests.test_lbr_ai`. `tests.test_lbr_parity`
 applies the same position and actions through the native and Wasm bindings and
 compares the result.

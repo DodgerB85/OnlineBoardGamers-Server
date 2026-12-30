@@ -2775,9 +2775,11 @@ def createLBRpage(request, gameID=0):
 
         loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
         if rf.SO_TRAINING_GAME in loadedStartingOptions and currentGame.gameData:
+            from LBR import rules_engine
+
             try:
-                displayNames = json.loads(currentGame.gameData).get("displayNames") or []
-            except (TypeError, ValueError):
+                displayNames = rules_engine.load(currentGame.gameData).get("displayNames") or []
+            except (TypeError, ValueError, rules_engine.EngineError):
                 displayNames = []
             if isinstance(displayNames, dict) and displayNames:
                 playerNames = [str(displayNames.get(gp.player.username, gp.player.username)) for gp in opponents]
@@ -5049,9 +5051,11 @@ def create_game_copy(request):
 
         if not gameplay.can_view_practice_hands(source_game, request.user) or source_game.gameStatus != "ACTIVE":
             return JsonResponse({"error": gettext("Only an active LBR practice game can be copied.")}, status=403)
+        from LBR import rules_engine
+
         state = gameplay.ensure_state(source_game)
         state = {key: value for key, value in state.items() if key != "lastActionID"}
-        data = json.dumps(state, separators=(",", ":"))
+        data = rules_engine.dump(state)
         jsonData["turn"] = gameplay.round_number(state["turnNumber"], state["numSeats"])
         jsonData["phase"] = 1 if state.get("gameOver") else 0
     if not data:

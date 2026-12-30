@@ -111,8 +111,8 @@ def showLBRgame(request, game_id=1, spoilerFree=False, replayStep=1):
     returnData = {**result["base_data"]}
     returnData["settingsDEBUG"] = returnData.pop("settingsDebug")
     if request.user.is_authenticated and request.user.username == "admin":
-        # Admin-only debug payload: raw Game.gameData as stored in the DB.
-        returnData["debugDBGameData"] = currentGame.gameData
+        # Admin-only debug payload: the decoded state stored in Game.gameData.
+        returnData["debugDBGameData"] = json.dumps(rules_engine.load(currentGame.gameData), separators=(",", ":"))
     returnData["trainingGame"] = gameplay.can_view_practice_hands(currentGame, request.user)
     returnData.update(
         {
@@ -163,8 +163,8 @@ def append_history_event(current_game, entry):
     survives the next move.
     """
     try:
-        game_data = json.loads(current_game.gameData)
-    except (TypeError, ValueError):
+        game_data = rules_engine.load(current_game.gameData)
+    except (TypeError, ValueError, rules_engine.EngineError):
         return
     history = game_data.get("history")
     if not isinstance(history, list):
@@ -176,25 +176,21 @@ def append_history_event(current_game, entry):
     row[2] = lbr_history.elapsed_delta(history, current_game.created)
     history.append(row)
     game_data["history"] = history
-    current_game.gameData = json.dumps(game_data, separators=(",", ":"))
+    current_game.gameData = rules_engine.dump(game_data)
 
 
-def stamp_new_history_entries(game_data, start_index, created):
+def stamp_new_history_entries(data, start_index, created):
     """Give new compact history rows their delta seconds since the previous row."""
-    try:
-        data = json.loads(game_data)
-        history = data.get("history")
-        if not isinstance(history, list):
-            return game_data
-        history = lbr_history.encode_history(history)
-        delta = lbr_history.elapsed_delta(history, created, start_index)
-        for offset, entry in enumerate(history[start_index:]):
-            if isinstance(entry, list) and len(entry) > 2:
-                entry[2] = delta if offset == 0 else 0
-        data["history"] = history
-        return json.dumps(data, separators=(",", ":"))
-    except (TypeError, ValueError):
-        return game_data
+    history = data.get("history")
+    if not isinstance(history, list):
+        return data
+    history = lbr_history.encode_history(history)
+    delta = lbr_history.elapsed_delta(history, created, start_index)
+    for offset, entry in enumerate(history[start_index:]):
+        if isinstance(entry, list) and len(entry) > 2:
+            entry[2] = delta if offset == 0 else 0
+    data["history"] = history
+    return data
 
 
 def can_play_ai(user, game, seats):
@@ -633,9 +629,9 @@ def commit_state(
 
     old_history_len = len(old_state.get("history", []))
     old_rewind_state = {**old_state, "history": lbr_history.encode_history(old_state.get("history", []))}
-    old_data = json.dumps(old_rewind_state, separators=(",", ":"))
-    game_data = json.dumps(new_state, separators=(",", ":"))
-    game_data = stamp_new_history_entries(game_data, old_history_len, currentGame.created)
+    old_data = rules_engine.dump(old_rewind_state)
+    new_state = stamp_new_history_entries(new_state, old_history_len, currentGame.created)
+    game_data = rules_engine.dump(new_state)
     drew_tiles = old_state["bag"] != new_state["bag"]
     is_training = gameplay.is_training(currentGame)
     if drew_tiles and not is_training:
@@ -715,8 +711,8 @@ def apply_departure(request, currentGame, presenter, target_gp, action, final_po
             winner_seats, winner_names, final_positions = [], [], []
             next_seats = [state_actor(state)]
             next_players = presenter.namesForSeats(next_seats)
-        game_data = json.dumps(state, separators=(",", ":"))
-        game_data = stamp_new_history_entries(game_data, start_index, currentGame.created)
+        state = stamp_new_history_entries(state, start_index, currentGame.created)
+        game_data = rules_engine.dump(state)
         # A departed seat cannot be brought back by rewinding past the departure.
         currentGame.rewindData = ""
         currentGame.rewindTempData = ""
@@ -744,11 +740,8 @@ def apply_departure(request, currentGame, presenter, target_gp, action, final_po
         history.insert(-1, lbr_history.encode_entry(event, 0))
         final_position["history"] = history
         start_index = len(history) - 2
-        game_data = stamp_new_history_entries(
-            json.dumps(final_position, separators=(",", ":")),
-            start_index,
-            currentGame.created,
-        )
+        final_position = stamp_new_history_entries(final_position, start_index, currentGame.created)
+        game_data = rules_engine.dump(final_position)
         winner_seats = final_position["standings"]["winners"]
         actor_name = (
             voter_gp.player.username if voter_gp and voter_gp.player
@@ -881,21 +874,19 @@ def save_lbr_state(
 
     if save_rewind:
         point = rewind_point if rewind_point is not None else game_data
-        currentRewindData = []
-        if current_game.rewindData != "":
-            currentRewindData = json.loads(current_game.rewindData)
+        currentRewindData = gameplay.decode_rewind(current_game.rewindData)
         if current_game.rewindTempData:
-            temp_point = json.loads(current_game.rewindTempData)
-            if not currentRewindData or (currentRewindData[-1] != temp_point and [point] != temp_point):
+            temp_point = gameplay.decode_rewind_point(current_game.rewindTempData)
+            if temp_point and (not currentRewindData or (currentRewindData[-1] != temp_point and point != temp_point)):
                 currentRewindData.append(temp_point)
             current_game.rewindTempData = ""
         if not currentRewindData:
-            currentRewindData.append([point])
-        elif currentRewindData[-1][0] != point:
-            currentRewindData.append([point])
+            currentRewindData.append(point)
+        elif currentRewindData[-1] != point:
+            currentRewindData.append(point)
             while len(currentRewindData) > 20:
                 currentRewindData.pop(0)
-        current_game.rewindData = json.dumps(currentRewindData)
+        current_game.rewindData = gameplay.encode_rewind(currentRewindData)
 
     presenter.clearKickoutVotes()
     current_game.save()
@@ -917,25 +908,25 @@ def loadRewind(request, currentGame, jsonData, presenter, selected_seat=None):
             safe=False,
         )
 
-    currentRewindDataArray = json.loads(currentGame.rewindData)
+    currentRewindDataArray = gameplay.decode_rewind(currentGame.rewindData)
     if not currentRewindDataArray:
         return JsonResponse(
             {"errorMessage": gettext("No rewind data. Rewind limit reached. Please play on to generate more rewind data")},
             safe=False,
         )
 
-    loadDataArr = currentRewindDataArray.pop()
-    while loadDataArr[0] == currentGame.gameData and currentRewindDataArray:
-        loadDataArr = currentRewindDataArray.pop()
+    point = currentRewindDataArray.pop()
+    while point == currentGame.gameData and currentRewindDataArray:
+        point = currentRewindDataArray.pop()
 
-    rewound = rules_engine.load(loadDataArr[0])
+    rewound = rules_engine.load(point)
     rules_engine.require_version(rewound)
     if rewound["bag"] != current_state["bag"] and not gameplay.is_training(currentGame):
         return JsonResponse({"errorMessage": gettext("You cannot rewind past a draw.")})
     rewound.pop("lastActionID", None)
-    currentGame.gameData = json.dumps(rewound, separators=(",", ":"))
-    currentGame.rewindTempData = json.dumps(loadDataArr)
-    currentGame.rewindData = json.dumps(currentRewindDataArray)
+    currentGame.gameData = rules_engine.dump(rewound)
+    currentGame.rewindTempData = json.dumps(currentGame.gameData)
+    currentGame.rewindData = gameplay.encode_rewind(currentRewindDataArray)
     currentGame.turn = gameplay.round_number(rewound["turnNumber"], rewound["numSeats"])
     currentGame.phase = PHASE_GAME_OVER if rewound.get("gameOver") else PHASE_TURN
     presenter.clearKickoutVotes()
