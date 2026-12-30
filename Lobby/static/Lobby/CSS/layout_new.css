@@ -54,7 +54,7 @@
     display: none;
 }
 
-@media only screen and (max-width: 1370px) {
+@media only screen and (max-width: 1430px) {
 	#rightLoggedInHyperlinks {
 		display: none;
     }
@@ -144,7 +144,7 @@
     }
 }
 
-@media only screen and (max-width: 1450px) {
+@media only screen and (max-width: 1520px) {
     #logoLoggedIn {
         width: 320px;
         max-width: 90vw;
@@ -337,6 +337,56 @@ body {
 #rightLinksLoggedIn a {
     padding: 0px;
     margin: 0px;
+}
+
+/* Top-bar inbox link: just left of the language select, kept narrow so the
+   menu never spills over the logo. */
+#rightLinksLoggedIn #topBarMessages {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 30px;
+    margin: 0 10px 0 0;
+    color: var(--color-brand-blue);
+    flex-shrink: 0;
+}
+
+#rightLinksLoggedIn #topBarMessages:hover {
+    color: var(--color-nav-link-hover);
+}
+
+#rightLinksLoggedIn #topBarMessages.hasUnreadMessages {
+    color: #ffffff;
+    background: rgba(147, 213, 208, 0.22);
+    border-radius: 6px;
+}
+
+.topBarMessageIcon {
+    display: block;
+    width: 20px;
+    height: 20px;
+}
+
+.topBarMessageCount {
+    position: absolute;
+    top: -4px;
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: #d9534f;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    white-space: nowrap;
+    box-sizing: border-box;
+    pointer-events: none;
 }
 
 #registerLink {
@@ -619,6 +669,28 @@ body.guest .topBar {
         margin-top: 0;
         height: 56px;
         gap: 6px;
+    }
+    #rightLinksLoggedIn #topBarMessages {
+        margin-right: 4px;
+    }
+}
+
+@media only screen and (max-width: 480px) {
+    /* Keep the left links compact enough for the inbox icon on narrow phones. */
+    #leftLoggedInLinks,
+    #leftLoggedInLinks .topBarLink {
+        font-size: 14px;
+    }
+    body.authed #leftLoggedInAsInfo {
+        margin-left: 0;
+        font-size: 11px;
+    }
+}
+
+@media only screen and (max-width: 380px) {
+    #leftLoggedInLinks,
+    #leftLoggedInLinks .topBarLink {
+        font-size: 13px;
     }
 }
 
