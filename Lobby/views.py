@@ -139,13 +139,13 @@ from .forms import (
     changelogForm,
 )
 from .models import (
-    DirectMessage,
     Game,
     GamePlayer,
     Profile,
     Tournament,
     changelog,
 )
+from .directMessages import unread_message_count
 from .tokens import account_activation_token
 from Lobby.sharedFunctions.safeCompression import safe_gzip_decompress
 
@@ -1663,7 +1663,7 @@ def _lobby_context(request, user):
         "available_MT": available_MT,
         "current_MT": current_MT,
         "waitingGameIsAvailableForOthers": waiting_game_is_available_for_others,
-        "unreadMessages": DirectMessage.objects.filter(recipient=user, is_read=False).count(),
+        "unreadMessages": unread_message_count(request),
     }
 
 

@@ -28,7 +28,8 @@
         </div>
         <div class="card section">
             {% if is_blocked %}
-                <p>{% translate "You and this player can't message each other because one of you has blacklisted the other." %}</p>
+                {% url 'profile' as profile_url %}
+                <p>{% blocktranslate trimmed %}You and this player can't message each other because one of you has <a href="{{ profile_url }}#profile-privacy">blacklisted</a> the other.{% endblocktranslate %}</p>
             {% else %}
                 <form method="post" class="stacked-form">
                     {% csrf_token %}

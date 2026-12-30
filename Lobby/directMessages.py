@@ -34,6 +34,20 @@ def inbox(request):
     return render(request, "Lobby/inbox.html", {"conversations": conversations, "retention_days": RETENTION_DAYS})
 
 
+def unread_message_count(request):
+    """Count unread messages once per request for the top bar and lobby."""
+    user = request.user
+    if not user.is_authenticated:
+        return 0
+    if not hasattr(request, "_unread_messages_count"):
+        request._unread_messages_count = DirectMessage.objects.filter(recipient=user, is_read=False).count()
+    return request._unread_messages_count
+
+
+def unread_messages_context(request):
+    return {"unreadMessages": unread_message_count(request)}
+
+
 @login_required
 @rate_limit("directMessage", 100, 3600, redirect_to="inbox")
 def conversation(request, username):

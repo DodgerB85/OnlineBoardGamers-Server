@@ -215,6 +215,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "Lobby.sharedFunctions.gameVisibility.game_visibility_context",
+                "Lobby.directMessages.unread_messages_context",
             ],
             "loaders": [
                 (

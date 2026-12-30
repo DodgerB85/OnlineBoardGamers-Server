@@ -76,6 +76,22 @@ class DirectMessageTests(TestCase):
         for url in (reverse("inbox"), reverse("conversation", args=["bob"])):
             self.assertRedirects(self.client.get(url), f"{reverse('myLogin')}?next={url}", fetch_redirect_response=False)
 
+    def test_top_bar_message_link_shows_unread_count(self):
+        page = self.client.get(reverse("about"))
+        self.assertContains(page, 'id="topBarMessages"')
+        content = page.content.decode()
+        self.assertLess(content.find('id="topBarMessages"'), content.find('id="langSelectLoggedIn"'))
+        self.assertNotContains(page, "topBarMessageCount")
+        self.send_to("bob")
+        self.client.force_login(self.bob)
+        page = self.client.get(reverse("about"))
+        self.assertContains(page, "hasUnreadMessages")
+        self.assertContains(page, '<span class="topBarMessageCount" aria-hidden="true">1</span>')
+        self.assertContains(page, 'aria-label="Messages, 1 unread"')
+        self.assertContains(self.client.get(reverse("conversation", args=["alice"])), 'id="topBarMessages"')
+        page = self.client.get(reverse("about"))
+        self.assertNotContains(page, "topBarMessageCount")
+
     def test_cannot_message_yourself(self):
         url = reverse("conversation", args=["alice"])
         response = self.client.post(url, {"body": "Hello me"})
@@ -93,7 +109,7 @@ class DirectMessageTests(TestCase):
         self.assertRedirects(response, url, fetch_redirect_response=False)
         self.assertIn(self.bob, self.alice.profile.blacklistedPlayers.all())
         page = self.client.get(url)
-        self.assertContains(page, "blacklisted")
+        self.assertContains(page, f'<a href="{reverse("profile")}#profile-privacy">blacklisted</a>')
         self.assertNotContains(page, 'value="block"')
         self.send_to("bob")
         self.assertFalse(DirectMessage.objects.exists())

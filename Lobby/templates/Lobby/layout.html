@@ -134,6 +134,28 @@ content="{% if "ROW" in hidden_game_codes %}{% translate "Play Food Chain Magnat
                         <a class="topBarLink" href="{% url 'donate' %}">{% translate "Support" %}</a> |
                         <a class="topBarLink" id="aboutLink" href="{% url 'about' %}">{% translate "About" %}</a>
                     </div>
+                    {% if unreadMessages %}
+                        {% blocktranslate count counter=unreadMessages asvar messagesLabel %}Messages, {{ counter }} unread{% plural %}Messages, {{ counter }} unread{% endblocktranslate %}
+                    {% else %}
+                        {% translate "Messages" as messagesLabel %}
+                    {% endif %}
+                    <a id="topBarMessages"
+                       class="topBarLink{% if unreadMessages %} hasUnreadMessages{% endif %}"
+                       href="{% url 'inbox' %}"
+                       title="{{ messagesLabel }}"
+                       aria-label="{{ messagesLabel }}">
+                        <svg class="topBarMessageIcon"
+                             width="20"
+                             height="20"
+                             viewBox="0 0 24 24"
+                             aria-hidden="true"
+                             focusable="false">
+                            <path fill="currentColor" d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z" />
+                        </svg>
+                        {% if unreadMessages %}
+                            <span class="topBarMessageCount" aria-hidden="true">{% if unreadMessages > 99 %}99+{% else %}{{ unreadMessages }}{% endif %}</span>
+                        {% endif %}
+                    </a>
                     <div id="langSelectLoggedIn">
                         {% get_current_language_bidi as LANGUAGE_BIDI %}
                         {% get_current_language as LANGUAGE_CODE %}

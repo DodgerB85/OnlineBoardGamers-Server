@@ -67,7 +67,7 @@ All in `Lobby/models.py`:
   - The old `Game.FCMplayersMoveData`, `playersPreMoveData`, `KFWplayersMoveData`, `KFWplayersHiddenData` and `activeVotes` columns are gone; migration `0002` copied any remaining live data onto `GamePlayer` first.
 - **`Tournament`**: rounds of `Game`s per game code (`Main`/`Mini` categories, `RR`/`PL`/`TL`/`MG` types), `tournamentProgressionData`/`PointsData`/`SideData` JSON, `nextRoundPlayers` M2M. In-progress tournament JSON stores usernames; `SF_renameTournamentPlayer` rewrites them on a username change. Finished tournaments keep the names used at the time as a snapshot.
 - **`Lock`**: row backing `db_mutex` (see below).
-- **`DirectMessage`**: private message between two players. `Lobby/directMessages.py` serves the inbox and conversations; the lobby shows a banner while any are unread. If either player blacklists the other, neither can send; the conversation page has Block and Report abuse buttons (reports go to the admin email and the website error webhook). Messages are deleted after 90 days.
+- **`DirectMessage`**: private message between two players. `Lobby/directMessages.py` serves the inbox and conversations; the lobby shows a banner while any are unread, and the top bar links to the inbox with an unread count on every page (via `unread_messages_context`). If either player blacklists the other, neither can send; the conversation page has Block and Report abuse buttons (reports go to the admin email and the website error webhook). Messages are deleted after 90 days.
 
 `Game` has a `PRESENTER_MAP` …→ per-game presenter class (see next section).
 
