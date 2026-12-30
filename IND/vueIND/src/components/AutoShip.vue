@@ -2,7 +2,6 @@
 import * as view from "../js/INDview.js"
 import * as rf from "../js/INDreference.js"
 import * as controller from "../js/INDcontroller.js"
-import * as mpf from "../js/INDshipping.js"
 import * as model from "../js/INDmodel.js"
 import * as map from "../js/INDmap.js"
 
@@ -50,29 +49,10 @@ function getAutoShipTotalIncomes() {
 	return res
 }
 
+// Equal-cost plans are picked at random, so solving again can show a different one
 function localRecalcMaxPoss() {
 	store.clearHistoryHelpers()
-	const playerIndex = controller.currentPlayerIndex()
-	let maxPossRet = mpf.getCheapestMaxPossibleShipmentsFromSlotIDX(
-		store.cities,
-		store.activeCompanies,
-		store.players.map((_, n) => (n == playerIndex ? 0 : store.context.unfavouredPlayerIndexes[n] ? 2 : 1)),
-		store.players.map((_, n) => store.useShippingSubsidy && store.context.unfavouredPlayerIndexes[n] ? store.players[n].RnD[rf.RnD_SHIPPING_SUBSIDY_IDX] - 1 : 0),
-		store.players.map((player) => player.slots),
-		playerIndex,
-		store.context.selectedSlotToOperate,
-		store.context.historyObj.slice(1),
-		true // force a fresh solve so RECALCULATE can surface a different lowest-cost solution
-	)
-	// NO - the max poss should only be set when you start operating a slot
-	//store.context.maxPoss = maxPossRet.length
-	store.context.maxPossData = [...maxPossRet]
-
-	// WHY???
-	store.removeAllActiveHighlights() 
-	//model.setupSlotToOperate(controller.currentPlayerIndex(), store.context.selectedSlotToOperate)
-
-	// WHY???
+	model.abandonCurrentGoodJourney()
 	model.checkForResponseAfterDeliverGoodsToCity(controller.currentPlayerObj().slots[store.context.selectedSlotToOperate])
 }
 
@@ -112,6 +92,7 @@ function localShowCities() {
 
 function copyRoute(entry) {
 	store.stopFlashingGoodsJourney()
+	model.abandonCurrentGoodJourney()
 	// No, this is done during deliverGoodsToCity_core
 	//store.context.historyObj.push(entry)
 	store.context.maxPossData.splice(store.context.maxPossData.indexOf(entry), 1)
@@ -133,30 +114,11 @@ function playerHasShippingCompanies(playerIndex) {
 
 function toggleCheckbox(playerIndexToggled) {
 	store.clearHistoryHelpers()
-
 	store.context.unfavouredPlayerIndexes[playerIndexToggled] = !store.context.unfavouredPlayerIndexes[playerIndexToggled]
-	const playerIndex = controller.currentPlayerIndex()
-	//let slotIdx = controller.currentPlayerObj().slots.findIndex((s) => s === store.context.selectedSlotToOperate)
-	let maxPossRet = mpf.getCheapestMaxPossibleShipmentsFromSlotIDX(
-		store.cities,
-		store.activeCompanies,
-		store.players.map((_, n) => (n == playerIndex ? 0 : store.context.unfavouredPlayerIndexes[n] ? 2 : 1)),
-		store.players.map((_, n) => store.useShippingSubsidy && store.context.unfavouredPlayerIndexes[n] ? store.players[n].RnD[rf.RnD_SHIPPING_SUBSIDY_IDX] - 1 : 0),
-		store.players.map((player) => player.slots),
-		playerIndex,
-		store.context.selectedSlotToOperate,
-		store.context.historyObj.slice(1)
-	)
-	/**************************** */
-	// NO - the max poss should only be set when you start operating a slot
-	//store.context.maxPoss = maxPossRet.length
-	store.context.maxPossData = [...maxPossRet]
 
-	// WHY???
-	//store.removeAllActiveHighlights()
-	//model.setupSlotToOperate(controller.currentPlayerIndex(), store.context.selectedSlotToOperate)
-	// WHY???
-	//model.checkForResponseAfterDeliverGoodsToCity(controller.currentPlayerObj().slots[store.context.selectedSlotToOperate])
+	// Ships already clicked would be missing from the new plan, so start that good again
+	if (store.context.currentGoodJourney.length > 2) localRecalcMaxPoss()
+	else model.updateMaxPossData()
 }
 </script>
 

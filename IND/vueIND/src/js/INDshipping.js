@@ -270,33 +270,10 @@ export function findPossibleJourneys(graph, productionAreas, shippingCompanies) 
 		return edgeIsLimited(n, reversed) ? Math.min(capacity, edgeSpareCapacity(n, reversed)) : capacity
 	}
 
-	function isSinkReachable() {
-		let nodeReached = new Array(graph.nodes.length)
-		nodeReached.fill(false)
-		const nodeList = [graph.source]
-		let head = 0
-		while (head < nodeList.length) {
-			const node = nodeList[head++]
-			if (node === graph.sink) {
-				return true
-			}
-			for (const edge of graph.nodeEdges[node]) {
-				const reversed = edgeReversed(edge, node)
-				const other = edgeOtherNode(edge, node)
-				const alreadyReached = nodeReached[other]
-				if (!(alreadyReached || (edgeIsLimited(edge, reversed) && edgeSpareCapacity(edge, reversed) === 0))) {
-					nodeReached[other] = true
-					nodeList.push(other)
-				}
-			}
-		}
-		return false
-	}
-
 	function shortestPath() {
 		const initial = graph.nodeEdges[graph.source].filter((n) => edgeSpareCapacity(n, false) > 0)
 		const noPath = [0, [], []]
-		if (!isSinkReachable() || initial.length === 0) {
+		if (initial.length === 0) {
 			return noPath
 		} else {
 			// Min-heap of candidate partial paths, keyed by [cost, capacity, node, visitedSet, visitedEdges, reversed],
@@ -432,6 +409,9 @@ export function findPossibleJourneys(graph, productionAreas, shippingCompanies) 
 			// every second path is a ship or city
 			// the journey continues
 			if (origin.type === "shipping") {
+				// your own ships are free, so the plan can contain loops: cut back to the first visit
+				const firstVisit = trace.indexOf(origin.territory)
+				if (firstVisit !== -1) trace.splice(firstVisit)
 				trace.push(origin.territory)
 				shipCompanyIndex = origin.company
 			}
@@ -450,62 +430,32 @@ export function findPossibleJourneys(graph, productionAreas, shippingCompanies) 
 	return journeys
 }
 
-// Bounded memo of the max-shipping solve. During a shipping operation the same
-// inputs recur across the several getCheapestMaxPossibleShipmentsFromSlotIDX
-// call sites, so re-solving each time is wasted work. The cache key includes
-// every input that can affect the result. Callers copy the returned array, so
-// sharing is safe. The RECALCULATE flow passes recalculate=true to skip the
-// cache lookup and re-solve, replacing the cached entry with the fresh result.
-let maxShippingMemo = new Map()
-let maxShippingMemoOrder = []
-const MAX_SHIPPING_MEMO_SIZE = 16
-
-export function getCheapestMaxPossibleShipmentsFromSlotIDX(cities, activeCompanies, playerCosts, unfavouredPlayerSubsidies, playerSlots, playerIndex, slotIDX, subtractedRoutes, recalculate) {
+export function getCheapestMaxPossibleShipmentsFromSlotIDX(cities, activeCompanies, playerCosts, unfavouredPlayerSubsidies, playerSlots, playerIndex, slotIDX, subtractedRoutes) {
 	const mapData = useModelStore().mapData
-
-	const memoKey = JSON.stringify([playerIndex, slotIDX, playerCosts, unfavouredPlayerSubsidies, mapData?.selectedMap, cities, activeCompanies, playerSlots, subtractedRoutes])
-	if (!recalculate) {
-		const memoHit = maxShippingMemo.get(memoKey)
-		if (memoHit !== undefined) {
-			return memoHit.slice()
-		}
-	}
 
 	const subtractedGoodMarkers = subtractedRoutes.map((route) => route[0])
 
 	const activeSlot = playerSlots[playerIndex][slotIDX]
-	let result
 	if (activeSlot.length === 0) {
-		result = []
-	} else {
-		const activeCompany = model.slotCompanies(activeSlot, activeCompanies)
-		if (activeCompany.type === rf.COMPANY_SHIPPING) {
-			result = []
-		} else {
-			const currentGood = activeCompany[0].good
-
-			const allProductionAreas = contiguousProductionAreas(mapData, activeCompany)
-			const productionAreas = subtractGoodMarkers(subtractedGoodMarkers, allProductionAreas)
-			const productionCapacity = productionAreas.map((a) => a.length)
-			const shippingCompanies = allPlayerShippingCompanies(playerSlots, activeCompanies)
-			
-			const cityTerritory = cities.map((city) => city.territory)
-			const cityCapacity = cities.map((city) => city.size - city.receivedGoods.filter((good) => good === currentGood).length)
-
-			const graph = createShippingGraph(mapData, cityTerritory, cityCapacity, playerCosts, unfavouredPlayerSubsidies, allProductionAreas, productionCapacity, shippingCompanies, [])
-
-			result = findPossibleJourneys(graph, productionAreas, shippingCompanies)
-		}
+		return []
 	}
-
-	maxShippingMemo.set(memoKey, result)
-	maxShippingMemoOrder.push(memoKey)
-	if (maxShippingMemoOrder.length > MAX_SHIPPING_MEMO_SIZE) {
-		const oldest = maxShippingMemoOrder.shift()
-		maxShippingMemo.delete(oldest)
+	const activeCompany = model.slotCompanies(activeSlot, activeCompanies)
+	if (activeCompany[0].type === rf.COMPANY_SHIPPING) {
+		return []
 	}
+	const currentGood = activeCompany[0].good
 
-	return result
+	const allProductionAreas = contiguousProductionAreas(mapData, activeCompany)
+	const productionAreas = subtractGoodMarkers(subtractedGoodMarkers, allProductionAreas)
+	const productionCapacity = productionAreas.map((a) => a.length)
+	const shippingCompanies = allPlayerShippingCompanies(playerSlots, activeCompanies)
+
+	const cityTerritory = cities.map((city) => city.territory)
+	const cityCapacity = cities.map((city) => city.size - city.receivedGoods.filter((good) => good === currentGood).length)
+
+	const graph = createShippingGraph(mapData, cityTerritory, cityCapacity, playerCosts, unfavouredPlayerSubsidies, allProductionAreas, productionCapacity, shippingCompanies, [])
+
+	return findPossibleJourneys(graph, productionAreas, shippingCompanies)
 }
 
 export function completeCurrentPath(cityTerritory, activeCompanies, playerCosts, unfavouredPlayerSubsidies, playerSlots, playerIndex, slotIDX, currentGoodJourney) {
@@ -516,7 +466,7 @@ export function completeCurrentPath(cityTerritory, activeCompanies, playerCosts,
 		return []
 	}
 	const activeCompany = model.slotCompanies(activeSlot, activeCompanies)
-	if (activeCompany.type === rf.COMPANY_SHIPPING) {
+	if (activeCompany[0].type === rf.COMPANY_SHIPPING) {
 		return []
 	}
 	
@@ -531,21 +481,23 @@ export function completeCurrentPath(cityTerritory, activeCompanies, playerCosts,
 	}
 	const productionCapacity = productionAreas.map((a) => a.length)
 
+	// Your own ships are free, but must cost something here or any detour ties with the shortest route
+	const routeCosts = playerCosts.map((cost) => Math.max(cost, 1))
+
 	// disable edges leading off from the current path
 	if (currentGoodJourney.length > 1) {
 		const companyId = currentGoodJourney[2]
 		const addedCapacity = [{
 			id: companyId,
 			ships: currentGoodJourney.slice(3)}]
-		const graph = createShippingGraph(mapData, [cityTerritory], [1], playerCosts, unfavouredPlayerSubsidies, allProductionAreas, productionCapacity, shippingCompanies, addedCapacity)
+		const graph = createShippingGraph(mapData, [cityTerritory], [1], routeCosts, unfavouredPlayerSubsidies, allProductionAreas, productionCapacity, shippingCompanies, addedCapacity)
 		restrictGraphToCurrentGoodJourney(graph, productionAreas, shippingCompanies, currentGoodJourney)
 		const journeys = findPossibleJourneys(graph, productionAreas, shippingCompanies)
 		return journeys[0]
 	}
 	else {
 		const ownCompanies = shippingCompanies.filter((a) => a.player == playerIndex)
-		// use -1 as player index to trick algorithm into taking the shortest path as though the ships were owned by another player
-		const ownGraph = createShippingGraph(mapData, [cityTerritory], [1], playerCosts, unfavouredPlayerSubsidies, allProductionAreas, productionCapacity, ownCompanies, [])
+		const ownGraph = createShippingGraph(mapData, [cityTerritory], [1], routeCosts, unfavouredPlayerSubsidies, allProductionAreas, productionCapacity, ownCompanies, [])
 		const ownJourneys = findPossibleJourneys(ownGraph, productionAreas, ownCompanies)
 		if (ownJourneys.length > 0)
 		{
@@ -553,7 +505,7 @@ export function completeCurrentPath(cityTerritory, activeCompanies, playerCosts,
 		}
 		else {
 			const otherCompanies = shippingCompanies.filter((a) => a.player != playerIndex)
-			const otherGraph = createShippingGraph(mapData, [cityTerritory], [1], playerCosts, unfavouredPlayerSubsidies, allProductionAreas, productionCapacity, otherCompanies, [])
+			const otherGraph = createShippingGraph(mapData, [cityTerritory], [1], routeCosts, unfavouredPlayerSubsidies, allProductionAreas, productionCapacity, otherCompanies, [])
 			const journeys = findPossibleJourneys(otherGraph, productionAreas, otherCompanies)
 			return journeys[0]
 		}
@@ -570,7 +522,7 @@ export function getCitiesReachableByShipping(cities, activeCompanies, playerSlot
 		return []
 	}
 	const activeCompany = model.slotCompanies(activeSlot, activeCompanies)
-	if (activeCompany.type === rf.COMPANY_SHIPPING) {
+	if (activeCompany[0].type === rf.COMPANY_SHIPPING) {
 		return []
 	}
 	const currentGood = activeCompany[0].good
