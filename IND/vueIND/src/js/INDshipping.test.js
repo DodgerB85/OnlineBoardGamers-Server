@@ -27,18 +27,20 @@ vi.mock("./INDfuncs.js", async (importOriginal) => {
 // The shipping module pulls in the whole INDmodel chain (Pinia stores,
 // websocket, document access, Vue) which is not importable under node. Stub
 // the heavy dependencies so we only exercise the shipping algorithm itself.
+const mocks = vi.hoisted(() => ({ mapData: null }))
 vi.mock("./INDmodel.js", () => ({
-	slotCompanies: () => [],
+	slotCompanies: (slot, companies) => slot.map((id) => companies.find((company) => company.id === id)),
 }))
 vi.mock("../stores/INDstore.js", () => ({
-	useModelStore: () => ({ mapData: null }),
+	useModelStore: () => ({ mapData: mocks.mapData }),
 }))
 vi.mock("./INDreference.js", async (importOriginal) => {
 	const actual = await importOriginal()
 	return actual
 })
 
-import { createShippingGraph, findPossibleJourneys, contiguousProductionAreas } from "./INDshipping.js"
+import * as rf from "./INDreference.js"
+import { createShippingGraph, findPossibleJourneys, contiguousProductionAreas, getCheapestMaxPossibleShipmentsFromSlotIDX, completeCurrentPath } from "./INDshipping.js"
 
 // Synthetic map mirroring a real Indonesia map layout:
 // territory index -> [neighbour terrIDs] for all/land/sea.
@@ -261,5 +263,53 @@ describe("IND maxShipping (findPossibleJourneys)", () => {
 			[23, 0, 101, 53, 54, 28],
 		]
 		expect(journeys).toEqual(expected)
+	})
+})
+
+// Your own ships are free, so nothing in the cost alone stops a route wandering.
+describe("IND routes on your own ships", () => {
+	const RICE_ID = 1
+	const FLEET_ID = 100
+	const playerSlots = [[[RICE_ID], [FLEET_ID]]]
+
+	// links = [land or sea territory, sea territory]
+	function setupMap(territoryCount, firstSea, links) {
+		const landNeighbours = Array.from({ length: territoryCount }, () => [])
+		const seaNeighbours = Array.from({ length: territoryCount }, () => [])
+		for (const [a, b] of links) {
+			seaNeighbours[a].push(b)
+			const neighboursOfB = a >= firstSea ? seaNeighbours : landNeighbours
+			neighboursOfB[b].push(a)
+		}
+		mocks.mapData = { allNeighbours: landNeighbours, landNeighbours, seaNeighbours }
+	}
+
+	function buildActiveCompanies(goods, seas, hull) {
+		return [
+			{ id: RICE_ID, type: rf.COMPANY_RICE, good: rf.GOOD_RICE, territories: goods.map((terrID) => [terrID, false]) },
+			{ id: FLEET_ID, type: rf.COMPANY_SHIPPING, territories: seas.map((terrID) => [terrID, hull]) },
+		]
+	}
+
+	it("never sails a good through the same sea area twice", () => {
+		// goods 0-1, cities 2-3, seas 4-7. Good 1 used to sail 4, 6, 7, 6 to reach city 3.
+		setupMap(8, 4, [[2, 5], [0, 5], [4, 6], [1, 4], [6, 7], [3, 6], [0, 7], [3, 5]])
+		const cities = [2, 3].map((territory) => ({ territory, size: 1, receivedGoods: [] }))
+
+		const journeys = getCheapestMaxPossibleShipmentsFromSlotIDX(cities, buildActiveCompanies([0, 1], [4, 5, 6, 7], 2), [0], [0], playerSlots, 0, 0, [])
+
+		expect(journeys).toEqual([
+			[0, 0, FLEET_ID, 5, 2],
+			[1, 0, FLEET_ID, 4, 6, 3],
+		])
+	})
+
+	it("completes a route to a clicked city the shortest way", () => {
+		// good 0, city 1, seas 2-4. The good can start in sea 3, but used to sail 2, 3, 4.
+		setupMap(5, 2, [[1, 4], [3, 4], [0, 3], [0, 2], [2, 3]])
+
+		const journey = completeCurrentPath(1, buildActiveCompanies([0], [2, 3, 4], 1), [0], [0], playerSlots, 0, 0, [0])
+
+		expect(journey).toEqual([0, 0, FLEET_ID, 3, 4, 1])
 	})
 })

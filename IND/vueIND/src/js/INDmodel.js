@@ -1113,18 +1113,8 @@ export function setupSlotToOperate(playerIndex, slotIdx) {
 		return
 	}
 	// Now we know A good can be shipped, so set up maxPoss
-	let maxPossRet = mpf.getCheapestMaxPossibleShipmentsFromSlotIDX(
-		store.cities,
-		store.activeCompanies,
-		store.players.map((_, n) => (n == playerIndex ? 0 : store.context.unfavouredPlayerIndexes[n] ? 2 : 1)),
-		store.players.map((_, n) => (store.useShippingSubsidy && store.context.unfavouredPlayerIndexes[n] ? store.players[n].RnD[rf.RnD_SHIPPING_SUBSIDY_IDX] - 1 : 0)),
-		store.players.map((player) => player.slots),
-		playerIndex,
-		slotIdx, // should be store.context.selectedSlotToOperate
-		store.context.historyObj.slice(1)
-	)
-	store.context.maxPoss = maxPossRet.length
-	store.context.maxPossData = [...maxPossRet]
+	updateMaxPossData()
+	store.context.maxPoss = store.context.maxPossData.length
 
 	// Highlight reachable cities
 	let reachableCities = mpf.getCitiesReachableByShipping(
@@ -1138,6 +1128,40 @@ export function setupSlotToOperate(playerIndex, slotIdx) {
 	)
 	store.context.citiesToHighlightRed.splice(0)
 	store.context.citiesToHighlight = [...reachableCities]
+}
+
+/**
+ * How much each player's ships weigh against the active player, in units of one ship's fee (5).
+ * Your own ships are free. An unfavoured opponent counts double, as they gain the fee you pay,
+ * and their subsidy counts too.
+ */
+export function getShippingCosts() {
+	const store = useModelStore()
+	const playerCosts = []
+	const subsidies = []
+	store.players.forEach((player, n) => {
+		const isOwn = n === controller.currentPlayerIndex()
+		const isUnfavoured = !isOwn && store.context.unfavouredPlayerIndexes[n]
+		playerCosts.push(isOwn ? 0 : isUnfavoured ? 2 : 1)
+		subsidies.push(store.useShippingSubsidy && isUnfavoured ? player.RnD[rf.RnD_SHIPPING_SUBSIDY_IDX] - 1 : 0)
+	})
+	return { playerCosts, subsidies }
+}
+
+// Work out the cheapest way to ship the most of the remaining goods. Equal-cost ties are broken at random.
+export function updateMaxPossData() {
+	const store = useModelStore()
+	const { playerCosts, subsidies } = getShippingCosts()
+	store.context.maxPossData = mpf.getCheapestMaxPossibleShipmentsFromSlotIDX(
+		store.cities,
+		store.activeCompanies,
+		playerCosts,
+		subsidies,
+		store.players.map((player) => player.slots),
+		controller.currentPlayerIndex(),
+		store.context.selectedSlotToOperate,
+		store.context.historyObj.slice(1)
+	)
 }
 
 export function deliverGoodsToCity() {
@@ -1157,7 +1181,6 @@ export function checkForResponseAfterDeliverGoodsToCity(slotContent, preventMaxP
 	const store = useModelStore()
 	store.removeAllActiveHighlights()
 	// Now check if the company has fully operated
-	const playerIndex = controller.currentPlayerIndex()
 	let slotIdx = controller.currentPlayerObj().slots.findIndex((s) => s[0] === slotContent[0])
 	let allSold = true
 	let soldCount = 0
@@ -1174,17 +1197,7 @@ export function checkForResponseAfterDeliverGoodsToCity(slotContent, preventMaxP
 		store.context.action = rf.ACT_CONFIRM_ALL_DELIVERIES
 		store.context.territoriesToHighlightBlue.splice(0)
 		store.context.prodMarkerTerritoriesToHighlight.splice(0)
-		let maxPossRet = mpf.getCheapestMaxPossibleShipmentsFromSlotIDX(
-			store.cities,
-			store.activeCompanies,
-			store.players.map((_, n) => (n == playerIndex ? 0 : store.context.unfavouredPlayerIndexes[n] ? 2 : 1)),
-			store.players.map((_, n) => (store.useShippingSubsidy && store.context.unfavouredPlayerIndexes[n] ? store.players[n].RnD[rf.RnD_SHIPPING_SUBSIDY_IDX] - 1 : 0)),
-			store.players.map((player) => player.slots),
-			playerIndex,
-			store.context.selectedSlotToOperate,
-			store.context.historyObj.slice(1)
-		)
-		store.context.maxPossData = [...maxPossRet]
+		updateMaxPossData()
 		/*
 		// You MUST expand for free
 		store.context.action = rf.ACT_FREE_EXPANSION
@@ -1213,19 +1226,7 @@ export function checkForResponseAfterDeliverGoodsToCity(slotContent, preventMaxP
 	}
 	store.context.territoriesToHighlightBlue = [...productionTerrs]
 	store.context.prodMarkerTerritoriesToHighlight = [...productionTerrs]
-	if (!preventMaxPossRecalc) {
-		let maxPossRet = mpf.getCheapestMaxPossibleShipmentsFromSlotIDX(
-			store.cities,
-			store.activeCompanies,
-			store.players.map((_, n) => (n == playerIndex ? 0 : store.context.unfavouredPlayerIndexes[n] ? 2 : 1)),
-			store.players.map((_, n) => (store.useShippingSubsidy && store.context.unfavouredPlayerIndexes[n] ? store.players[n].RnD[rf.RnD_SHIPPING_SUBSIDY_IDX] - 1 : 0)),
-			store.players.map((player) => player.slots),
-			playerIndex,
-			store.context.selectedSlotToOperate,
-			store.context.historyObj.slice(1)
-		)
-		store.context.maxPossData = [...maxPossRet]
-	}
+	if (!preventMaxPossRecalc) updateMaxPossData()
 
 	// IF NO MORE SHIPPING, AND YOU HAVE SHIPPED THE MAX, ALLOW PAID EXPANSION
 	if (!map.canShipGoodFromSlotIDX(controller.currentPlayerIndex(), slotIdx) && soldCount === store.context.maxPoss) {
@@ -1304,6 +1305,22 @@ export function deliverGoodsToCity_core(playerIndex, slotContent, goodJourney, m
 	getActiveCompanyDataFromID(goodJourney[2]).incomeThisTurn += shipsUsed * 5 + subsidy
 }
 
+function unuseShips(shipCompanyID, shipTerrIDs) {
+	const shipCompany = getActiveCompanyDataFromID(shipCompanyID)
+	for (const terrID of shipTerrIDs) {
+		const terrArr = shipCompany.territories.find((terrArr) => terrArr[0] === terrID && terrArr[1] < shipCompany.hullCapacity)
+		terrArr[1] += 1
+	}
+}
+
+// Give back the ships clicked for a good that has not reached a city yet
+export function abandonCurrentGoodJourney() {
+	const store = useModelStore()
+	// [slotContent, goodTerr, shipOwner, shipCompanyID, shipTerr, shipTerr, ...]
+	unuseShips(store.context.currentGoodJourney[3], store.context.currentGoodJourney.slice(4))
+	store.context.currentGoodJourney.splice(1)
+}
+
 export function UNdeliverGoodsToCity_core(playerIndex, goodJourney) {
 	const store = useModelStore()
 	let slotContent = controller.currentPlayerObj().slots[store.context.selectedSlotToOperate]
@@ -1336,13 +1353,7 @@ export function UNdeliverGoodsToCity_core(playerIndex, goodJourney) {
 	terrArr[1] = false
 
 	// good jounrey is [goodTerr, shipCompany.player, shipCompany.id, shipTerr, shipTeer, ..., city]
-	// Un-use the ships
-	let shipCompany = getActiveCompanyDataFromID(goodJourney[2])
-	for (let i = 3; i <= goodJourney.length - 2; i++) {
-		//let terrArr = shipCompany.territories.find((terrArr) => terrArr[0] === goodJourney[i] && terrArr[1] > 0)
-		let terrArr = shipCompany.territories.find((terrArr) => terrArr[0] === goodJourney[i] && terrArr[1] < shipCompany.hullCapacity)
-		terrArr[1] += 1
-	}
+	unuseShips(goodJourney[2], goodJourney.slice(3, -1))
 
 	// Pay the monies
 	let totalIncome = rf.GOOD_INCOME[company.good]
@@ -1370,6 +1381,7 @@ export function UNdeliverGoodsToCity_core(playerIndex, goodJourney) {
 export function autoShip(playerIndex, slotIdx, maxPossData) {
 	const store = useModelStore()
 	store.removeAllActiveHighlights()
+	abandonCurrentGoodJourney()
 	// Deliver the goods
 	for (let i = 0; i < maxPossData.length; i++) {
 		deliverGoodsToCity_core(playerIndex, store.players[playerIndex].slots[slotIdx], maxPossData[i], true)

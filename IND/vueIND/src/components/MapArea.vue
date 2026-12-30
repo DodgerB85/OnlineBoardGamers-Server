@@ -1054,11 +1054,12 @@ function mouseOverCity(event, popupObjectType, popupObjectData) {
 	}
 
 	// Path completion logic
+	const { playerCosts, subsidies } = model.getShippingCosts()
 	let journey = mpf.completeCurrentPath(
 		cityTerrID,
 		store.activeCompanies,
-		store.players.map((_, n) => (n == controller.currentPlayerIndex() ? 0 : store.context.unfavouredPlayerIndexes[n] ? 2 : 1)),
-		store.players.map((_, n) => (store.useShippingSubsidy && store.context.unfavouredPlayerIndexes[n] ? store.players[n].RnD[rf.RnD_SHIPPING_SUBSIDY_IDX] - 1 : 0)),
+		playerCosts,
+		subsidies,
 		store.players.map((player) => player.slots),
 		controller.currentPlayerIndex(),
 		store.context.selectedSlotToOperate,
