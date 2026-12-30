@@ -743,7 +743,13 @@
       "hazardTitle": "{type} ({hand}) {points} Pkt.",
       "teepeeTitle": "{teepee}-Tipi",
       "drawPileValueOrder": "Nachziehstapel (nach Wert sortiert)",
-      "discardPile": "Ablagestapel"
+      "discardPile": "Ablagestapel",
+      "drawAndHand": "Ziehen und Hand",
+      "drawAndHandTitle": "Ziehen und Hand ({count}) — klicken zum Ansehen",
+      "overallDeck": "Gesamtes Deck",
+      "deckBase": "Grunddeck",
+      "deckBought": "Gekaufte Rinder",
+      "deckObjectives": "Nicht ausgespielte Ziele"
     }
   },
   "row2": {

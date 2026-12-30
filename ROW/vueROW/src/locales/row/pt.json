@@ -743,7 +743,13 @@
       "hazardTitle": "{type} ({hand}) {points} pts",
       "teepeeTitle": "tenda {teepee}",
       "drawPileValueOrder": "Monte de compra (ordenado por valor)",
-      "discardPile": "Monte de descarte"
+      "discardPile": "Monte de descarte",
+      "drawAndHand": "Baralho e mão",
+      "drawAndHandTitle": "Baralho e mão ({count}) — clique para inspecionar",
+      "overallDeck": "Baralho completo",
+      "deckBase": "Baralho base",
+      "deckBought": "Vacas compradas",
+      "deckObjectives": "Objetivos não jogados"
     }
   },
   "row2": {

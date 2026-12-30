@@ -743,7 +743,13 @@
       "hazardTitle": "{type} ({hand}) {points} pts",
       "teepeeTitle": "tipi {teepee}",
       "drawPileValueOrder": "Mazo de robo (ordenado por valor)",
-      "discardPile": "Pila de descartes"
+      "discardPile": "Pila de descartes",
+      "drawAndHand": "Robo y mano",
+      "drawAndHandTitle": "Robo y mano ({count}) — clic para inspeccionar",
+      "overallDeck": "Mazo completo",
+      "deckBase": "Mazo base",
+      "deckBought": "Vacas compradas",
+      "deckObjectives": "Objetivos sin jugar"
     }
   },
   "row2": {

@@ -744,7 +744,13 @@
       "hazardTitle": "{type} ({hand}) {points} pts",
       "teepeeTitle": "{teepee} teepee",
       "drawPileValueOrder": "Draw pile (shown in value order)",
-      "discardPile": "Discard pile"
+      "discardPile": "Discard pile",
+      "drawAndHand": "Draw and Hand",
+      "drawAndHandTitle": "Draw and hand ({count}) — click to inspect",
+      "overallDeck": "Overall deck",
+      "deckBase": "Base deck",
+      "deckBought": "Bought cows",
+      "deckObjectives": "Unplayed objectives"
     }
   },
   "row2": {

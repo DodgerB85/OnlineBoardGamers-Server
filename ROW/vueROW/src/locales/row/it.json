@@ -745,7 +745,13 @@
       "hazardTitle": "{type} ({hand}) {points} pt",
       "teepeeTitle": "tipi {teepee}",
       "drawPileValueOrder": "Mazzo di pesca (ordinato per valore)",
-      "discardPile": "Pila degli scarti"
+      "discardPile": "Pila degli scarti",
+      "drawAndHand": "Mazzo e mano",
+      "drawAndHandTitle": "Mazzo e mano ({count}) — clic per ispezionare",
+      "overallDeck": "Mazzo complessivo",
+      "deckBase": "Mazzo base",
+      "deckBought": "Mucche acquistate",
+      "deckObjectives": "Obiettivi non giocati"
     }
   },
   "row2": {

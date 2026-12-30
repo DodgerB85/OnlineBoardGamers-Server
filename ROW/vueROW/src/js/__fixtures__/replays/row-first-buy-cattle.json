@@ -1180,7 +1180,8 @@
                             {
                                 "type": "HOLSTEIN",
                                 "points": 1,
-                                "value": 3
+                                "value": 3,
+                                "added": true
                             }
                         ],
                         "workers": {

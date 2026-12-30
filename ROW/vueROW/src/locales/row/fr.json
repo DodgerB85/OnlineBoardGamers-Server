@@ -743,7 +743,13 @@
       "hazardTitle": "{type} ({hand}) {points} pts",
       "teepeeTitle": "tipi {teepee}",
       "drawPileValueOrder": "Pioche (triée par valeur)",
-      "discardPile": "Défausse"
+      "discardPile": "Défausse",
+      "drawAndHand": "Pioche et main",
+      "drawAndHandTitle": "Pioche et main ({count}) — cliquer pour inspecter",
+      "overallDeck": "Deck complet",
+      "deckBase": "Deck de base",
+      "deckBought": "Vaches achetées",
+      "deckObjectives": "Objectifs non joués"
     }
   },
   "row2": {

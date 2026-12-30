@@ -743,7 +743,13 @@
       "hazardTitle": "{type}（{hand}）{points} 分",
       "teepeeTitle": "{teepee} 帐篷",
       "drawPileValueOrder": "抽牌堆（按价值排序）",
-      "discardPile": "弃牌堆"
+      "discardPile": "弃牌堆",
+      "drawAndHand": "牌库与手牌",
+      "drawAndHandTitle": "牌库与手牌（{count}）— 点击查看",
+      "overallDeck": "完整牌库",
+      "deckBase": "基础牌库",
+      "deckBought": "购买的牛",
+      "deckObjectives": "未打出的目标牌"
     }
   },
   "row2": {

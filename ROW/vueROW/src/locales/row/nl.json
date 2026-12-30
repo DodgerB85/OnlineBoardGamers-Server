@@ -743,7 +743,13 @@
       "hazardTitle": "{type} ({hand}) {points} punten",
       "teepeeTitle": "{teepee}-tipi",
       "drawPileValueOrder": "Trekstapel (op waarde gesorteerd)",
-      "discardPile": "Aflegstapel"
+      "discardPile": "Aflegstapel",
+      "drawAndHand": "Trek en hand",
+      "drawAndHandTitle": "Trek en hand ({count}) — klik om te bekijken",
+      "overallDeck": "Volledig deck",
+      "deckBase": "Basisdeck",
+      "deckBought": "Gekochte koeien",
+      "deckObjectives": "Niet gespeelde doelkaarten"
     }
   },
   "row2": {
