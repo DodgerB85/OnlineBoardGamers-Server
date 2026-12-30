@@ -653,7 +653,6 @@
       "body": "{action}: this reveals hidden information. You will not be able to reset the turn to before this action.",
       "confirm": "Continue"
     },
-
     "buildingInfo": {
       "label": "{building} — 工匠：{craftsmen}；{hand}；分数：{points}",
       "handNone": "无手牌上限",
@@ -710,7 +709,14 @@
       "resign": "认输",
       "adminEdit": "管理员更改了游戏状态：",
       "bank": "银行",
-      "resetWholeTurn": "重置整个回合"
+      "resetWholeTurn": "重置整个回合",
+      "sold": "售出",
+      "certificates": "证书",
+      "kcBonus": "堪萨斯徽章",
+      "transport": "运输",
+      "income": "收入",
+      "cardValue": "价值 {value}",
+      "duplicateType": "同类型只计一次"
     },
     "map": {
       "removeHazard": "移除危险",
@@ -720,8 +726,8 @@
       "moveHere": "移动到这里（{cost}$）",
       "moveHereWithFees": "移动到这里（{cost}$；{fees}）",
       "playerFee": "{fee}$ 给 {player}",
-      "deliveryOption": "证书：{certificates}  收入：${income}  运输：-${transport}",
-      "cityDelivery": "运输成本 {transport} · 净收入 {net}",
+      "deliveryOption": "证书：{certificates}  收入：${income}  运输：-${transport}  净收入：${net}",
+      "cityDelivery": "收入 ${income} · 运输成本 {transport} · 净收入 {net}",
       "stayHere": "留在这里"
     },
     "playerTable": {

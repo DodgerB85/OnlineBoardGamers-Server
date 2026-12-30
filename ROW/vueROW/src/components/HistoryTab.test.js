@@ -100,6 +100,36 @@ it("shows certificate gains as the amount added and the new total", async () => 
 	expect(html).not.toContain('class="historyActionLabel">Gain 1 certificate')
 })
 
+it("shows sold cards and the transport-to-income breakdown for a Kansas City delivery", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	usePersonalStore().gameCreationTimestamp = 1700000000
+	globalThis.window = { initData: { playerNames: ["One", "Two"] } }
+	store.setGame(Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions(), new JavaRandom(0)))
+	store.viewSettings.showHistory = true
+	const action = {
+		type: ActionType.DELIVER_TO_CITY,
+		city: "ALBUQUERQUE",
+		certificates: 0,
+		cattleCards: [{ type: "TEXAS_LONGHORN", value: 5, points: 9 }],
+		soldValue: 5,
+		transport: 2,
+	}
+	store.history.splice(0, store.history.length, [rf.actionCode(ActionType.DELIVER_TO_CITY), 0, 1, [compactHistoryActionParams(action)], [3, 0]])
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(HistoryTab).use(pinia).use(i18n))
+
+	expect(html).toContain("saleCardWrap")
+	expect(html).toContain("/static/ROW/images/row/cards/texas_longhorn.jpg")
+	expect(html).toContain(">Sold<")
+	expect(html).toContain("= 5$")
+	expect(html).toContain("Transport −2$")
+	expect(html).toContain("Income +3$")
+	// The labelled Income replaces the raw dollar delta, never both.
+	expect(html).not.toContain("+3$</span><span class=\"historyText historyGain\"")
+})
+
 it("adds a final-scores separator card to a finished game's history", async () => {
 	const pinia = createPinia()
 	setActivePinia(pinia)

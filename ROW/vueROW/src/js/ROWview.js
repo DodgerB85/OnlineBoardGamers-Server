@@ -320,16 +320,21 @@ const historyWorker = (worker) => (worker ? { img: workerImage(worker), cls: "hi
 const historyMoney = (amount) => [historyImage("icon-dollar"), historyCount(amount)]
 
 /** +$N / -$N and certificate tokens for a stored [dDollars, dCertificates, certTotal?] history delta. */
-export function historyDeltaTokens(delta) {
+export function historyDeltaTokens(delta, { dollars = true } = {}) {
 	const signed = (n) => (n > 0 ? `+${n}` : `−${-n}`)
 	const cls = (n) => (n > 0 ? "historyGain" : "historyLoss")
-	const [dollars, certificates, certTotal] = Array.isArray(delta) ? delta : []
+	const [dDollars, certificates, certTotal] = Array.isArray(delta) ? delta : []
 	const certText = certificates && Number.isInteger(certTotal) ? `${signed(certificates)} (${certTotal})` : certificates ? signed(certificates) : null
 	return [
-		dollars && historyText(`${signed(dollars)}$`, cls(dollars)),
+		dollars && dDollars && historyText(`${signed(dDollars)}$`, cls(dDollars)),
 		certificates ? historyImage("icon-certificate") : null,
 		certText ? historyText(certText, cls(certificates)) : null,
 	].filter(Boolean)
+}
+
+/** True when a delivery row carries the Kansas City sale breakdown (and its labelled net income). */
+export function historyShowsIncome(action) {
+	return action?.type === ActionType.DELIVER_TO_CITY && (action.soldValue !== undefined || Array.isArray(action.cattleCards))
 }
 
 /** Tokens parsed from the action name for the "discard X to gain Y" family. */
@@ -377,6 +382,39 @@ export function historyActionTokens(action, colour = "red") {
 	}
 	if (type === ActionType.DELIVER_TO_CITY) {
 		push(historyImage("icon-locomotive"), historyArrow(), historyLoc(action.city))
+		if (historyShowsIncome(action)) {
+			const cards = action.cattleCards ?? []
+			const bestByType = new Map()
+			for (const card of cards) {
+				if (card?.type && CATTLE_CARD_VALUE[card.type] !== undefined) {
+					const value = card.value ?? CATTLE_CARD_VALUE[card.type]
+					bestByType.set(card.type, Math.max(bestByType.get(card.type) ?? 0, value))
+				}
+			}
+			const countedTypes = new Set()
+			// Each cattle type counts once (its best card); duplicate cards still show, dimmed.
+			let computedValue = 0
+			for (const value of bestByType.values()) computedValue += value
+			push(historyText(i18n.global.t("row.history.sold"), "historySaleLabel"))
+			for (const card of cards) {
+				const isCattle = card?.type && CATTLE_CARD_VALUE[card.type] !== undefined
+				const value = isCattle ? card.value ?? CATTLE_CARD_VALUE[card.type] : null
+				const counted = !isCattle || (value === bestByType.get(card.type) && !countedTypes.has(card.type))
+				if (isCattle && counted) countedTypes.add(card.type)
+				push({ saleCard: card, value, counted })
+			}
+			const soldValue = action.soldValue ?? computedValue
+			push(historyText(`= ${soldValue}$`, "historySaleTotal"))
+			const certificates = Number(action.certificates) || 0
+			if (certificates > 0) push(historyText(`${i18n.global.t("row.history.certificates")} +${certificates}`, "historyGain"))
+			const bonus = action.city === "KANSAS_CITY" ? (edition === "SECOND" ? 4 : 6) : 0
+			if (bonus > 0) push(historyText(`${i18n.global.t("row.history.kcBonus")} +${bonus}$`, "historyGain"))
+			const transport = Number(action.transport) || 0
+			if (transport > 0) push(historyText(`${i18n.global.t("row.history.transport")} −${transport}$`, "historyLoss"))
+			const net = soldValue + certificates + bonus - transport
+			const signedNet = net > 0 ? `+${net}` : net < 0 ? `−${-net}` : "0"
+			push(historyText(`${i18n.global.t("row.history.income")} ${signedNet}$`, net < 0 ? "historyLoss" : "historyGain"))
+		}
 		return done()
 	}
 	if (type === ActionType.EXTRAORDINARY_DELIVERY) {

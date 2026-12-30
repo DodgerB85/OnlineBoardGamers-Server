@@ -653,7 +653,6 @@
       "body": "{action}: this reveals hidden information. You will not be able to reset the turn to before this action.",
       "confirm": "Continue"
     },
-
     "buildingInfo": {
       "label": "{building} — artesanos: {craftsmen}; {hand}; puntos: {points}",
       "handNone": "sin límite de mano",
@@ -710,7 +709,14 @@
       "resign": "Rendirse",
       "adminEdit": "El admin modificó el estado de la partida:",
       "bank": "Banco",
-      "resetWholeTurn": "Reiniciar todo el turno"
+      "resetWholeTurn": "Reiniciar todo el turno",
+      "sold": "Vendido",
+      "certificates": "Certificados",
+      "kcBonus": "Cresta KC",
+      "transport": "Transporte",
+      "income": "Ingresos",
+      "cardValue": "valor {value}",
+      "duplicateType": "el mismo tipo cuenta una vez"
     },
     "map": {
       "removeHazard": "Retirar peligro",
@@ -720,8 +726,8 @@
       "moveHere": "Mover aquí ({cost}$)",
       "moveHereWithFees": "Mover aquí ({cost}$; {fees})",
       "playerFee": "{fee}$ para {player}",
-      "deliveryOption": "Certificados: {certificates}  Ingresos: ${income}  Transporte: -${transport}",
-      "cityDelivery": "Coste de transporte {transport} · Ingreso neto {net}",
+      "deliveryOption": "Certificados: {certificates}  Ingresos: ${income}  Transporte: -${transport}  Neto: ${net}",
+      "cityDelivery": "Ingresos ${income} · Coste de transporte {transport} · Ingreso neto {net}",
       "stayHere": "Quedarse aquí"
     },
     "playerTable": {

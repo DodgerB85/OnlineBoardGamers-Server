@@ -130,6 +130,14 @@ export function submit(action, followup = null) {
 		if (tile && "worker" in tile) extra.worker = tile.worker
 		else if (tile) extra.locationArt = view.foresightArtId(tile)
 	}
+	if (action.type === ActionType.DELIVER_TO_CITY && g.atKansasCity()) {
+		// Kansas City sells (and discards) the whole hand, so history has to keep
+		// the cards and the delivery costs before perform clears them.
+		extra.cattleCards = own.hand.map((card) => ({ ...card }))
+		extra.soldValue = own.handValue()
+		extra.certificates = Math.max(Number(action.certificates) || 0, own.permanentCertificates())
+		extra.transport = g.getRailroadTrack().transportCosts(g.currentPlayer, action.city)
+	}
 	// Collect simple no-choice gains without making the player click again. Keep
 	// them in the same history entry as the action that triggered them, so one
 	// undo undoes both.
