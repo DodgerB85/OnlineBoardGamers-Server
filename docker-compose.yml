@@ -69,6 +69,8 @@ services:
     volumes:
       - ./AQY/vueAQY/src:/app/src
       - ./AQY/static/AQY:/static/AQY
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
     ports:
       - "3018:3018"
 
@@ -80,6 +82,8 @@ services:
     volumes:
       - ./BUS/vueBUS/src:/app/src
       - ./BUS/static/BUS:/static/BUS
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
     ports:
       - "3000:3000"
 
@@ -91,6 +95,8 @@ services:
     volumes:
       - ./CNS/vueCNS/src:/app/src
       - ./CNS/static/CNS:/static/CNS
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
     ports:
       - "3012:3012"
 
@@ -115,6 +121,8 @@ services:
     volumes:
       - ./FCM/vueFCM/src:/app/src
       - ./FCM/static/FCM:/static/FCM
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
     environment:
       VITE_DJANGO_URL: http://obs:8000
     ports:
@@ -139,6 +147,8 @@ services:
     volumes:
       - ./KFW/vueKFW/src:/app/src
       - ./KFW/static/KFW:/static/KFW
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
     ports:
       - "3030:3030"
 
@@ -199,6 +209,8 @@ services:
     volumes:
       - ./NTR/vueNTR/src:/app/src
       - ./NTR/static/NTR:/static/NTR
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
     ports:
       - "3066:3066"
 
@@ -210,6 +222,8 @@ services:
     volumes:
       - ./RNB/vueRNB/src:/app/src
       - ./RNB/static/RNB:/static/RNB
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
     ports:
       - "3042:3042"
 
@@ -221,6 +235,8 @@ services:
     volumes:
       - ./ROW/vueROW/src:/app/src
       - ./ROW/static/ROW:/static/ROW
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
     environment:
       VITE_DJANGO_URL: http://obs:8000
     ports:
@@ -249,6 +265,8 @@ services:
     volumes:
       - ./TGZ/vueTGZ/src:/app/src
       - ./TGZ/static/TGZ:/static/TGZ
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
     ports:
       - "3006:3006"
 
@@ -260,6 +278,8 @@ services:
     volumes:
       - ./URR/vueURR/src:/app/src
       - ./URR/static/URR:/static/URR
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
     environment:
       VITE_DJANGO_URL: http://obs:8000
     ports:
@@ -273,6 +293,8 @@ services:
     volumes:
       - ./WEB/vueWEB/src:/app/src
       - ./WEB/static/WEB:/static/WEB
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
     ports:
       - "3036:3036"
 
