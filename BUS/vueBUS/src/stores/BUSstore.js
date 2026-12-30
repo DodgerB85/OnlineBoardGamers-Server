@@ -27,13 +27,9 @@ export const useModelStore = defineStore("model", () => {
 	const junctions = reactive([])
 
 	function initializeJunctions(board) {
-		if (board === rf.BOARD_PITTS) {
-			junctions.splice(0)
-			junctions.push(...rf.initialJunctionsStateArrayPitts)
-		} else {
-			junctions.splice(0)
-			junctions.push(...rf.initialJunctionsStateArray)
-		}
+		const initialState = board === rf.BOARD_PITTS ? rf.initialJunctionsStateArrayPitts : rf.initialJunctionsStateArray
+		// Copy the rows, as replays need the initial state to stay unchanged
+		junctions.splice(0, junctions.length, ...initialState.map((row) => [...row]))
 	}
 
 	const refSize = ref(120)
@@ -185,7 +181,6 @@ export const useModelStore = defineStore("model", () => {
 		kickoutVotesData,
 		kickoutVoteThreshold,
 		topMenuViews,
-		gameMessages,
 		remainingTimeStones,
 		remainingPassengers,
 		turnResetData,

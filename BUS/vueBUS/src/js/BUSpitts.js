@@ -9,15 +9,10 @@ import { useModelStore } from "../stores/BUSstore.js"
 // 500+ = parked on a building (or on their convention-centre spot), plus 100 if they have attended;
 //        restored to the base value at round end like a delivered passenger
 
-export function getDesignerStatusJunction(status) {
-	if (status < 0 || status >= rf.DESIGNER_ON_BUILDING_FLAG) return -1
-	return status % rf.DESIGNER_CON_FLAG
-}
-
-// The junction a designer can be transported from. While parked (500+, e.g. on a building or the
+// The junction a designer is standing on, and can be transported from. While parked (500+, e.g. on a building or the
 // convention-centre spot) a designer cannot be transported at all; otherwise the status stores the
 // junction they are on (plus 100 after attending Splotter Con)
-export function getDesignerTransportJunction(status) {
+export function getDesignerStatusJunction(status) {
 	if (status < 0 || status >= rf.DESIGNER_ON_BUILDING_FLAG) return -1
 	return status % rf.DESIGNER_CON_FLAG
 }
@@ -76,9 +71,9 @@ export function designerPlacedAtAirportThisRound(designerIdx, fromIdx) {
 
 // Can this player still bring a Designer into play from the Airport?
 // (requires two passenger placement spots, one not already used this round, and an available designer)
-export function canStillPlaceDesigner() {
+export function canStillPlaceDesigner(passengersLeft) {
 	const store = useModelStore()
-	if (store.context.passengersLeftToPlace < 2) return false
+	if (passengersLeft < 2) return false
 	if (designerArrivedThisRound()) return false
 	return store.jeroenStatus === rf.DESIGNER_NOT_ARRIVED || store.jorisStatus === rf.DESIGNER_NOT_ARRIVED
 }

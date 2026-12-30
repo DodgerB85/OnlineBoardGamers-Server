@@ -154,7 +154,7 @@ async function BUSwebSocketOnInfo(IncomingInfo) {
 						})
 					}
 				}
-			} else BUSwebSocket.send("NEWDATATS" + String(personal.gameID) + String(personal.latestUpdate))
+			} else if (newTS < personal.latestUpdate) BUSwebSocket.send("NEWDATATS" + String(personal.gameID) + String(personal.latestUpdate))
 		}
 	}
 }

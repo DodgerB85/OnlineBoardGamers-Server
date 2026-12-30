@@ -26,19 +26,6 @@ export function syncSeatPlayerNames(seatPlayerNames, myName) {
 	if (myName) personal.name = myName
 }
 
-export function removeItemAll(arr, value) {
-	var arrCopy = [...arr]
-	var i = 0
-	while (i < arr.length) {
-		if (arrCopy[i] === value) {
-			arrCopy.splice(i, 1)
-		} else {
-			++i
-		}
-	}
-	return arrCopy
-}
-
 export function sleep(ms) {
 	return new Promise((resolve) => setTimeout(resolve, ms))
 }
@@ -80,32 +67,11 @@ export function shuffle(array) {
 }
 
 export function timestampToString(timestamp) {
-	var d = new Date(timestamp)
-	var res = ""
-	/*res += d.getFullYear() + '/'
-  if (d.getMonth() < 9) res += '0' + (d.getMonth() + 1) + '/'
-  else res += d.getMonth() + 1 + '/'
-  if (d.getDate() < 10) res += '0' + d.getDate() + ' '
-  else res += d.getDate() + ' '
-  if (d.getHours() < 10) res += '0' + d.getHours() + ':'
-  else res += d.getHours() + ':'
-  if (d.getMinutes() < 10) res += '0' + d.getMinutes() + ':'
-  else res += d.getMinutes() + ':'
-  if (d.getSeconds() < 10) res += '0' + d.getSeconds()
-  else res += d.getSeconds()*/
-	if (d.getDate() < 10) res += "0" + d.getDate() + "/"
-	else res += d.getDate() + "/"
-	if (d.getMonth() < 9) res += "0" + (d.getMonth() + 1) + "/"
-	else res += d.getMonth() + 1 + "/"
-	res += d.getFullYear() + " "
-	if (d.getHours() < 10) res += "0" + d.getHours() + ":"
-	else res += d.getHours() + ":"
-	if (d.getMinutes() < 10) res += "0" + d.getMinutes() + ":"
-	else res += d.getMinutes() + ":"
-	if (d.getSeconds() < 10) res += "0" + d.getSeconds()
-	else res += d.getSeconds()
-
-	return res
+	const date = new Date(timestamp)
+	const twoDigits = (number) => String(number).padStart(2, "0")
+	const day = [twoDigits(date.getDate()), twoDigits(date.getMonth() + 1), date.getFullYear()].join("/")
+	const time = [date.getHours(), date.getMinutes(), date.getSeconds()].map(twoDigits).join(":")
+	return `${day} ${time}`
 }
 
 export var LZString = (function () {
@@ -484,7 +450,7 @@ export function exportBUSmodel(forGameOver, saveContext, raw = false) {
 
 	// 6 - Pittsburgh-specific status (jeroenStatus, jorisStatus, bridges, remainingBridgeMarkers)
 	if (personal.selectedBoard === rf.BOARD_PITTS) {
-		temp.push([store.jeroenStatus, store.jorisStatus, store.bridges, store.remainingBridgeMarkers])
+		temp.push([store.jeroenStatus, store.jorisStatus, [...store.bridges], store.remainingBridgeMarkers])
 	}
 
 	// 7 - gameflow // NOT GAME ENDED
@@ -617,21 +583,8 @@ export function importBUSmodel(inputBase64, forGameOver, restoreContext, history
 	// 1 junctions
 	store.junctions = decompressJunctions(inputModel[1])
 	
-	// If junctions is empty (new game), initialize with default state
-	if (store.junctions.length === 0) {
-		if (personal.selectedBoard === rf.BOARD_PITTS) {
-			store.junctions = [...rf.initialJunctionsStateArrayPitts]
-		} else {
-			store.junctions = [...rf.initialJunctionsStateArray]
-		}
-	}
-	
-	// Detect board from junctions length and set selectedBoard
-	if (store.junctions.length === 38) {
-		personal.selectedBoard = rf.BOARD_PITTS
-	} else if (store.junctions.length === 36) {
-		personal.selectedBoard = rf.BOARD_20A_CAPSTONE
-	}
+	// Pittsburgh games have their own board, all others can be viewed on whichever board the player selected
+	if (store.junctions.length === 38) personal.selectedBoard = rf.BOARD_PITTS
 
 	// 2 lines
 	store.lines.splice(0)
@@ -680,8 +633,7 @@ export function importBUSmodel(inputBase64, forGameOver, restoreContext, history
 		store.gameflow.fullTurnOrder = [...inputModel[pittsStatusIndex][1]]
 		store.gameflow.turnOrder = [...inputModel[pittsStatusIndex][2]]
 		store.gameflow.fullActionTurnOrder = [...inputModel[pittsStatusIndex][3]]
-		store.gameflow.gameEnded = 0
-	} else store.gameflow.gameEnded = 3
+	}
 
 	// 8 - context (was 7, now 8 if Pittsburgh data present)
 	if (restoreContext && inputModel.length > pittsStatusIndex + 1) Object.assign(store.context, inputModel[pittsStatusIndex + 1])
@@ -716,17 +668,24 @@ export function importBUSmodel(inputBase64, forGameOver, restoreContext, history
 				if (histEntry[3][i] !== -1 && !Array.isArray(histEntry[3][i])) store.remainingPassengers--
 			}
 		}
+		// Lines are saved per player, so put players who share a street back in the order they were added
+		else if (histEntry[0] === rf.HIST_ADD_LINE) {
+			const colour = store.players[histEntry[1]].colour
+			for (const [lineID] of histEntry[3]) {
+				const street = store.lines[lineID]
+				// Bridges don't belong to a player
+				if (street.includes(colour)) street.push(...street.splice(street.indexOf(colour), 1))
+			}
+		}
 	}
+
+	// Players who left the game can't use their remaining actions
+	store.players.filter((player) => player.displayName === rf.BOT_NAME).forEach((player) => (player.remainingActions = 0))
 
 	// Now recreate the player networks
 	if (!forGameOver) {
-		for (let i = 0; i < store.players.length; i++) {
-			const player = store.players[i]
-			//for (let j = 0; j < player.endJunctions.length; j++) {
-			if (player.endJunctions && player.endJunctions.length > 0) {
-				const junction = player.endJunctions[0]
-				player.playerJunctions = [...model.getJunctionsReachableFromJunction(i, junction)]
-			}
+		for (const player of store.players) {
+			if (player.endJunctions.length > 0) player.playerJunctions = model.getConnectedJunctions(player, [player.endJunctions[0]])
 		}
 	}
 
@@ -738,14 +697,6 @@ export function importBUSmodel(inputBase64, forGameOver, restoreContext, history
 		store.gameflow.fullTurnOrder = [...finalPositionsIndices]
 		store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
 		store.gameflow.fullActionTurnOrder = [...store.gameflow.fullTurnOrder]
-
-		if (store.remainingTimeStones === 0) store.gameflow.gameEnded = 1
-		if (model.getEmptyBuildingSpots(true).length === 0) store.gameflow.gameEnded = 2
-		let eligiblePlayers = 0
-		for (let i = 0; i < store.players.length; i++) {
-			if (store.players[i].remainingActions > 0) eligiblePlayers++
-		}
-		if (eligiblePlayers <= 1) store.gameflow.gameEnded = 3
 
 		// Now recreate end junctions and end lines
 		for (let i = 0; i < store.players.length; i++) {
@@ -795,6 +746,8 @@ export function importBUSmodel(inputBase64, forGameOver, restoreContext, history
 			}
 		}
 	}
+
+	if (store.gameflow.phase === rf.PHASE_GAME_OVER) store.gameflow.gameEnded = model.getGameEndReason()
 }
 
 // This is the old method. Use to view old games only

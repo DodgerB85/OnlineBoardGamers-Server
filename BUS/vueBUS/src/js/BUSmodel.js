@@ -178,9 +178,7 @@ export function initGame() {
 
 export function maxBuses() {
 	const store = useModelStore()
-	let busArr = []
-	store.players.forEach((player) => busArr.push(player.buses))
-	return busArr.reduce((a, b) => Math.max(a, b), -Infinity)
+	return Math.max(...store.players.map((player) => player.buses))
 }
 
 export function maxBusesWithNewBus() {
@@ -267,50 +265,6 @@ export function decreaseScore(player) {
 	player.score = newScore
 }
 
-/*
-export function increaseScore(player) {
-    const store = useModelStore()
-    
-    // 1. Calculate Score (Unique within the current turn)
-    let newScore = Math.floor(player.score) + 1.5
-    store.players.forEach(p => {
-        // If someone else already has this floor, nudge this one down
-        if (p.id !== player.id && Math.floor(p.score) === Math.floor(newScore)) {
-            newScore -= 0.1
-        }
-    })
-    player.score = Math.round(newScore * 10) / 10
-
-    // 2. Calculate Max Score (Tie-breaking: TimeStones > Turn > Order)
-    // Turn bonus: 0.99 for turn 1, 0.01 for turn 99
-    const turnBonus = (100 - store.gameflow.turn) / 100 
-    let newMax = Math.floor(player.score) + player.timeStones + turnBonus
-
-    // 3. Force Winner (Execution Order)
-    if (newMax > player.maxScore) {
-        // If ANYONE else already has this EXACT maxScore, 
-        // this player is "later," so they get a tiny penalty.
-        const alreadyExists = store.players.some(p => p.id !== player.id && p.maxScore === newMax)
-        if (alreadyExists) {
-            newMax -= 0.001 
-        }
-        player.maxScore = newMax
-    }
-}
-
-export function decreaseScore(player) {
-    const store = useModelStore()
-    let newScore = Math.floor(player.score) - 1 + 0.5 + (player.timeStones / 10)
-    
-    store.players.forEach(p => {
-        if (p.id !== player.id && Math.floor(p.score) === Math.floor(newScore)) {
-            newScore -= 0.1
-        }
-    })
-    player.score = Math.round(newScore * 10) / 10
-}
-*/
-
 export function getScoreObj() {
 	let resArr = getFinalRanking()
 
@@ -377,7 +331,7 @@ export function getEmptyBuildingSpotsByNumberTotal(number) {
 	return count
 }
 
-export async function moveAllPassengersOntoJunctions() {
+export function moveAllPassengersOntoJunctions() {
 	const store = useModelStore()
 	// A designer parked on their convention-centre spot returns to the convention junction (17) at round
 	// end, like a delivered passenger, so they can be flown to the Airport in a later round
@@ -402,7 +356,7 @@ export async function moveAllPassengersOntoJunctions() {
 	}
 }
 
-export async function moveAllPassengersOntoCorrectBuilding(bldgNum) {
+export function moveAllPassengersOntoCorrectBuilding(bldgNum) {
 	const store = useModelStore()
 	for (let i = 0; i < store.junctions.length; i++) {
 		// On each junction, check for pax, and try to move to correct bldg
@@ -440,110 +394,50 @@ export async function moveAllPassengersOntoCorrectBuilding(bldgNum) {
 	}
 }
 
-// Compute the line placement options currently open at a single junction for the
-// current player (mirrors the historical logic used for each end junction).
+function isBridgeSpace(lineID) {
+	const personal = usePersonalStore()
+	return personal.selectedBoard === rf.BOARD_PITTS && rf.PITTS_BRIDGE_LINE_IDS.includes(lineID)
+}
+
+// Bridges can't be placed during setup, once the bridge markers have run out, or on top of another bridge
+function canPlaceBridge(lineID) {
+	const store = useModelStore()
+	return store.gameflow.turn !== 0 && store.remainingBridgeMarkers > 0 && !store.bridges.includes(lineID)
+}
+
+// Pittsburgh: the junctions on the far side of any bridges placed at this junction
+function getJunctionsAcrossBridges(junctionID) {
+	const store = useModelStore()
+	return view
+		.getLinesAroundJunction(junctionID)
+		.filter((lineID) => store.bridges.includes(lineID))
+		.map((lineID) => view.getJunctionsAtEndOfLine(lineID).find((junction) => junction !== junctionID))
+}
+
+// Where the current player can continue their line from a single junction
 function getJunctionLineOptions(junctionID) {
 	const store = useModelStore()
 	const player = controller.currentPlayerObj()
 
-	let localPossibilities = view.getLinesAroundJunction(junctionID)
+	const streets = view.getLinesAroundJunction(junctionID).filter((lineID) => {
+		if (isBridgeSpace(lineID)) return canPlaceBridge(lineID)
+		return !store.lines[lineID].includes(player.colour)
+	})
+	const emptyStreets = streets.filter((lineID) => store.lines[lineID].length === 0)
 
-	// Remove any roads which already have this player
-	for (let j = localPossibilities.length - 1; j >= 0; j--) {
-		if (store.lines[localPossibilities[j]].includes(player.colour)) localPossibilities.splice(j, 1)
-	}
-	// Save this for later in case all other options run out
-	let localPossibilitiesWithoutOwnLines = [...localPossibilities]
+	// If every street is occupied, any of them can be used
+	if (emptyStreets.length === 0) return streets
 
-	// If all remaining options are occupied, allow all of them
-	let occupiedRoads = 0
-	let spliceAtTheEnd = false
-	for (let j = localPossibilities.length - 1; j >= 0; j--) {
-		// Find any roads that are occupied
-		if (store.lines[localPossibilities[j]].length > 0) occupiedRoads++
-	}
-	if (occupiedRoads > 0 && occupiedRoads === localPossibilitiesWithoutOwnLines.length) spliceAtTheEnd = true
+	// Pittsburgh: if the only empty streets are bridge spaces, a bridge has to be placed
+	if (emptyStreets.every(isBridgeSpace)) return emptyStreets
 
-	// Remove any roads that would be in the MIDDLE of another player's roads
-	for (let j = localPossibilities.length - 1; j >= 0; j--) {
-		// First do this removal
-		for (let k = 0; k < store.lines[localPossibilities[j]].length; k++) {
-			// Get player of this colour
-			let otherEndJuncs = controller.getPlayerByColour(store.lines[localPossibilities[j]][k]).endJunctions
-			// If this player doesn't have junctionID in their endJunctions, remove it
-			if (!otherEndJuncs.includes(junctionID)) {
-				localPossibilities.splice(j, 1)
-				break
-			} else occupiedRoads++
-		}
-	}
-
-	// Remove lines that are in the middle of someone else's line
-	for (let j = localPossibilities.length - 1; j >= 0; j--) {
-		// EACH localpossibility[j] is a line ID
-		for (let k = 0; k < store.lines[localPossibilities[j]].length; k++) {
-			// player of ppl who have lines here
-			let removed = false
-			let otherEndLines = controller.getPlayerByColour(store.lines[localPossibilities[j]][k]).endLines
-			let otherEndJuncs = controller.getPlayerByColour(store.lines[localPossibilities[j]][k]).endJunctions
-			// if the other end lines don't include it remove it
-			if (!otherEndLines.includes(localPossibilities[j])) {
-				localPossibilities.splice(j, 1)
-				removed = true
-				break
-			}
-			// To be more precise, you need to find the line that is in the same array position as the matching junction
-			// and allow just that line (a junction AND line must match)
-			if (otherEndJuncs.includes(junctionID)) {
-				let idx1 = otherEndJuncs.indexOf(junctionID)
-				let otherEndLine = otherEndLines[idx1]
-				if (junctionID === otherEndJuncs[idx1] && otherEndLine !== localPossibilities[j]) {
-					// but need to ignore the case when both junctions are the same
-					if (otherEndJuncs[0] !== otherEndJuncs[1]) {
-						localPossibilities.splice(j, 1)
-						removed = true
-						break
-					}
-				}
-			}
-			if (removed) break
-		}
-	}
-
-	// Now, if there are no options, allow all the options from before any removal
-	if (spliceAtTheEnd) localPossibilities.splice(0)
-	if (localPossibilities.length === 0) {
-		localPossibilities = [...localPossibilitiesWithoutOwnLines]
-	}
-
-	return localPossibilities
-}
-
-// Apply the Pittsburgh-specific rules for which line options at a single junction count
-// as legal placements (bridge spaces, forced bridge continuation).
-function applyPittJunctionRules(localPossibilities) {
-	const store = useModelStore()
-	const nonBridgeOptions = localPossibilities.filter((lineID) => !rf.PITTS_BRIDGE_LINE_IDS.includes(lineID))
-
-	// A street that already has a bridge placed on it is not a legal placement for a
-	// line marker - the only way forward is via the "expanding after a bridge" options
-	localPossibilities = localPossibilities.filter((lineID) => !store.bridges.includes(lineID))
-
-	// Bridges may not be placed during the first line marker placements (initial setup)
-	const canPlaceBridges = store.gameflow.turn !== 0 && store.remainingBridgeMarkers > 0
-	if (!canPlaceBridges) {
-		const withoutBridges = localPossibilities.filter((lineID) => !rf.PITTS_BRIDGE_LINE_IDS.includes(lineID))
-		return withoutBridges.length > 0 ? withoutBridges : nonBridgeOptions.filter((lineID) => !store.bridges.includes(lineID))
-	}
-
-	// The rule only cares about EMPTY streets: an occupied non-bridge street is not
-	// an alternative when the only empty street is a bridge space.
-	const emptyOptions = localPossibilities.filter((lineID) => store.lines[lineID].length === 0)
-	const emptyBridgeOptions = emptyOptions.filter((lineID) => rf.PITTS_BRIDGE_LINE_IDS.includes(lineID))
-	const emptyNonBridgeOptions = emptyOptions.filter((lineID) => !rf.PITTS_BRIDGE_LINE_IDS.includes(lineID))
-	if (emptyBridgeOptions.length > 0 && emptyNonBridgeOptions.length === 0) return emptyBridgeOptions
-
-	return localPossibilities
+	// An occupied street can only be used if every line on it has its end at this junction
+	return streets.filter((lineID) =>
+		store.lines[lineID].every((colour) => {
+			const { endJunctions, endLines } = controller.getPlayerByColour(colour)
+			return endJunctions.some((endJunction, i) => endJunction === junctionID && endLines[i] === lineID)
+		})
+	)
 }
 
 export function getLinePlacementOptions() {
@@ -552,95 +446,34 @@ export function getLinePlacementOptions() {
 	if (store.context.linesLeftToPlace === 0) return
 	if (store.context.endJunctionsOptions.length > 0) return
 
-	let possibilities = []
-	// First Line
-	if (controller.currentPlayerObj().endJunctions.length === 0) {
-		possibilities = Array(70)
-			.fill()
-			.map((_, i) => i)
+	const player = controller.currentPlayerObj()
 
-		// Pittsburgh: remove bridge lines from first line placement options
-		if (personal.selectedBoard === rf.BOARD_PITTS) {
-			possibilities = possibilities.filter((lineID) => !rf.PITTS_BRIDGE_LINE_IDS.includes(lineID))
-		}
-
-		return possibilities
+	// The first line can go anywhere, except across a Pittsburgh bridge space
+	if (player.endJunctions.length === 0) {
+		const lineCount = personal.selectedBoard === rf.BOARD_PITTS ? 71 : 70
+		return Array.from({ length: lineCount }, (_, lineID) => lineID).filter((lineID) => !isBridgeSpace(lineID))
 	}
 
-	//let otherEndJuncs = []
-
-	// Otherwise, get the roads around each end junction
-	//currentPlayer().endJunctions.forEach((junc) => possibilities = possibilities.concat(getLinesAroundJunction(junc)))
-	for (let i = 0; i < controller.currentPlayerObj().endJunctions.length; i++) {
-		let localPossibilities = getJunctionLineOptions(controller.currentPlayerObj().endJunctions[i])
-
-		// Pittsburgh bridge rules
-		if (personal.selectedBoard === rf.BOARD_PITTS) {
-			localPossibilities = applyPittJunctionRules(localPossibilities)
-		}
-
-		possibilities = possibilities.concat(localPossibilities)
-	}
-
-	// Pittsburgh: "Expanding After a Bridge" - if a bridge exists at the end of the player's
-	// bus line, also offer line placement options from the other end of that bridge
-	if (personal.selectedBoard === rf.BOARD_PITTS) {
-		const player = controller.currentPlayerObj()
-		for (let i = 0; i < player.endJunctions.length; i++) {
-			const endJunction = player.endJunctions[i]
-
-			// Find the bridge spaces that sit at this end junction and have a bridge placed on them
-			const bridgedLineIDs = view
-				.getLinesAroundJunction(endJunction)
-				.filter((lineID) => rf.PITTS_BRIDGE_LINE_IDS.includes(lineID) && store.bridges.includes(lineID))
-
-			for (const bridgeLineID of bridgedLineIDs) {
-				const otherEndJunction = view.getJunctionsAtEndOfLine(bridgeLineID).find((jun) => jun !== endJunction)
-				if (otherEndJunction === undefined) continue
-
-				// get the options from the other end of the bridge, also subject to the
-				// Pittsburgh bridge rules, then remove the bridge line itself
-				let bridgeEndOptions = applyPittJunctionRules(getJunctionLineOptions(otherEndJunction))
-				bridgeEndOptions = bridgeEndOptions.filter((line) => line !== bridgeLineID)
-				possibilities = possibilities.concat(bridgeEndOptions)
-			}
-		}
-	}
-
-	//let lines = getLinesAroundJunction(junc)
-
-	possibilities = [...new Set(possibilities)]
+	// Otherwise, continue from either end of the line, or from the far side of a bridge at that end
+	const startJunctions = player.endJunctions.flatMap((junction) => [junction, ...getJunctionsAcrossBridges(junction)])
+	const possibilities = [...new Set(startJunctions.flatMap(getJunctionLineOptions))]
 	if (possibilities.length === 0) store.context.turnEndingErrorMessage = i18n.global.t("actionArea.noLinePlacements")
 	return possibilities
 }
 
-export function getPlayerNetworkJunctionsPitts(player) {
+// Every junction connected to the starting junctions by the player's lines, or by a Pittsburgh bridge (which anyone can use)
+export function getConnectedJunctions(player, startJunctions) {
 	const store = useModelStore()
-	const reachable = new Set(player.playerJunctions)
-	const junctionsToVisit = [...player.playerJunctions]
+	const connected = new Set(startJunctions)
 
-	while (junctionsToVisit.length > 0) {
-		const currentJunction = junctionsToVisit.shift()
-		const linesAroundJunction = view.getLinesAroundJunction(currentJunction)
-
-		for (const lineID of linesAroundJunction) {
-			const lineColours = store.lines[lineID]
-			const isPlayerLine = lineColours && lineColours.includes(player.colour)
-			// Pittsburgh bridge: any player can use a placed bridge joined to the network
-			const isUseBridge = rf.PITTS_BRIDGE_LINE_IDS.includes(lineID) && store.bridges.includes(lineID)
-			if (!isPlayerLine && !isUseBridge) continue
-
-			const junctionsAtEnds = view.getJunctionsAtEndOfLine(lineID)
-			for (const junction of junctionsAtEnds) {
-				if (!reachable.has(junction)) {
-					reachable.add(junction)
-					junctionsToVisit.push(junction)
-				}
-			}
+	// Junctions added to the set during the loop get visited too
+	for (const junction of connected) {
+		for (const lineID of view.getLinesAroundJunction(junction)) {
+			const canUseLine = store.lines[lineID].includes(player.colour) || store.bridges.includes(lineID)
+			if (canUseLine) view.getJunctionsAtEndOfLine(lineID).forEach((endJunction) => connected.add(endJunction))
 		}
 	}
-
-	return Array.from(reachable)
+	return [...connected]
 }
 
 export function getVromBuildings() {
@@ -656,8 +489,8 @@ export function getVromBuildings() {
 	if (!designerCannotVisitBuilding) {
 		// Pittsburgh: buildings on the far side of bridges added to the player's network are targets,
 		// but only if reachable from the selected pax (respecting one-way streets)
-		let networkJunctions = [...controller.currentPlayerObj().playerJunctions]
-		if (personal.selectedBoard === rf.BOARD_PITTS) networkJunctions = getPlayerNetworkJunctionsPitts(controller.currentPlayerObj())
+		const player = controller.currentPlayerObj()
+		const networkJunctions = getConnectedJunctions(player, player.playerJunctions)
 		const paxJunction = store.context.selectedPaxToVromJunction
 		for (let i = 0; i < networkJunctions.length; i++) {
 			const junc = networkJunctions[i]
@@ -675,13 +508,13 @@ export function getVromBuildings() {
 	// Only shown when the matching designer is the selected token and the demand is correct
 	if (personal.selectedBoard === rf.BOARD_PITTS) {
 		const origin = store.context.selectedPaxToVromJunction
-		if (store.context.selectedDesignerToVrom === rf.DESIGNER_JEROEN && pitts.getDesignerTransportJunction(store.jeroenStatus) === origin && store.jeroenStatus !== rf.DESIGNER_REMOVED) {
+		if (store.context.selectedDesignerToVrom === rf.DESIGNER_JEROEN && pitts.getDesignerStatusJunction(store.jeroenStatus) === origin && store.jeroenStatus !== rf.DESIGNER_REMOVED) {
 			if (!pitts.hasDesignerAttendedCon(store.jeroenStatus) && store.desiredBuilding === rf.DESIGNER_JEROEN_BUILDING_TYPE)
 				ret.push([rf.PITTS_CONVENTION_JUNCTION, [rf.VROM_DEST_JEROEN_CON]])
 			if (pitts.hasDesignerAttendedCon(store.jeroenStatus) && store.desiredBuilding === rf.DESIGNER_JEROEN_BUILDING_TYPE)
 				ret.push([rf.PITTS_AIRPORT_JUNCTION, [rf.VROM_DEST_AIRPORT]])
 		}
-		if (store.context.selectedDesignerToVrom === rf.DESIGNER_JORIS && pitts.getDesignerTransportJunction(store.jorisStatus) === origin && store.jorisStatus !== rf.DESIGNER_REMOVED) {
+		if (store.context.selectedDesignerToVrom === rf.DESIGNER_JORIS && pitts.getDesignerStatusJunction(store.jorisStatus) === origin && store.jorisStatus !== rf.DESIGNER_REMOVED) {
 			if (!pitts.hasDesignerAttendedCon(store.jorisStatus) && store.desiredBuilding === rf.DESIGNER_JORIS_BUILDING_TYPE)
 				ret.push([rf.PITTS_CONVENTION_JUNCTION, [rf.VROM_DEST_JORIS_CON]])
 			if (pitts.hasDesignerAttendedCon(store.jorisStatus) && store.desiredBuilding === rf.DESIGNER_JORIS_BUILDING_TYPE)
@@ -691,10 +524,55 @@ export function getVromBuildings() {
 	return ret
 }
 
-export function endGame() {
+export function addHistory(type, playerIndex, payload) {
 	const store = useModelStore()
 	const personal = usePersonalStore()
-	store.history.push([rf.HIST_GAME_END, -1, Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), []])
+	const secondsSinceCreation = Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp)
+	store.history.push([type, playerIndex, secondsSinceCreation, payload])
+}
+
+// Reasons: 1 - no time stones left, 2 - no building spots left, 3 - only one player has actions left, 4 - only one player left
+export function endGame(reason) {
+	const store = useModelStore()
+	store.gameflow.gameEnded = reason
+	store.gameflow.phase = rf.PHASE_GAME_OVER
+	store.gameflow.turnOrder = []
+	addHistory(rf.HIST_GAME_END, -1, [])
+}
+
+// The reason for the game to end with this round, or 0 if it carries on
+export function getRoundEndReason() {
+	const store = useModelStore()
+	const eligiblePlayers = store.players.filter((player) => player.remainingActions > 0)
+	if (eligiblePlayers.length <= 1) return 3
+	if (getEmptyBuildingSpots(true).length === 0) return 2
+	return 0
+}
+
+export function isLastPlayerStanding() {
+	const store = useModelStore()
+	return store.players.filter((player) => player.displayName !== rf.BOT_NAME).length <= 1
+}
+
+// The reason doesn't get saved, so work out why a finished game ended
+export function getGameEndReason() {
+	const store = useModelStore()
+	if (store.remainingTimeStones === 0) return 1
+	if (isLastPlayerStanding()) return 4
+	return getRoundEndReason() || 3
+}
+
+export function advanceTime() {
+	const store = useModelStore()
+	store.desiredBuilding++
+	if (store.desiredBuilding > rf.BLDG_PUB) store.desiredBuilding = rf.BLDG_HOME
+}
+
+// Resigned and kicked out players stay in the game as a bot which never plays
+export function replaceWithBot(player) {
+	player.displayName = rf.BOT_NAME
+	player.score = 0
+	player.remainingActions = 0
 }
 
 export function getBuildingsToDisplay() {
@@ -712,197 +590,63 @@ export function getBuildingsToDisplay() {
 	return displayObj
 }
 
+// Returns true if the line now forms a full loop, so the player needs to choose which junction it ends at
 export function addLine_core(playerIndex, lineID) {
 	const store = useModelStore()
-	const personal = usePersonalStore()
-	let player = store.players[playerIndex]
-
-	// Pittsburgh bridge placement - don't add to lines, add to bridges
-	if (personal.selectedBoard === rf.BOARD_PITTS && rf.PITTS_BRIDGE_LINE_IDS.includes(lineID)) {
-		// Add the junctions to the players junctions
-		player.playerJunctions = player.playerJunctions.concat(view.getJunctionsAtEndOfLine(lineID))
-		player.playerJunctions = [...new Set(player.playerJunctions)]
-
-		// Alter the players endJunctions and endLines
-		let endJuncs = view.getJunctionsAtEndOfLine(lineID)
-		let startedEqual = false
-		if (player.endJunctions[0] === player.endJunctions[1]) startedEqual = true
-
-		// IF First Line
-		if (player.endJunctions.length === 0) {
-			player.endJunctions = [...endJuncs]
-			player.endLines = [lineID, lineID]
-		} else {
-			// ELSE find the new end junctions possibilities
-			if ((player.endJunctions[0] === endJuncs[0] && player.endJunctions[1] === endJuncs[1]) || (player.endJunctions[1] === endJuncs[0] && player.endJunctions[0] === endJuncs[1])) {
-				// Need to highlight which junction to pick
-				return startedEqual
-			}
-
-			for (let i = 0; i < player.endJunctions.length; i++) {
-				if (player.endJunctions[i] === endJuncs[0]) {
-					// A bridge does not extend the player's line, so endJunctions/endLines stay unchanged
-					// Place bridge marker
-					store.remainingBridgeMarkers--
-					store.bridges.push(lineID)
-					store.context.lastBridge = lineID
-
-					return startedEqual
-				} else if (player.endJunctions[i] === endJuncs[1]) {
-					// A bridge does not extend the player's line, so endJunctions/endLines stay unchanged
-					// Place bridge marker
-					store.remainingBridgeMarkers--
-					store.bridges.push(lineID)
-					store.context.lastBridge = lineID
-
-					return startedEqual
-				}
-			}
-
-			// Pittsburgh: bridge connecting through an existing bridge - if this new bridge
-			// sits at the far end of a bridge attached to one of the player's end junctions,
-			// its own junctions won't match the player's end junctions directly (the end
-			// junction is on the near side of the bridge). Place the bridge across from there.
-			if (personal.selectedBoard === rf.BOARD_PITTS) {
-				for (let i = 0; i < player.endJunctions.length; i++) {
-					let endJunction = player.endJunctions[i]
-					const bridgedLineIDs = view
-						.getLinesAroundJunction(endJunction)
-						.filter((id) => rf.PITTS_BRIDGE_LINE_IDS.includes(id) && store.bridges.includes(id))
-
-					for (let bridgeLineID of bridgedLineIDs) {
-						const bridgeFarEnd = view.getJunctionsAtEndOfLine(bridgeLineID).find((j) => j !== endJunction)
-						if (bridgeFarEnd === undefined) continue
-
-						if (endJuncs[0] === bridgeFarEnd || endJuncs[1] === bridgeFarEnd) {
-							store.remainingBridgeMarkers--
-							store.bridges.push(lineID)
-							store.context.lastBridge = lineID
-							return startedEqual
-						}
-					}
-				}
-			}
-		}
-		return startedEqual
-	}
-
-	// Regular line placement (non-bridge)
-	// Add To Model
-	store.lines[lineID].push(player.colour)
+	const player = store.players[playerIndex]
+	const newJunctions = view.getJunctionsAtEndOfLine(lineID)
 
 	// Add the junctions to the players junctions
-	player.playerJunctions = player.playerJunctions.concat(view.getJunctionsAtEndOfLine(lineID))
-	player.playerJunctions = [...new Set(player.playerJunctions)]
+	player.playerJunctions = [...new Set([...player.playerJunctions, ...newJunctions])]
 
-	// Alter the players endJunctions and endLines
-	let endJuncs = view.getJunctionsAtEndOfLine(lineID)
-	//alert(`player.endJunctions: ${player.endJunctions}  -- endJuncs: ${endJuncs}`)
-	let startedEqual = false
-	if (player.endJunctions[0] === player.endJunctions[1]) startedEqual = true
+	// A bridge doesn't belong to the player or extend their line, so endJunctions and endLines don't change
+	if (isBridgeSpace(lineID)) {
+		store.remainingBridgeMarkers--
+		store.bridges.push(lineID)
+		store.context.lastBridge = lineID
+		return false
+	}
+
+	store.lines[lineID].push(player.colour)
+
 	// IF First Line
 	if (player.endJunctions.length === 0) {
-		player.endJunctions = [...endJuncs]
+		player.endJunctions = [...newJunctions]
 		player.endLines = [lineID, lineID]
-	} else {
-		// ELSE find the new end junctions possibilities
-		if ((player.endJunctions[0] === endJuncs[0] && player.endJunctions[1] === endJuncs[1]) || (player.endJunctions[1] === endJuncs[0] && player.endJunctions[0] === endJuncs[1])) {
-			// Need to highlight which junction to pick
-			//alert("matchy")
-			return startedEqual
-		}
+		return false
+	}
 
-		for (let i = 0; i < player.endJunctions.length; i++) {
-			if (player.endJunctions[i] === endJuncs[0]) {
-				player.endJunctions[i] = endJuncs[1]
-				player.endLines[i] = lineID
-				return startedEqual
-			} else if (player.endJunctions[i] === endJuncs[1]) {
-				player.endJunctions[i] = endJuncs[0]
-				player.endLines[i] = lineID
-				return startedEqual
-			}
-		}
+	const [firstEnd, secondEnd] = player.endJunctions
+	if (firstEnd !== secondEnd && newJunctions.includes(firstEnd) && newJunctions.includes(secondEnd)) return true
 
-		// Pittsburgh: "Expanding After a Bridge" - if this new line (a non-bridge line)
-		// sits at the far end of a bridge attached to one of the player's end junctions,
-		// its own junctions won't match the player's end junctions directly (the end
-		// junction is on the near side of the bridge). Extend the end across the bridge
-		// so the end junction moves to the far end of this new line (away from the bridge).
-		if (personal.selectedBoard === rf.BOARD_PITTS) {
-			for (let i = 0; i < player.endJunctions.length; i++) {
-				let endJunction = player.endJunctions[i]
-				const bridgedLineIDs = view
-					.getLinesAroundJunction(endJunction)
-					.filter((id) => rf.PITTS_BRIDGE_LINE_IDS.includes(id) && store.bridges.includes(id))
+	// Move one end of the line along the new street
+	function extendEnd(i, fromJunction) {
+		player.endJunctions[i] = newJunctions.find((junction) => junction !== fromJunction)
+		player.endLines[i] = lineID
+	}
 
-				for (let bridgeLineID of bridgedLineIDs) {
-					const bridgeFarEnd = view.getJunctionsAtEndOfLine(bridgeLineID).find((j) => j !== endJunction)
-					if (bridgeFarEnd === undefined) continue
+	const extendedEnd = player.endJunctions.findIndex((junction) => newJunctions.includes(junction))
+	if (extendedEnd !== -1) {
+		extendEnd(extendedEnd, player.endJunctions[extendedEnd])
+		return false
+	}
 
-					if (endJuncs[0] === bridgeFarEnd) {
-						player.endJunctions[i] = endJuncs[1]
-						player.endLines[i] = lineID
-						return startedEqual
-					} else if (endJuncs[1] === bridgeFarEnd) {
-						player.endJunctions[i] = endJuncs[0]
-						player.endLines[i] = lineID
-						return startedEqual
-					}
-				}
-			}
+	// Pittsburgh: otherwise the new line starts from the far side of a bridge at one of the ends
+	for (let i = 0; i < player.endJunctions.length; i++) {
+		const farJunction = getJunctionsAcrossBridges(player.endJunctions[i]).find((junction) => newJunctions.includes(junction))
+		if (farJunction !== undefined) {
+			extendEnd(i, farJunction)
+			break
 		}
 	}
+	return false
 }
 
-export function getJunctionsReachableFromJunction(playerIndex, junctionID) {
+// Once a line has closed a full loop, both of its ends are at the junction which the player chose
+export function setLoopEnd(playerIndex, lineID, junction) {
 	const store = useModelStore()
-	const personal = usePersonalStore()
-	const playerColout = store.players[playerIndex].colour
-
-	// Use a Set to avoid duplicates and a stack/queue for BFS
-	const reachableJunctions = new Set()
-	const junctionsToVisit = [junctionID]
-
-	// Add starting junction
-	reachableJunctions.add(junctionID)
-
-	while (junctionsToVisit.length > 0) {
-		const currentJunction = junctionsToVisit.shift()
-		// Get all lines around this junction
-		const linesAroundJunction = view.getLinesAroundJunction(currentJunction)
-
-		for (const lineID of linesAroundJunction) {
-			// Check if this player has built this line
-			const lineColours = store.lines[lineID]
-			let canUseLine = lineColours && lineColours.includes(playerColout)
-
-			// Pittsburgh bridge usage: any player can use a placed bridge joined to the network
-			if (personal.selectedBoard === rf.BOARD_PITTS && !canUseLine) {
-				if (rf.PITTS_BRIDGE_LINE_IDS.includes(lineID) && store.bridges.includes(lineID)) {
-					const junctionsAtEnds = view.getJunctionsAtEndOfLine(lineID)
-					if (reachableJunctions.has(junctionsAtEnds[0]) || reachableJunctions.has(junctionsAtEnds[1])) {
-						canUseLine = true
-					}
-				}
-			}
-
-			if (!canUseLine) continue
-
-			// Get the junctions at the ends of this line
-			const junctionsAtEnds = view.getJunctionsAtEndOfLine(lineID)
-
-			// Find the junction at the other end (not the current one)
-			for (const junctionAtEnd of junctionsAtEnds) {
-				if (junctionAtEnd !== currentJunction && !reachableJunctions.has(junctionAtEnd)) {
-					// Add this junction to our reachable set and queue
-					reachableJunctions.add(junctionAtEnd)
-					junctionsToVisit.push(junctionAtEnd)
-				}
-			}
-		}
-	}
-
-	// Convert Set to Array and return
-	return Array.from(reachableJunctions)
+	const player = store.players[playerIndex]
+	const linesAtJunction = view.getLinesAroundJunction(junction)
+	player.endJunctions = [junction, junction]
+	player.endLines = player.endLines.map((endLine) => (linesAtJunction.includes(endLine) ? endLine : lineID))
 }

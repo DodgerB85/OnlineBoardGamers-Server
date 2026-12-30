@@ -20,11 +20,13 @@ from Lobby.gameViewHelpers import (
     shared_bug_entry,
     shared_cast_vote,
     shared_save_notes,
+    shared_save_zoom,
 )
 
 # from django.utils import translation
 # fore change comment
 from Lobby.models import Game, Profile, User
+from Lobby.sharedFunctions.constants import SO_TRAINING_GAME
 from Lobby.sharedFunctions.permissions import can_act_in_game, latest_update_ok, resolve_kickout_voter, validated_actor_name
 from Lobby.sharedFunctions.sharedFunctions import (
     SF_fastSerializeGame,
@@ -251,11 +253,47 @@ def _sendChatMessage(request):
         usernames_to_notify = [u for u in all_usernames if u != request.user.username]
         presenter.addChatNotifications(usernames_to_notify)
 
-        currentGame.save()
+        # Chat uses a different mutex to turns, so only save the chat to avoid overwriting a turn
+        currentGame.save(update_fields=["chatData"])
 
         return JsonResponse({"chatData": compressedChatData})
 
     return HttpResponse(status=204)  # No Content
+
+
+def _is_outdated_client(request, presenter, currentGame, jsonData):
+    """Check if the game has been updated since the client last loaded it, and if so, let the admins know"""
+    # Pages which were opened before rewinds sent a latestUpdate also count as outdated
+    latestUpdate = jsonData.get("latestUpdate")
+    if latest_update_ok(request, latestUpdate, currentGame.latestUpdate, currentGame.gameData):
+        return False
+
+    turn = jsonData.get("turn", "N/A")
+    phase = jsonData.get("phase", "N/A")
+    message = (
+        f"SYNC ERROR IN: Bus {jsonData['action']} - gameID: {jsonData['gameID']} - User: {request.user.username} - JSON_LU: {latestUpdate} "
+        f"- DB_LU: {currentGame.latestUpdate} -- JSON_turn: {turn} -- DB_turn: {currentGame.turn} "
+        f"-- JSON_phase: {phase} -- DB_phase: {currentGame.phase} -- currentP: {presenter.getArrayOfIsCurrentPlayers()}"
+    )
+    SN_sendAdminErrorMessage(message)
+    return True
+
+
+def _notify_current_players(request, presenter, currentGame, jsonData, latestUpdate):
+    starting_options = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
+    if len(jsonData["nextPlayer"]) == 0 or SO_TRAINING_GAME in starting_options:
+        return
+
+    playerListToNotify = [username for username in presenter.getArrayOfIsCurrentPlayers() if username not in ("BusBot", request.user.username)]
+    if len(playerListToNotify) > 0:
+        presenter.sendYourTurnNotification(
+            "BUS",
+            playerListToNotify,
+            jsonData["gameID"],
+            presenter.getGameName(),
+            currentGame,
+            latestUpdate,
+        )
 
 
 @login_required()
@@ -282,17 +320,7 @@ def _processBUSturn(request):
         return JsonResponse({"error": gettext("You are not a player in this game")}, status=403)
 
     if jsonData["action"] == "save":
-        # Check if old version is older than DB version, and if so, return
-        currentPlayersArr = presenter.getArrayOfIsCurrentPlayers()
-        if not latest_update_ok(request, jsonData["latestUpdate"], currentGame.latestUpdate, currentGame.gameData):
-            turn = jsonData.get("turn", "N/A")  # Get the value for 'turn' or 'N/A' if not present
-            phase = jsonData.get("phase", "N/A")  # Get the value for 'phase' or 'N/A' if not present
-            gameID = jsonData["gameID"]
-            latestUpdate = jsonData["latestUpdate"]
-            message = (
-                f"SYNC ERROR IN: Bus save - gameID: {gameID} - User: {request.user.username} - JSON_LU: {latestUpdate} - DB_LU: {currentGame.latestUpdate} -- JSON_turn: {turn} -- DB_turn: {currentGame.turn} -- JSON_phase: {phase} -- DB_phase: {currentGame.phase} -- currentP: {currentPlayersArr}"
-            )
-            SN_sendAdminErrorMessage(message)
+        if _is_outdated_client(request, presenter, currentGame, jsonData):
             return JsonResponse({"syncError": True}, safe=False)
 
         currentGame.gameData = jsonData["data"]
@@ -339,23 +367,7 @@ def _processBUSturn(request):
             # )
 
         else:
-            # Send Notifications
-            starting_options = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
-            if len(jsonData["nextPlayer"]) > 0 and jsonData["status"] != "FINISHED" and 102 not in starting_options:
-                playerListToNotify = presenter.getArrayOfIsCurrentPlayers()
-                if "BusBot" in playerListToNotify:
-                    playerListToNotify.remove("BusBot")
-                if request.user.username in playerListToNotify:
-                    playerListToNotify.remove(request.user.username)
-                if len(playerListToNotify) > 0:
-                    presenter.sendYourTurnNotification(
-                        "BUS",
-                        playerListToNotify,
-                        jsonData["gameID"],
-                        presenter.getGameName(),
-                        currentGame,
-                        oldVer,
-                    )
+            _notify_current_players(request, presenter, currentGame, jsonData, oldVer)
 
         ################ REWIND EVERY SAVE #######################
 
@@ -377,7 +389,7 @@ def _processBUSturn(request):
                 currentRewindData.append(jsonData["data"])
             else:
                 # else check last one isn't same as cufrent, and if not then add
-                if len(currentRewindData) == 0 or currentRewindData[-1] != jsonData["data"]:
+                if currentRewindData[-1] != jsonData["data"]:
                     currentRewindData.append(jsonData["data"])
                     # Limit to 20 rewind points by removing oldest
                     while len(currentRewindData) > 20:
@@ -416,6 +428,9 @@ def _processBUSturn(request):
         )
 
     elif jsonData["action"] == "loadRewind":
+        if _is_outdated_client(request, presenter, currentGame, jsonData):
+            return JsonResponse({"syncError": True}, safe=False)
+
         currentRewindDataArray = json.loads(currentGame.rewindData) if currentGame.rewindData else []
         if len(currentRewindDataArray) == 0:
             return JsonResponse(
@@ -454,6 +469,9 @@ def _processBUSturn(request):
     # ENd LOAD REWIND
 
     elif jsonData["action"] == "updateDataFromLoadRewind":
+        if _is_outdated_client(request, presenter, currentGame, jsonData):
+            return JsonResponse({"syncError": True}, safe=False)
+
         currentGame.turn = jsonData["turn"]
         currentGame.phase = jsonData["phase"]
         presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["nextPlayer"], current_player_seats=jsonData.get("nextPlayerSeats"))
@@ -464,23 +482,7 @@ def _processBUSturn(request):
 
         currentGame.save()
 
-        # Send Notifications
-        starting_options = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
-        if len(jsonData["nextPlayer"]) > 0 and 102 not in starting_options:
-            playerListToNotify = presenter.getArrayOfIsCurrentPlayers()
-            if "BusBot" in playerListToNotify:
-                playerListToNotify.remove("BusBot")
-            if request.user.username in playerListToNotify:
-                playerListToNotify.remove(request.user.username)
-            if len(playerListToNotify) > 0:
-                presenter.sendYourTurnNotification(
-                    "BUS",
-                    playerListToNotify,
-                    jsonData["gameID"],
-                    presenter.getGameName(),
-                    currentGame,
-                    currentGame.latestUpdate,
-                )
+        _notify_current_players(request, presenter, currentGame, jsonData, currentGame.latestUpdate)
 
         return JsonResponse(
             {
@@ -491,16 +493,7 @@ def _processBUSturn(request):
         )
 
     elif jsonData["action"] == "saveGameDataAfterKickout":
-        currentPlayersArr = presenter.getArrayOfIsCurrentPlayers()
-        if not latest_update_ok(request, jsonData["latestUpdate"], currentGame.latestUpdate, currentGame.gameData):  # and not jsonData["ignoreSync"]:
-            turn = jsonData.get("turn", "N/A")
-            phase = jsonData.get("phase", "N/A")
-            message = (
-                f"SYNC ERROR IN: Bus saveGameDataAfterKickout - gameID: {jsonData['gameID']} - User: {request.user.username} - JSON_LU: {jsonData['latestUpdate']} "
-                f"- DB_LU: {currentGame.latestUpdate} -- JSON_turn: {turn} -- DB_turn: {currentGame.turn} "
-                f"-- JSON_phase: {phase} -- DB_phase: {currentGame.phase} -- currentP: {currentPlayersArr}"
-            )
-            SN_sendAdminErrorMessage(message)
+        if _is_outdated_client(request, presenter, currentGame, jsonData):
             return JsonResponse({"syncError": True}, safe=False)
 
         # Mirror URR: only the player who is actually on turn may be kicked, and only
@@ -584,31 +577,7 @@ def changeBUSviewport(request):
             }
         )
 
-    elif jsonData["action"] == "zoom":
-        try:
-            currentGame = Game.objects.get(id=jsonData["gameID"], gameCode="BUS")
-        except Game.DoesNotExist:
-            raise Http404(gettext("Game does not exist")) from None
-        zoomLevels = json.loads(currentGame.zoomLevels)
-        playerNumber = int(jsonData["playerNumber"])
-        # Ensure zoomLevels array is long enough
-        while len(zoomLevels) <= playerNumber:
-            zoomLevels.append(120)  # Add default zoom level for new players
-
-        zoomLevels[playerNumber] = int(jsonData["zoomLevel"])
-        if jsonData["allPlayers"]:
-            for i in range(len(zoomLevels)):
-                zoomLevels[i] = int(jsonData["zoomLevel"])
-
-        currentGame.zoomLevels = json.dumps(zoomLevels)
-        currentGame.save()
-        return JsonResponse(
-            {
-                "response": "ok",
-            }
-        )
-
-    return HttpResponse(status=204)  # No Content
+    return shared_save_zoom(request, "BUS")
 
 
 @login_required()
@@ -619,44 +588,6 @@ def bugEntry(request):
 @login_required()
 def castVote(request):
     return process_game_with_mutex(request, shared_cast_vote, mutex_prefix="processTurn_")
-
-
-@login_required()
-def updateFinishedGameDataFormat(request):
-    if request.method != "POST":
-        return JsonResponse({"error": "POST request required."}, status=400)
-
-    jsonData = json.loads(request.body)
-
-    # Validate required fields
-    if jsonData.get("action") != "updateFinishedGameDataFormat":
-        return JsonResponse({"error": "Invalid action."}, status=400)
-
-    if not jsonData.get("gameID"):
-        return JsonResponse({"error": "Game ID required."}, status=400)
-
-    if not jsonData.get("gameData"):
-        return JsonResponse({"error": "Game data required."}, status=400)
-
-    try:
-        currentGame = Game.objects.get(id=jsonData["gameID"], gameCode="BUS")
-    except Game.DoesNotExist:
-        raise Http404(gettext("Game does not exist")) from None
-
-    # Verify game is finished
-    if currentGame.gameStatus != "FINISHED":
-        return JsonResponse({"error": "Game is not finished."}, status=400)
-
-    # Update game data with new compressed format
-    currentGame.gameData = jsonData["gameData"]
-    currentGame.save()
-
-    # Find the next highest ID of a finished BUS game after the requested gameID
-    next_game = Game.objects.filter(gameCode="BUS", gameStatus="FINISHED", id__gt=jsonData["gameID"]).order_by("id").first()
-
-    next_game_id = next_game.id if next_game else None
-
-    return JsonResponse({"nextGameID": next_game_id})
 
 
 @login_required
