@@ -99,12 +99,14 @@ def projection(game, seat):
         state = rules_engine.load(game.gameData)
         view = rules_engine.run(state, seat)["view"]
         if game.gameStatus == "FINISHED" and not view["over"]:
-            # Older departures recorded the winner only in GamePlayer.
-            winner = game.players.filter(winner=True).values_list("seat_order", flat=True).first()
-            view.update(over=True, winner=winner, options=[])
             entries = rules_engine.timeline(state)
-            if entries and isinstance(entries[-1], dict):
-                view["endReason"] = entries[-1]["kind"]
+            event = entries[-1] if entries and isinstance(entries[-1], dict) else {}
+            # Older departures recorded the winner only in GamePlayer.
+            winner = (event["winner"] if "winner" in event else
+                      game.players.filter(winner=True).values_list("seat_order", flat=True).first())
+            view.update(over=True, winner=winner, options=[])
+            if event:
+                view["endReason"] = event["kind"]
     except rules_engine.EngineError:
         logger.exception("JCS projection failed for game %s", game.id)
         return ""

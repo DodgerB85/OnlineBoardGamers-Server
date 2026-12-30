@@ -412,7 +412,7 @@ def apply_departure(request, currentGame, presenter, target_gp, action, selected
     new_state = dict(state)
     new_state.pop("receipt", None)
     if len(remaining) <= 1:
-        winner = remaining[0] if remaining else None
+        winner = remaining[0] if remaining else rules_engine.run(state, -1)["view"]["crown"]
         result = {"over": True, "winner": winner}
         event.update(finished=True, winner=winner)
     else:
@@ -462,6 +462,10 @@ def save_jcs_state(
         old_latest_update=old_ver,
         current_player_seats=next_seats,
     )
+    if finished and current_game.maxPlayers == 1:
+        # The shared solo turn fallback also runs when the turn queue is empty.
+        current_game.players.update(is_current=False, remainingTurnOrder=None)
+        current_game.serverCurrentPlayerNamesInTurnOrder = []
 
     # SAVE BEFORE NOTIFICATIONS
     current_game.save()

@@ -14,7 +14,7 @@ import Dial from "./components/Dial.vue";
 import VoteControl from "./components/VoteControl.vue";
 import RollResult from "./components/RollResult.vue";
 import { deregulationCard, lawCard, setupCard } from "./cardArt.js";
-import { chipsFor, crownDecision, lawName, decisionHint, decisionTitle, describeOption, historyLabel, historyTargets, noteText, optionTarget, pickQuestion, policyName, readable, seatColours, shortOption, targetName, uniqueBy } from "./labels.js";
+import { chipsFor, crownDecision, lawName, decisionHint, decisionTitle, describeOption, historyLabel, historyTargets, noteText, optionAmount, optionTarget, pickQuestion, policyName, readable, seatColours, shortOption, targetName, uniqueBy } from "./labels.js";
 import StrategyControl from "./components/StrategyControl.vue";
 import { makeMove, readChat, replayURL, sendJSON, t } from "./protocol.js";
 import { previewTargetKeys } from "./preview.js";
@@ -164,6 +164,10 @@ const drawn = computed(() => {
 	const mine = [...targets.value.keys()].filter((key) => key.startsWith("law:")).map((key) => Number(key.slice(4)));
 	return mine.length ? mine : vote.value?.drawn ?? [];
 });
+const favorCost = (key) => {
+	const n = targets.value.get(key)?.[0]?.option.buyFavor?.cubes;
+	return n == null ? "" : n === 1 ? t("1 cube") : t("%s cubes").replace("%s", n);
+};
 const peek = ref(null); // law art shown large on hover/focus, like the player-board card magnifier
 const seatVote = (seat) => {
 	const against = vote.value.against?.[seat] ?? 0;
@@ -181,7 +185,7 @@ const markAt = (event) => {
 const isVote = (option) => kind.value === "vote" && typeof option === "object" && ("cast" in option || "coalition" in option);
 const isStrategy = (option) => typeof option === "object" && "strategy" in option;
 // The amount an option names, or the one it buys for the Crown.
-const amountOf = (option) => option.amount ?? option.buyFavor?.favor.choose?.amount;
+const amountOf = optionAmount;
 const isAmount = (option) => amountOf(option) != null;
 // Many legal amounts (more than 4) are one stepper instead of a button each.
 const amounts = computed(() => {
@@ -626,7 +630,7 @@ async function togglePanel(name) {
 		error.value = t("Finish or reset your current choices before opening Replay.");
 		return;
 	}
-	if (name === "rewind" && practice.value) return rewind();
+	if (name === "rewind" && (practice.value || (view.value?.config?.players === 1 && view.value?.crown != null))) return rewind();
 	panel.value = panel.value === name ? "" : name;
 	if (name === "replay") return startReplay();
 	if (panel.value === "history" && !replay.value) loadHistory();
@@ -790,8 +794,6 @@ onBeforeUnmount(() => {
 								<GameOverPanel v-if="view.over && !replay" :view="view" :player-name="playerName" :missing="missing" :game-id="init.gameID" />
 				<section v-if="draft || myTurn || canKick || transfers.length || requestOptions.length || visibleRequests.length || latest.rolls?.length || latest.notes?.length || (participant && !practice && !replay && !gameOver)"
 					class="actionArea" :aria-label="t('Actions')">
-					<!-- what the latest action did (the engine marks it); older results live in History -->
-					<RollResult :rolls="latest.rolls" :notes="latest.notes" />
 					<template v-if="myTurn && !endTurnReady">
 						<div class="decision">
 							<button v-if="hint && hintScrolls" type="button" class="actionHint scrolls" :title="t('Show the highlighted cards')" @click="scrollToTargets">{{ hint }} ↓</button>
@@ -829,7 +831,10 @@ onBeforeUnmount(() => {
 						</article>
 						<p v-if="draft">{{ t("Finish or reset your current choices before responding to a request.") }}</p>
 					</div>
-					<TransferPanel v-if="transfers.length || requestOptions.length" :transfers="transfers" :request-options="requestOptions" :label="label" :player-name="playerName" :disabled="disabled" :request-disabled="!!draft" :crown="view.crown" @give="choose($event, true)" @ask="negotiate('ask', $event)" />
+					<div v-if="transfers.length || requestOptions.length || latest.rolls?.length || latest.notes?.length" class="transferTools">
+						<TransferPanel v-if="transfers.length || requestOptions.length" :transfers="transfers" :request-options="requestOptions" :label="label" :player-name="playerName" :disabled="disabled" :request-disabled="!!draft" :crown="view.crown" @give="choose($event, true)" @ask="negotiate('ask', $event)" />
+						<RollResult :rolls="latest.rolls" :notes="latest.notes" />
+					</div>
 				<div v-if="draft" class="gameUtilities turnControls">
 						<span v-if="revealPending" role="status">{{ t("This choice rolls dice or draws. End turn to resolve it, or undo.") }}</span>
 						<span v-else-if="endTurnReady" role="status">{{ t("Your turn is done. End turn to pass it on, or undo.") }}</span>
@@ -885,7 +890,7 @@ onBeforeUnmount(() => {
 						<span v-for="law in drawn" :key="law" class="lawCard" @mouseenter="peek = lawCard(law)" @mouseleave="peek = null" @focusin="peek = lawCard(law)" @focusout="peek = null">
 							<button type="button" :disabled="disabled || !targets.has('law:' + law)" :class="{ legalTarget: targets.has('law:' + law) }"
 								:aria-label="targets.has('law:' + law) ? targetName(lawName(law), targets.get('law:' + law).map((c) => c.label)) : lawName(law)"
-								@click="pick('law:' + law)"><img :src="lawCard(law)" :alt="lawName(law)" :title="lawName(law)" /></button>
+								@click="pick('law:' + law)"><img :src="lawCard(law)" :alt="lawName(law)" :title="lawName(law)" /><span v-if="favorCost('law:' + law)" class="favorCost">{{ favorCost('law:' + law) }}</span></button>
 						</span>
 					</div>
 				</aside>

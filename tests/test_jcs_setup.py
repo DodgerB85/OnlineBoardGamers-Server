@@ -518,6 +518,52 @@ class JCSSoloSetupTests(TestCase):
         self.assertEqual(len(result["view"]["draft"]["drawn"]), 3)
         self.assertEqual(len(result["view"]["options"]), 3)
 
+    def test_solo_resignation_awards_the_crown_in_saved_views_and_replay(self):
+        game = self.create_solo()
+        response = self.client.post(reverse("JCS:processJCSturn"), {
+            "action": "resign", "gameID": game.id, "latestUpdate": game.latestUpdate,
+        }, content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["finishedGame"])
+        self.assertEqual(json.loads(response.json()["gameData"])["winner"], 1)
+
+        game.refresh_from_db()
+        self.assertEqual(game.gameStatus, "FINISHED")
+        event = rules_engine.timeline(rules_engine.load(game.gameData))[-1]
+        self.assertEqual((event["kind"], event["finished"], event["winner"]), ("resign", True, 1))
+        self.assertEqual(gameplay.history(game, self.creator)["view"]["winner"], 1)
+        self.assertEqual(gameplay.replay_data(game, self.creator)["views"][-1]["winner"], 1)
+        self.assertTrue(game.players.get().is_missing)
+        self.assertFalse(game.players.filter(is_current=True).exists())
+        self.assertEqual(game.presenter().getArrayOfIsCurrentPlayers(), [])
+        self.assertFalse(game.players.filter(winner=True).exists())
+
+    def test_two_player_resignation_still_awards_the_remaining_human(self):
+        other = User.objects.create_user(username="soloother", password="pw")
+        game = self.create_solo(playerNumber="2", player2=other.username)
+        self.client.force_login(other)
+        self.client.post(reverse("joinGame", kwargs={"gameType": "JCS"}), {
+            "gameID": game.id, "source": "ajax", "action": "",
+        }, content_type="application/json")
+        game.refresh_from_db()
+        actor = rules_engine.run(rules_engine.load(game.gameData), -1)["actor"]
+        self.client.force_login(game.players.get(seat_order=actor).player)
+        response = self.client.post(reverse("JCS:processJCSturn"), {
+            "action": "resign", "gameID": game.id, "latestUpdate": game.latestUpdate,
+        }, content_type="application/json")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.json()["gameData"])["winner"], 1 - actor)
+        game.refresh_from_db()
+        self.assertEqual(game.gameStatus, "FINISHED")
+        self.assertEqual(game.players.get(winner=True).seat_order, 1 - actor)
+        self.assertFalse(game.players.filter(is_current=True).exists())
+
+        state = rules_engine.load(game.gameData)
+        state["timeline"][-1].pop("winner")
+        game.gameData = rules_engine.dump(state)
+        self.assertEqual(json.loads(gameplay.projection(game, actor))["winner"], 1 - actor)
+
     def test_setup_draft_option_is_read_for_multiplayer_games(self):
         self.client.post(
             reverse("JCS:createJCSgame"),

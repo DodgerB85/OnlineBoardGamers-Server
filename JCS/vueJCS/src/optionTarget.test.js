@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { historyTargets, optionTarget } from "./labels.js";
+import { amountOffice, historyTargets, optionAmount, optionTarget } from "./labels.js";
 
 test("options map to the board or card element the player clicks", () => {
 	const cases = [
@@ -65,4 +65,20 @@ test("history rows map choices to their board or player target", () => {
 	assert.deepEqual(historyTargets({ kind: "play", seat: 1, choice: { play: 3 } }), ["london:3"]);
 	assert.deepEqual(historyTargets({ kind: "tax", seat: 2, choice: "done" }), ["seat:2"]);
 	assert.deepEqual(historyTargets({ kind: "start", seat: null }), []);
+});
+
+test("Crown favors stay on their law, office, dial and operating army", () => {
+	const favor = (favor) => ({ buyFavor: { favor, cubes: 1 } });
+	const view = { decision: { kind: "crownFavor" }, phase: "operation", ctx: { i: 5, offer: { step: { decision: "envoy" } } } };
+	view.options = [1, 3, 5, 7, 9, 11, 13].map((amount) => favor({ choose: { amount } }));
+	assert.equal(amountOffice(view), 1);
+	assert.equal(optionAmount(view.options[2]), 5);
+	assert.equal(optionTarget(view.options[2], view), "spend:1");
+	assert.equal(optionTarget(favor({ choose: { select: 9 } }), view), "law:9");
+	assert.equal(optionTarget(favor({ govern: "tax" }), view), "office:7");
+	assert.equal(optionTarget(favor({ exchange: { ready: ["regiment"], exhaust: [{ officer: 0 }] } }), view), "army:1");
+	const defence = { decision: { kind: "defenceChoice" }, defence_ask: { army: 2, need: 2 } };
+	assert.equal(optionTarget({ exhaust: { officer: 0 } }, defence), "army:2");
+	assert.equal(optionTarget({ exhaust: "regiment" }, defence), "army:2");
+	assert.equal(optionTarget({ exhaust: { ally: 3 } }, defence), "ally:3");
 });

@@ -31,6 +31,9 @@ formation order, connected trade-route valuation and look-ahead declarations, th
 chart swap, £2 retirement ranking, automatic `crownDecision` history notes, Tax Collectors'
 proposed-policy window tax clearing on failure, emergency-investment value timing, emergency
 merger dividend timing and DebtConsent share polling. Older saves keep their previous rules.
+Version 19 makes Crown order placement follow its highest-value complete route and gives the
+Player Button holder the Crown Commander's Crisis exhaustion choices on the army's pieces.
+Older saves keep their previous placement and defence behavior.
 A batch ends at a die roll, shuffle or draw (the RNG moved), a handoff, or the end of the game.
 
 Scenarios: 1710, 1758, 1813, Long 1710. Binding transfers are explicit actions any seat may take.
@@ -137,6 +140,13 @@ history/replay, mature and immature share gifts, firm-share gifts, pre-consent m
 and bounded legacy replay. See [the review](../../docs/JCS_RULEBOOK_REVIEW.md) and
 [async requests](../../docs/JCS_ASYNC_REQUESTS.md) for behavior and remaining limitations.
 
+The game screen uses the underlying law card, army, office, sea or dial for Crown favors.
+Spending stays at the office; follow-up choices and cube prices use local popovers.
+Latest automatic actions and dice checks open from Results beside Give / ask… without
+resizing the board. Solo Rewind runs directly from the menu and retains the private-reveal boundary.
+Solo resignation awards the Crown the win in live views, history and replay. BG Stats
+exports human seats only; the Crown remains in the on-screen standings.
+
 ## Rule interpretations
 - Crown (2 players): the Player Button passes after every answer given for the Crown, not only after a
   choice between players, but not after a decision a player bought. An empty AI deck reshuffles every card
@@ -169,7 +179,9 @@ and bounded legacy replay. See [the review](../../docs/JCS_RULEBOOK_REVIEW.md) a
   (half value for firm-filled orders), and declares regions with look-ahead over all subsets of the
   declarable regions (at most 8) that remain affordable, preferring the highest route value, fewer
   declared regions, then AI-card region priority; legacy v17 keeps the unconnected, greedy
-  shortcut. Among equally good orders, "most southerly" still compares orders within a region only. A Crown Governor's Tax goes to its Presidency when the Crown is President there,
+  shortcut. From v19, each placed writer follows the best complete continuation within the remaining
+  trade successes; v18 retains greedy order placement. Among equally good orders, "most southerly"
+  still compares orders within a region only. A Crown Governor's Tax goes to its Presidency when the Crown is President there,
   otherwise to the Company Balance. Bull, stag and lion Crown Commanders roll one Deploy a turn; bear and
   peacock keep deploying while they can roll the required dice, and pick the region again after a failed
   roll. The Crown exhausts a Local Alliance stronger than the dice it still needs only when its other pieces
@@ -207,8 +219,12 @@ and bounded legacy replay. See [the review](../../docs/JCS_RULEBOOK_REVIEW.md) a
 - Events: the event location is the region on the back of the new top tile; if the stack is empty
   the discards are reshuffled. Before each attack on the Company in Events, the acting Commander (vacant: Military Affairs, then the
   Chairman) is asked (`DefenceChoice`, a bitmask of allies) when more than one ally set would meet the
-  strength, and in which order to resolve the secondary rebellions of their Presidency. Units are
-  interchangeable (strength 1), so only allies are asked; an attack that cannot be met exhausts everything.
+  strength, and in which order to resolve the secondary rebellions of their Presidency. From v19, a
+  Crown Commander instead lets the Button holder choose which ready officers, regiments or alliances to
+  exhaust (`DefenceChoice` with `Exhaust(Unit)`). Its `defence_ask` includes `army`, remaining `need`,
+  legal `pieces` and the pieces already `selected` in this Crisis. The board remains the pre-tile snapshot
+  until resolution. Other Commanders and legacy Crown saves automatically exhaust strength-1 units
+  after the alliance choice; an attack that cannot be met exhausts everything.
   (The tile is replayed from a snapshot with the answers; outside Events, e.g. a War against France, it is automatic.)
   A region loss always closes the region's orders.
   The flag of a new empire is any flag not in use (star marks are not in the data).

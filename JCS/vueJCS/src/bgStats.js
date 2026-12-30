@@ -11,10 +11,10 @@ export function buildBgStatsUrl({ initData, view, missing = [] } = {}) {
 	const departed = new Set(missing ?? []);
 	const scored = players.map((player, seat) => ({
 		seat,
-		name: crown != null && seat === crown ? t("The Crown") : names[seat] ?? `${t("Seat")} ${seat + 1}`,
+		name: names[seat] ?? `${t("Seat")} ${seat + 1}`,
 		score: Number(player.vp) || 0,
 		left: departed.has(names[seat]),
-	}));
+	})).filter((row) => row.seat !== crown);
 	const live = scored.filter((row) => !row.left);
 	if (!live.length) return undefined;
 	const groups = [];

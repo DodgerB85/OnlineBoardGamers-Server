@@ -18,7 +18,7 @@ test("BG Stats export ranks live players and lists departed seats without scores
 	assert.deepEqual(captured.outPlayers, ["Cy"]);
 });
 
-test("BG Stats names the Crown seat in solo games", () => {
+test("BG Stats exports only human seats in Crown games", () => {
 	let captured;
 	globalThis.window = { OBGBgStats: { buildUrl: (options) => { captured = options; return "url"; } } };
 	const result = buildBgStatsUrl({
@@ -26,5 +26,12 @@ test("BG Stats names the Crown seat in solo games", () => {
 		view: { crown: 1, players: [{ vp: 4 }, { vp: 8 }], winner: 1 },
 	});
 	assert.equal(result, "url");
-	assert.deepEqual(captured.groups, [[{ name: "The Crown", score: 8 }], [{ name: "Ann", score: 4 }]]);
+	assert.deepEqual(captured.groups, [[{ name: "Ann", score: 4 }]]);
+	buildBgStatsUrl({
+		initData: { gameID: 14, playerNames: ["Ann", "Bob"], latestUpdate: 1796000000000 },
+		view: { crown: 2, players: [{ vp: 4 }, { vp: 6 }, { vp: 8 }], winner: 2 },
+		missing: ["Ann", "The Crown"],
+	});
+	assert.deepEqual(captured.groups, [[{ name: "Bob", score: 6 }]]);
+	assert.deepEqual(captured.outPlayers, ["Ann"]);
 });

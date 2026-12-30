@@ -7,7 +7,7 @@ import {
 	ARMIES, BALANCE, CHINA_PANEL, DEBT, DISPLAY_SLOTS, COURT, EXCHANGE, OFFICES, ORDERS, PENSIONERS, PHASE_RIBBON, POWER, PRIZES, REGIONS, RIBBON, STANDING,
 	TURN, VACANT_OFFICES, VIEWBOX, VOTE, VP, VP_NEGATIVE, ZONES,
 } from "../boardGeometry.js";
-import { ALLY_ARMY, amountOffice, exchangeName, londonCardName, officeName, prizeName, seatColours, targetName } from "../labels.js";
+import { ALLY_ARMY, amountOffice, optionAmount, shortOption, exchangeName, londonCardName, officeName, prizeName, seatColours, targetName } from "../labels.js";
 import { t } from "../protocol.js";
 
 // No printed art for these: small squares. Change the colours here.
@@ -86,8 +86,8 @@ const debtAt = (n) => DEBT[clamp(props.view.debt + n, 0, DEBT.length - 1)];
 const debtHover = ref(null); // steps being hovered (0 = no new debt)
 const debtText = (n) => n === 0 ? t("No new debt") : `${n} ${t(n === 1 ? "step" : "steps")} · +£${5 * n}`; // each step adds £5 to the balance
 const spendKey = computed(() => targetKeysWith("spend:")[0]);
-const spendAmounts = computed(() => (spendKey.value ? props.targets.get(spendKey.value).map((c) => c.option.amount).sort((a, b) => a - b) : []));
-const spendChoice = (n) => props.targets.get(spendKey.value).find((c) => c.option.amount === n);
+const spendAmounts = computed(() => (spendKey.value ? props.targets.get(spendKey.value).map((c) => optionAmount(c.option)).sort((a, b) => a - b) : []));
+const spendChoice = (n) => props.targets.get(spendKey.value).find((c) => optionAmount(c.option) === n);
 const section = ref(null), svg = ref(null), pop = ref(null), popEl = ref(null);
 let spendOpener = null;
 // Whatever stacks above the board (strip, roll result, Parliament) shrinks it, so the whole board always fits the window.
@@ -192,7 +192,15 @@ const marks = computed(() => {
 
 	// Armies.
 	ARMIES.forEach((g, a) => {
-		const army = v.armies[a];
+		const army = { ...v.armies[a], officers: v.armies[a].officers.map((piece) => [...piece]) };
+		const selected = v.defence_ask?.army === a ? v.defence_ask.selected ?? [] : [];
+		for (const unit of selected) {
+			if (unit === "regiment") { army.regiments--; army.exhausted_regiments++; }
+			else if (unit.officer != null) {
+				const officer = army.officers.find(([seat, spent]) => seat === unit.officer && !spent);
+				if (officer) officer[1] = true;
+			}
+		}
 		const rows = { active: [], exhausted: [] };
 		if (army.commander != null) family(army.commander, ...g.commander, 90, `${g.name} · ${t("commander")}`);
 		army.officers.forEach(([seat, spent]) => rows[spent ? "exhausted" : "active"].push({ seat, title: t("officer") }));
@@ -209,6 +217,7 @@ const marks = computed(() => {
 		let waiting = 0;
 		v.ally_active.forEach((state, i) => {
 			if (ALLY_ARMY[i] !== a) return;
+			if (selected.some((unit) => unit.ally === i)) state = 2;
 			if (state === 0) add(g.allyBox[0] - 50 * waiting++, g.allyBox[1], 80, `${g.name} · ${t("ally")}`, { href: token(`ally-${i}`), key: `ally:${i}` });
 			else add(...slot(g[state === 1 ? "active" : "exhausted"], rows[state === 1 ? "active" : "exhausted"].length + i % 3, 80), 70, `${g.name} · ${t("ally")}`, { href: token(`ally-${i}`), faded: state === 2, key: `ally:${i}` });
 		});
@@ -345,7 +354,7 @@ const hits = computed(() => {
 			</svg>
 		</div>
 		<div v-if="pop" ref="popEl" class="spendPop" role="group" :style="pop" :aria-label="t('Amount')" @keydown.esc.stop.prevent="closeSpend()">
-			<AmountPicker :amounts="spendAmounts" :label="(n) => spendChoice(n).label" :disabled="disabled" @choose="closeSpend(); emit('choose', spendChoice($event).option)" />
+			<AmountPicker :amounts="spendAmounts" :label="(n) => shortOption(spendChoice(n).option, playerName, view.decision.kind, view).text" :disabled="disabled" @choose="closeSpend(); emit('choose', spendChoice($event).option)" />
 			<button type="button" class="actionsLineButton" @click="closeSpend()">{{ t("Cancel") }}</button>
 		</div>
 		<img v-if="peek" class="peek" :src="peek" alt="" />

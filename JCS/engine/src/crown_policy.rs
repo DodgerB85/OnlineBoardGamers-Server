@@ -1063,6 +1063,11 @@ impl State {
         if self.orders[hp].closed || !self.order_empty_for_company(hp) {
             return 0;
         }
+        self.route_value_from(p, declared, vec![hp], ships as u32)
+    }
+
+    /// Best complete route containing the orders already selected.
+    fn route_value_from(&self, p: u8, declared: &[u32], mut used: Vec<usize>, max: u32) -> u32 {
         fn search(
             s: &State,
             used: &mut Vec<usize>,
@@ -1108,8 +1113,8 @@ impl State {
             }
         }
         let mut best = 0;
-        let mut used = vec![hp];
-        search(self, &mut used, &mut Default::default(), self.fill_value(hp), &mut best, ships as u32, home, declared);
+        let total = used.iter().map(|&o| self.fill_value(o)).sum();
+        search(self, &mut used, &mut Default::default(), total, &mut best, max, PRES_REGION[p as usize], declared);
         best
     }
 
@@ -1217,7 +1222,7 @@ impl State {
         vec![Action::Amount(wanted.min(self.pres_treasury(p)))]
     }
 
-    /// Handbook "Filling Orders": the most valuable order; ties go to the home region, then the
+    /// Handbook "Filling Orders": the highest-value route; ties go to the home region, then the
     /// closest region, then the most southerly order. Crown writers first, then the players'
     /// (the Player Button picks between players).
     /// shortcut: "most southerly" compares orders within a region only (no board coordinates).
@@ -1227,7 +1232,15 @@ impl State {
         let order_key = |o: usize| {
             let region = d.orders[o].region;
             let distance = self.region_distance(home, region);
-            (self.fill_value(o), region == home, std::cmp::Reverse(distance), d.north_rank[o])
+            let value = if self.rules_v19() {
+                let mut used: Vec<usize> = self.ctx.cards.iter().map(|&o| o as usize).collect();
+                used.push(o);
+                let max = self.ctx.cards.len() as u32 + self.ctx.k;
+                self.route_value_from(self.pres_in_progress(), &self.ctx.list, used, max)
+            } else {
+                self.fill_value(o)
+            };
+            (value, region == home, std::cmp::Reverse(distance), d.north_rank[o])
         };
         let Some(order) = legal
             .iter()
@@ -4006,6 +4019,148 @@ mod tests {
             vec![Action::Region(MYSORE)],
             "legacy greedy missed it"
         );
+    }
+
+    #[test]
+    fn crown_fills_the_highest_value_complete_route() {
+        for (pres, declared, expected, legacy) in [
+            (0, vec![MYSORE as u32, HYDERABAD as u32], 20, 13),
+            (2, vec![MARATHA as u32, HYDERABAD as u32], 20, 17),
+        ] {
+            for version in [18, 19] {
+                let mut s = bombay_trade_state(4, 4);
+                s.config.version = Some(version);
+                s.ctx.i = 4 + pres;
+                s.company_ships = [4; ZONES];
+                s.ctx.list = declared.clone();
+                s.ctx.k = 4;
+                s.writers[pres as usize] = vec![s.crown.unwrap(); 4];
+                let start = s.balance;
+                assert_eq!(s.route_value(pres as u8, &declared), expected);
+                while s.ctx.k > 0 {
+                    let choice = s.crown_place_writer(&s.legal_trade_place());
+                    assert_eq!(choice.len(), 1);
+                    s.do_place(choice[0].clone());
+                }
+                assert_eq!(s.balance - start, if version == 19 { expected } else { legacy } as i32);
+            }
+        }
+    }
+
+    #[test]
+    fn button_holder_selects_the_crown_crisis_pieces_in_solo_and_two_player() {
+        for players in [1, 2] {
+            let mut s = State::new(Config { players, seed: 5, ..Config::default() }).unwrap();
+            s.phase = Phase::Events;
+            s.button = Some(players - 1);
+            s.regions[BOMBAY as usize].ctrl = Some(0);
+            s.ally_active = [0; 7];
+            s.armies[0].commander = s.crown;
+            s.armies[0].regiments = 1;
+            s.armies[0].exhausted_regiments = 0;
+            s.armies[0].officers = vec![(0, false), (s.crown.unwrap(), false)];
+            let atk = crate::events::Atk {
+                region: BOMBAY, strength: 2, attacker: None, tower: None,
+            };
+            let backup = s.clone();
+            s.attack_company(atk, &mut [false; REGIONS]);
+            let q = s.defence_ask.as_ref().unwrap();
+            assert_eq!((q.seat, q.army, q.need), (players - 1, Some(0), 2));
+            assert_eq!(s.legal_defence_choice(), vec![
+                Action::Exhaust(Unit::Officer(0)),
+                Action::Exhaust(Unit::Officer(s.crown.unwrap())),
+                Action::Exhaust(Unit::Regiment),
+            ]);
+            s.do_defence_choice(Action::Exhaust(Unit::Officer(0)));
+            let answers = s.defence_answers.clone();
+            s = backup.clone();
+            s.defence_answers = answers;
+            s.attack_company(atk, &mut [false; REGIONS]);
+            assert_eq!(s.defence_ask.as_ref().unwrap().need, 1);
+            assert_eq!(s.defence_ask.as_ref().unwrap().selected, vec![Unit::Officer(0)]);
+            s.do_defence_choice(Action::Exhaust(Unit::Officer(s.crown.unwrap())));
+            let answers = s.defence_answers.clone();
+            s = backup.clone();
+            s.defence_answers = answers;
+            let trophies = s.players[s.crown.unwrap() as usize].trophies;
+            assert!(!s.attack_company(atk, &mut [false; REGIONS]));
+            assert!(s.defence_ask.is_none());
+            assert_eq!(s.armies[0].regiments, 1);
+            assert!(s.armies[0].officers.iter().all(|o| o.1));
+            assert_eq!(s.players[s.crown.unwrap() as usize].trophies, trophies + 1);
+
+            let mut old = backup;
+            old.config.version = Some(18);
+            old.attack_company(atk, &mut [false; REGIONS]);
+            assert!(old.defence_ask.is_none());
+            assert_eq!(old.armies[0].regiments, 0);
+        }
+    }
+
+    #[test]
+    fn crown_crisis_choice_replays_the_event_tile_once() {
+        let mut s = bare(Kind::DefenceChoice);
+        s.phase = Phase::Events;
+        s.ctx.flag = true;
+        s.ctx.n = 1;
+        s.bm_seen = vec![Phase::Events];
+        s.button = Some(1);
+        s.regions[BOMBAY as usize].ctrl = Some(0);
+        s.regions[BOMBAY as usize].unrest = 0;
+        s.ally_active = [0; 7];
+        s.armies[0].commander = s.crown;
+        s.armies[0].regiments = 1;
+        s.armies[0].officers = vec![(0, false)];
+        s.elephant = Elephant { tail: BOMBAY, head: None };
+        let tile = data().tiles.iter().position(|t| t.event == "crisis" && t.modifier == Some(1)).unwrap() as u8;
+        s.tile_stack = vec![tile];
+        s.tile_discard.clear();
+        let trophies = s.players[s.crown.unwrap() as usize].trophies;
+        assert!(s.ph_events());
+        assert_eq!((s.decision.kind, s.decision.seat), (Kind::DefenceChoice, Some(1)));
+        assert_eq!(s.ctx.i, 0, "the board still shows the pre-tile snapshot");
+        assert_eq!(s.armies[0].regiments, 1);
+        assert!(!s.armies[0].officers[0].1);
+        let s = s.apply(1, &Action::Exhaust(Unit::Officer(0))).unwrap();
+        assert_eq!(s.armies[0].regiments, 1);
+        assert!(s.armies[0].officers[0].1);
+        assert_eq!(s.players[s.crown.unwrap() as usize].trophies, trophies + 1);
+        assert_eq!(s.tile_discard.iter().filter(|&&t| t == tile).count(), 1);
+        assert!(s.defence_ask.is_none() && s.defence_answers.is_empty());
+    }
+
+    #[test]
+    fn crown_crisis_can_exhaust_an_alliance_instead_of_units() {
+        let mut s = bare(Kind::DefenceChoice);
+        s.phase = Phase::Events;
+        s.button = Some(0);
+        s.regions[BOMBAY as usize].ctrl = Some(0);
+        s.ally_active = [0; 7];
+        let ally = (0..7).find(|&i| s.ally_army(i) == 0).unwrap();
+        s.ally_active[ally] = 1;
+        s.armies[0].commander = s.crown;
+        s.armies[0].regiments = 3;
+        let atk = crate::events::Atk {
+            region: BOMBAY, strength: data().allies[ally].strength as i32,
+            attacker: None, tower: None,
+        };
+        let backup = s.clone();
+        s.attack_company(atk, &mut [false; REGIONS]);
+        let choice = Action::Exhaust(Unit::Ally(ally as u8));
+        assert!(s.legal_defence_choice().contains(&choice));
+        s.do_defence_choice(choice);
+        let answers = s.defence_answers;
+        let mut s = backup;
+        s.defence_answers = answers;
+        s.attack_company(atk, &mut [false; REGIONS]);
+        assert!(s.defence_ask.is_none());
+        assert_eq!((s.armies[0].regiments, s.ally_active[ally]), (3, 2));
+    }
+
+    #[test]
+    fn legacy_defence_question_deserializes_without_piece_fields() {
+        let q: DefQ = serde_json::from_str(r#"{"seat":0,"order":false,"options":[0,1]}"#).unwrap();
+        assert_eq!((q.army, q.pieces, q.selected, q.need), (None, vec![], vec![], 0));
     }
 
     #[test]

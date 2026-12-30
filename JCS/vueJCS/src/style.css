@@ -78,11 +78,12 @@ button.actionHint { border: 0; background: none; font-family: inherit; text-alig
 @keyframes replay-loading { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 .abilityIcon { height: 28px; vertical-align: middle; margin-right: 6px; }
 .phaseIcon { height: 18px; vertical-align: -4px; margin-right: 4px; }
-.actionArea .gameUtilities, .actionArea .transferPanel { flex: none; order: 3; }
+.transferTools { display: flex; align-items: center; gap: 12px; }
+.actionArea .gameUtilities, .actionArea .transferTools { flex: none; order: 3; }
 /* Give… and Resign are secondary: a divider after the decision buttons, and smaller, so they never sit next to Agree/Refuse. */
-.actionArea .transferPanel, .actionArea .gameUtilities:not(.turnControls) { font-size: 13px; }
-.actionArea:has(.choiceList button) .transferPanel, .actionArea:has(.choiceList button) .gameUtilities:not(.turnControls) { margin-left: 28px; padding-left: 16px; border-left: 2px solid #abc2d2; }
-.actionArea:has(.choiceList button) .transferPanel + .gameUtilities { margin-left: 0; padding-left: 0; border-left: 0; }
+.actionArea .transferTools, .actionArea .gameUtilities:not(.turnControls) { font-size: 13px; }
+.actionArea:has(.choiceList button) .transferTools, .actionArea:has(.choiceList button) .gameUtilities:not(.turnControls) { margin-left: 28px; padding-left: 16px; border-left: 2px solid #abc2d2; }
+.actionArea:has(.choiceList button) .transferTools + .gameUtilities { margin-left: 0; padding-left: 0; border-left: 0; }
 .actionArea .gameUtilities.turnControls { order: 2; }
 /* In flow above the board (never over it); the strip above it grows when the choices wrap. */
 .votePanel { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 14px; padding: 2px 8px; background: #edf5fc; border: 1px solid #abc2d2; font-size: 13px; }
@@ -93,6 +94,7 @@ button.actionHint { border: 0; background: none; font-family: inherit; text-alig
 .peek { position: fixed; right: 12px; top: 80px; z-index: 30; height: min(60dvh, 480px); border: 2px solid #252219; border-radius: 6px; box-shadow: 0 4px 16px #0008; pointer-events: none; }
 .drawnLaws { display: flex; gap: 6px; }
 .lawCard img { height: 90px; display: block; border: 2px solid green; border-radius: 6px; }
+.favorCost { display: block; padding: 2px 4px; background: #fff3b5; border-radius: 0 0 4px 4px; font: bold 12px Arial, sans-serif; }
 .lawCard button.legalTarget { outline: 2px solid #f2c200; box-shadow: 0 0 6px 2px #f2c200; cursor: pointer; border-radius: 6px; }
 .voteControl { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
 .dirToggle { display: inline-flex; gap: 0; }

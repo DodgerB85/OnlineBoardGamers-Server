@@ -81,11 +81,11 @@ test("a choice bought for the Crown reads and is clicked like the choice itself"
 	assert.equal(bought({ prevent: officer(1, 0) }, 1, "militaryMove"), "Stop the Crown from choosing “Move Bob's officer from the Bombay army to the Madras army” for 1 promise cube");
 	const options = [{ prevent: officer(1, 0) }, { choose: officer(0, 2) }].map((favor) => ({ buyFavor: { favor, cubes: 1 } }));
 	assert.deepEqual(options.map((option) => optionTarget(option, before("militaryMove"))), ["army:1", "army:1"]);
-	assert.deepEqual(chipsFor(options, who, "crownFavor", before("militaryMove")).map((chip) => chip.text), ["Stop: Bob's officer from Bombay · 1 promise cube", "Ann's officer from Bengal · 1 promise cube"]);
+	assert.deepEqual(chipsFor(options, who, "crownFavor", before("militaryMove")).map((chip) => chip.text), ["Stop: Bob's officer from Bombay · 1 cube", "Ann's officer from Bengal · 1 cube"]);
 	assert.equal(pickQuestion(options, who, "crownFavor", before("militaryMove")), "Move what to the Madras army?");
 	assert.equal(optionTarget({ buyFavor: { favor: { sendShip: 3 }, cubes: 1 } }), "zone:3");
 	const pounds = [1, 2].map((amount) => ({ buyFavor: { favor: { allocate: { office: "trade", amount } }, cubes: 1 } }));
-	assert.deepEqual(chipsFor(pounds, who, "crownFavor", {}).map((chip) => chip.text), ["£1", "£2"]);
+	assert.deepEqual(chipsFor(pounds, who, "crownFavor", {}).map((chip) => chip.text), ["£1 · 1 cube", "£2 · 1 cube"]);
 	assert.equal(pickQuestion(pounds, who, "crownFavor", {}), null);
 });
 
@@ -104,7 +104,10 @@ test("favors before the Crown's Presidency and Parliament decisions name and poi
 	const target = (favor, decision) => optionTarget({ buyFavor: { favor, cubes: 2 } }, before(decision));
 	assert.equal(target({ choose: "regiment" }, "administerChoose"), "army:1");
 	assert.equal(target({ anotherAlly: 1 }, "allyBuy"), "ally:1");
-	for (const choose of ["done", { amount: 5 }, { select: 0 }, { policy: 0 }]) assert.equal(target({ choose }, "envoy"), null, "a button in the strip");
+	assert.equal(target({ choose: "done" }, "envoy"), null);
+	assert.equal(target({ choose: { amount: 5 } }, "envoy"), "chip:5");
+	assert.equal(target({ choose: { select: 0 } }, "chooseLaw"), "law:0");
+	assert.equal(target({ choose: { policy: 0 } }, "newPm"), "dial:6");
 });
 
 test("Crown favor notes say who gained or paid cubes, and why", () => {
@@ -438,13 +441,13 @@ test("v17 solo deny investment is a strip button with clear wording and history"
 	const option = { buyFavor: { favor: "denyInvestment", cubes: 4 } };
 	const view = { config: { players: 1 }, decision: { kind: "crownFavor", seat: 0 }, ctx: { offer: { step: { decision: "firmsAct" } } }, options: [option, "done"] };
 	assert.equal(describeOption(option, who, "crownFavor", view), "Deny the Crown's investment in your firm for 4 promise cubes");
-	assert.equal(shortOption(option, who, "crownFavor", view).text, "Deny investment · 4 promise cubes");
-	assert.deepEqual(chipsFor([option], who, "crownFavor", view).map((chip) => chip.text), ["Deny investment · 4 promise cubes"]);
+	assert.equal(shortOption(option, who, "crownFavor", view).text, "Deny investment · 4 cubes");
+	assert.deepEqual(chipsFor([option], who, "crownFavor", view).map((chip) => chip.text), ["Deny investment · 4 cubes"]);
 	assert.equal(optionTarget(option, view), null);
 	assert.equal(pickQuestion([option], who, "crownFavor", view), null);
 	assert.match(decisionTitle("crownFavor", view, who), /invest in your firm/);
 	assert.match(decisionTitle("crownFavor", { ...view, options: undefined }, who), /invest in your firm/);
-	assert.match(decisionHint("crownFavor", view, [], who), /Deny investment for 4 promise cubes/);
+	assert.match(decisionHint("crownFavor", view, [], who), /Pay 4 promise cubes to stop the investment/);
 	assert.equal(historyLabel({ kind: "crownFavor", seat: 0, choice: option, before: view }, who), "Ann chose: Deny the Crown's investment in your firm for 4 promise cubes");
 });
 
