@@ -85,6 +85,8 @@ impl State {
             // "they will attempt to take the most recently passed extra action"
             FamilyExtra => vec![Action::Yes],
             FirmsAct => self.crown_firms_act(),
+            // the Player Button settles it (`keep_button_holders`)
+            FirmClash => legal.to_vec(),
             Hire => self.crown_hire(legal),
             // the Crown backs itself; it wins with a majority, or an equality as former Chairman
             ChairmanSupport | ChairmanPick => vec![Action::Seat(self.actor())],

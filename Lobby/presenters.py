@@ -252,14 +252,14 @@ class GamePresenter:
             )
         )
 
-    def kickoutRequired(self):
+    def kickoutRequired(self, username=None):
         from Lobby.sharedFunctions.sharedFunctions import SF_kickoutRequired
 
         all_players = self.gameObj.players.exclude(is_kicked=True).select_related("player")
         all_player_usernames = [gp.player.username for gp in all_players if gp.player]
 
         current_players = self.getArrayOfIsCurrentPlayers()
-        current_username = current_players[0] if current_players else ""
+        current_username = username or (current_players[0] if current_players else "")
         current_gp = next((gp for gp in all_players if gp.player and gp.player.username == current_username), None)
         return SF_kickoutRequired(
             self.gameObj.gameStatus,

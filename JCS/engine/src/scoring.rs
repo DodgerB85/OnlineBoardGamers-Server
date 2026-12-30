@@ -62,6 +62,7 @@ impl State {
 
     pub(crate) fn ph_upkeep(&mut self) -> bool {
         // family members on prizes must be paid for, each one on its own
+        let before = self.cash_now();
         while self.ctx.i < self.n() as usize {
             let s = self.ctx.i as u8;
             let owed = self.upkeep_owed(s);
@@ -79,6 +80,7 @@ impl State {
                 return true;
             }
         }
+        self.note_cash("upkeep", &before);
         self.solo_upkeep_favor();
         self.turns_played += 1;
         if self.turn >= self.last_turn {
@@ -225,28 +227,54 @@ impl State {
         }
     }
 
-    fn power_of(&self, s: u8) -> i32 {
-        let mut p = 0;
+    /// A seat's power by source: (source, how many, power).
+    fn power_parts(&self, s: u8) -> Vec<(&'static str, u32, i32)> {
+        let mut parts: Vec<(&'static str, u32, i32)> = vec![];
+        let mut add = |source, count: u32, power: i32| {
+            match parts.iter_mut().find(|p| p.0 == source) {
+                Some(p) => (p.1, p.2) = (p.1 + count, p.2 + power),
+                None => parts.push((source, count, power)),
+            }
+        };
         for e in self.ents(s) {
-            p += self.power_of_token(self.ent_token(e));
+            let source = match e {
+                Ent::Shipyard(_) => "shipyards",
+                Ent::Workshop(_) => "workshops",
+                Ent::Luxury(_) => "luxuries",
+                Ent::Prestige(_) => "prestige",
+            };
+            add(source, 1, self.power_of_token(self.ent_token(e)));
         }
-        p += self.shares_of(s) as i32 * self.power_of_token(TOK_SHARES);
-        p += self.players[s as usize].laws as i32;
+        let shares = self.shares_of(s);
+        add("shares", shares, shares as i32 * self.power_of_token(TOK_SHARES));
+        let p = &self.players[s as usize];
+        add("laws", p.laws, p.laws as i32);
         if self.pm == s {
-            p += 2;
+            add("primeMinister", 1, 2);
         }
-        p += self.players[s as usize].trophies as i32;
+        add("trophies", p.trophies, p.trophies as i32);
         for (c, loc) in self.card_loc.iter().enumerate() {
             if matches!(*loc, CardLoc::Hand(o) | CardLoc::Played(o) if o == s) {
-                p += data().london[c].power.unwrap_or(0);
+                let source = ["blackmail", "spouses", "prestigePower"][c / 10];
+                add(source, 1, data().london[c].power.unwrap_or(0));
             }
         }
-        p
+        parts.retain(|p| p.2 != 0);
+        parts
+    }
+
+    fn power_of(&self, s: u8) -> i32 {
+        self.power_parts(s).iter().map(|p| p.2).sum()
     }
 
     /// Rulebook "Power Award": ties for most take the lower value and nothing else is awarded.
     fn power_award(&mut self) {
         let (_, first, second) = *AWARD.iter().find(|a| self.turn <= a.0).unwrap_or(&AWARD[2]);
+        for s in 0..self.n() {
+            for (source, count, power) in self.power_parts(s) {
+                self.power_log.push((s, source.into(), count, power));
+            }
+        }
         let pw: Vec<i32> = (0..self.n()).map(|s| self.power_of(s)).collect();
         let top = *pw.iter().max().unwrap();
         let leaders: Vec<usize> = (0..pw.len()).filter(|&i| pw[i] == top).collect();
@@ -436,6 +464,28 @@ mod tests {
             (t.players[0].vp, t.players[1].vp, t.players[2].vp),
             (1, 1, 0)
         );
+    }
+
+    #[test]
+    fn power_is_logged_by_source_and_hidden_until_the_game_is_over() {
+        let mut s = game();
+        for l in s.card_loc.iter_mut() {
+            *l = CardLoc::Deck;
+        }
+        s.card_loc[data().card_ix("scandal_in_india")] = CardLoc::Hand(1);
+        s.pm = 1;
+        s.players[1].laws = 3;
+        s.power_award();
+        for seat in 0..4 {
+            let sum: i32 = s.power_log.iter().filter(|p| p.0 == seat).map(|p| p.3).sum();
+            assert_eq!(sum, s.power_of(seat));
+        }
+        for line in [("blackmail", 1, 2), ("primeMinister", 1, 2), ("laws", 3, 3)] {
+            assert!(s.power_log.contains(&(1, line.0.into(), line.1, line.2)), "{line:?}");
+        }
+        assert!(s.view(Some(0)).power_log.is_empty(), "it would tell who holds blackmail");
+        s.phase = Phase::Over;
+        assert_eq!(s.view(None).power_log, s.power_log);
     }
 
     #[test]

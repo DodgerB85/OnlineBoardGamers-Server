@@ -143,8 +143,7 @@ def create_jcs_game(request):
         messages.success(request, gettext("Your Practice game has started"))
         return HttpResponseRedirect(reverse("indexListType", kwargs={"listType": "current"}))
     if is_solo_game:
-        messages.success(request, gettext("Your game has been created and started"))
-        return HttpResponseRedirect(reverse("indexListType", kwargs={"listType": "current"}))
+        return HttpResponseRedirect(reverse("JCS:showJCSgame", kwargs={"game_id": new_game.id}))
 
     messages.success(request, SF_getGameCreationJsonReturn("JCS", new_game.id))
     return HttpResponseRedirect(reverse("indexListType", kwargs={"listType": "waiting"}))

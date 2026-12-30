@@ -20,6 +20,8 @@ except ImportError:
     except ImportError:  # pragma: no cover - deployment/build mistake
         _native = None
 
+# The seat that acts for whoever must act: a practice game, and the server itself.
+SERVER = -2
 RULES_VERSION = _native.rules_version() if _native else 1
 
 
@@ -130,16 +132,26 @@ def new_state(num_players, scenario, difficulty="normal", setup_draft=False):
 
 
 def run(state, viewer):
-    """Replay ``state`` and return ``{view, actor, over, winner, passive}``.
+    """Replay ``state`` and return ``{view, actor, planners, over, winner, passive, hands}``.
 
-    ``viewer`` is a seat index; a negative value is a spectator.
+    ``viewer`` is a seat index; a negative value is a spectator. Only ``view`` may reach a
+    client: ``actor`` and ``hands`` ([seat, blackmail card] pairs) hold hidden information.
     """
     return decode_result(_extension().run(json.dumps(state["config"]), json.dumps(state["log"]), int(viewer)))
 
 
 def batch(state, actions, seat, preview):
+    """Apply ``actions``. ``entries`` also holds the passes of seats whose blackmail pauses are not armed."""
     return decode_result(_extension().batch(
-        json.dumps(state["config"]), json.dumps(state["log"]), json.dumps(actions), seat, preview
+        json.dumps(state["config"]), json.dumps(state["log"]), json.dumps(actions), seat, preview,
+        json.dumps(state.get("blackmailPauses", {})),
+    ))
+
+
+def plan(state, actions, seat):
+    """The position a seat's sealed firm plan leads to if it acts first and everyone agrees."""
+    return decode_result(_extension().plan(
+        json.dumps(state["config"]), json.dumps(state["log"]), json.dumps(actions), seat
     ))
 
 
