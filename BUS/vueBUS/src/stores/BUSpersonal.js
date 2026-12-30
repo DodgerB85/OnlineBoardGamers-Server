@@ -56,7 +56,7 @@ export const usePersonalStore = defineStore('personal', () => {
       return true
     if (
       store.gameflow.phase === rf.PHASE_ADD_PAX &&
-      (store.context.passengersLeftToPlace === 0 ||
+      (store.context.passengersLeftToPlace <= 0 ||
         (store.remainingPassengers <= 0 &&
           (selectedBoard.value !== rf.BOARD_PITTS || pitts.designerArrivedThisRound())))
     )

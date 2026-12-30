@@ -130,10 +130,7 @@ function toggleReplay() {
 		replay.generateReplayData()
 	} else {
 		// TURN OFF
-		store.clearHistoryHelpers()
-		store.topMenuViews.showReplay = false
-		funcs.importBUSmodel(store.endReplayResetData, false, true)
-		store.replayData.splice(0)
+		replay.exitReplay()
 	}
 }
 
