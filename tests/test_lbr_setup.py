@@ -1,3 +1,4 @@
+import base64
 import json
 import time
 from unittest.mock import patch
@@ -571,6 +572,25 @@ class LBRTurnTests(TestCase):
         self.game.refresh_from_db()
         self.assertFalse(self.game.gameData.lstrip().startswith("{"))
         self.assertEqual(rules_engine.load(self.game.gameData)["actionsUsed"], 1)
+
+    def test_dump_is_deterministic_for_the_same_state(self):
+        state = {"v": rules_engine.RULES_VERSION, "history": []}
+        with patch("gzip.time.time", return_value=100):
+            first = rules_engine.dump(state)
+        with patch("gzip.time.time", return_value=200):
+            second = rules_engine.dump(state)
+        self.assertEqual(first, second)
+
+    def test_corrupt_compressed_state_raises_engine_error(self):
+        corrupt = base64.b64encode(b"not gzip data").decode("ascii")
+        with self.assertRaises(rules_engine.EngineError):
+            rules_engine.load(corrupt)
+
+    def test_legacy_rewind_shapes_still_decode(self):
+        point = json.dumps({"activeSeat": 0}, separators=(",", ":"))
+        self.assertEqual(gameplay.decode_rewind(json.dumps([[point]])), [point])
+        self.assertEqual(gameplay.decode_rewind_point(json.dumps([point])), point)
+        self.assertEqual(gameplay.decode_rewind_point(json.dumps(point)), point)
 
     def test_stale_move_is_rejected_without_changing_the_game(self):
         self.act_as(self.seat)

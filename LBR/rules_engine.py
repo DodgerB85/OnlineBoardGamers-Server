@@ -53,9 +53,9 @@ def _extension():
 
 
 def dump(state):
-    """Store the engine position as compact gzip+base64 JSON."""
+    """Store the engine position as gzip+base64 JSON with a stable header."""
     raw = json.dumps(state, separators=(",", ":")).encode("utf-8")
-    return base64.b64encode(gzip.compress(raw, compresslevel=9)).decode("ascii")
+    return base64.b64encode(gzip.compress(raw, compresslevel=9, mtime=0)).decode("ascii")
 
 
 def load(state_json):

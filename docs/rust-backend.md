@@ -49,22 +49,42 @@ Rocket Loader attributes) applies unchanged.
 ### Persistence target — LBR worked example
 
 Store the engine position compactly, keep rewind points bounded and flat, and
-keep readers for the old shapes. The LBR implementation is the reference
-(`LBR/rules_engine.py`, `LBR/gameplay.py`, `LBR/views.py`):
+keep readers for the old shapes. LBR is the reference for the server storage
+boundary and legacy reads (`LBR/rules_engine.py`, `LBR/gameplay.py`,
+`LBR/views.py`); its gzipped engine JSON is not a compact positional export —
+see the gaps below before using it as a target for a new engine.
 
 ```python
-# LBR/rules_engine.py — at-rest codec; old plain JSON still loads
+# LBR/rules_engine.py — at-rest boundary; old plain JSON still loads.
+# mtime=0 is required: rewind dedup compares compressed strings byte for byte.
 def dump(state):
     raw = json.dumps(state, separators=(",", ":")).encode("utf-8")
-    return base64.b64encode(gzip.compress(raw, compresslevel=9)).decode("ascii")
+    return base64.b64encode(gzip.compress(raw, compresslevel=9, mtime=0)).decode("ascii")
 
 def load(stored):
-    if stored.lstrip().startswith("{"):          # legacy plain JSON save
-        return json.loads(stored)
-    raw = safe_gzip_decompress(base64.b64decode(stored)).decode("utf-8")
-    return json.loads(raw)
+    try:
+        if stored.lstrip().startswith("{"):        # legacy plain JSON save
+            state = json.loads(stored)
+        else:
+            raw = safe_gzip_decompress(base64.b64decode(stored)).decode("utf-8")
+            state = json.loads(raw)
+    except (TypeError, ValueError, UnicodeDecodeError) as error:
+        raise EngineError("The saved position is not valid JSON.") from error
+    if not isinstance(state, dict):
+        raise EngineError("The saved position is not a position.")
+    return state
 ```
 
+- **Deterministic bytes:** pass `mtime=0` to `gzip.compress`. Without it the
+  gzip header carries the current time, so two dumps of the same state differ
+  after a second boundary. Rewind deduplication and `loadRewind` compare those
+  stored strings (`rewindData[-1] != point`, `point == gameData`), so a
+  non-deterministic dump can duplicate points or fail to skip a no-op rewind.
+  Pin this with a test that patches the clock.
+- **Invalid compressed saves:** `safe_gzip_decompress` raises `ValueError` for
+  bad headers, truncated input and oversized output (it wraps `zlib.error`), so
+  base64 and JSON failures all reach the same `EngineError` path instead of
+  escaping as `zlib.error`/HTTP 500. Test corrupt compressed input too.
 - **State:** `Game.gameData` is gzip+base64 JSON, not plain JSON. Every server
   path that reads or edits it goes through `dump`/`load` (history append,
   commit/departure saves, rewind load, copy-to-practice, rematch display names).
@@ -73,18 +93,32 @@ def load(stored):
   strings, capped at 20. `rewindTempData` is one JSON-encoded point. Readers
   accept the legacy nested `[[json]]` wrapper and legacy plain-JSON points.
   Rewind still refuses to cross a hidden draw; do not keep older points there.
+  In LBR every end-of-turn hand refresh can draw from the bag, so normal games
+  often clear the stack each round; state that in any rewind UX or measurement.
 - **History:** rows stay `[event, seat, deltaSeconds, params]` compact arrays.
   Server-appended rows decode the state, append, and re-encode; never
   `json.dumps` a recently dumped payload.
-- **Private engine fields:** the engine's `replay` log and the starting hands
-  in its first history row stay in the private server state because the Rust
-  replay needs them; projections redact them. Do not copy them into public
-  payloads, and do not delete them without changing the engine replay.
+- **Private engine fields:** the engine's `replay` log, the starting hands in
+  its first history row and refresh draw params stay in the private server
+  state because the Rust replay needs them; projections redact them. Do not
+  copy them into public payloads, and do not delete them without changing the
+  engine replay.
+- **Compacted state is still a target:** gzip only removes repetition; it does
+  not make the state compact. In an early 4-seat LBR AI game `gameData` went
+  from 6,443 decoded JSON chars to 1,320 stored chars, but the decoded object
+  still held fixed 176-slot `treasures`/`catastrophes`/`leaders` arrays and a
+  verbose `replay` log (1,232 chars, 20 entries) duplicating `history` (648
+  chars, 31 rows); every rewind point copied that whole state. The replay
+  endpoint returned 136,611 chars for 31 projected positions (~4.4 KB per
+  frame). Measure decoded state, compressed DB state, transfer payload and
+  replay separately, then sparse/positional-encode defaults, omit engine logs
+  that history can rebuild, and compress or delta replay responses. Do not call
+  a compressed JSON dict the compact-state reference.
 
-Measured on the early LBR game: `gameData` dropped from 6,283 to 1,272 chars and
-one rewind point from 6,756 to ~1,300 chars. `tests/test_lbr_setup.py` pins the
-format with compressed-state, flat-rewind and legacy plain-JSON/nested-rewind
-tests.
+Measured in early LBR games: `gameData` dropped from ~6,300 to ~1,300 chars and
+one rewind point from 6,756 to ~1,150 chars. `tests/test_lbr_setup.py` pins the
+format with compressed-state, deterministic-dump, corrupt-payload, flat-rewind
+and legacy plain-JSON/nested-rewind tests.
 
 Dev tool: [`tools/playtest/rust_game_fixture.py`](../tools/playtest/README.md) saves a game's `gameData` as a fixture and loads it as a new game, and PPF's `find_decision` example finds positions with a given pending decision.
 
