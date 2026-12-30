@@ -1,6 +1,7 @@
 // Art for every card, law, tile and token the engine can show. Ids are engine indices (see JCS/engine/src and
 // JCS/engine/data). Each mapping was checked by eye against the card text; see JCS/assets/README.md "Frontend use".
 import board from "../../engine/data/board.json" with { type: "json" };
+import bridgeCards from "../../engine/data/bridge_cards.json" with { type: "json" };
 import { seatColourNames } from "./art.js";
 
 const urls = import.meta.glob(
@@ -49,6 +50,10 @@ export const firmCharter = (seat) => u(`punchboard/backs/${CHARTERS[colour(seat)
 export const firmBack = (seat) => u(`cards/minieuro/backs/${FIRM_BACKS[colour(seat)]}`);
 const REFERENCE = { pocketGuide: "p10-r1c2", commanderActions: "p11-r2c1" };
 export const reference = (name) => bridge(REFERENCE[name]);
+// The Crown's AI cards 1-10 are engine index 0..9; several share a back, which shows the Presidencies and directions.
+const AI_CARDS = bridgeCards.filter((card) => card.subkind === "ai_card");
+export const aiFront = (id) => urls[`../../assets/cards/bridge/${AI_CARDS[id].file}`];
+export const aiBack = (id) => urls[`../../assets/cards/bridge/${AI_CARDS[id].back}`];
 
 // Facedown card backs. 1710/1758/1813 are the scenario setup-card backs.
 const BACKS = {

@@ -2,11 +2,11 @@
 import { computed, ref } from "vue";
 import { familyPiece } from "../cardArt.js";
 import {
-	back, deregulationCard, firmCard, lawCard, londonCard, luxuryCard, officeCard, promiseCard, shipyardCard, regionTile, tileBack, token, workshopCard,
+	aiBack, aiFront, back, deregulationCard, firmCard, lawCard, londonCard, luxuryCard, officeCard, promiseCard, shipyardCard, regionTile, tileBack, token, workshopCard,
 } from "../cardArt.js";
 import { OFFICES } from "../boardGeometry.js";
 import FirmCharter from "./FirmCharter.vue";
-import { CLIMATES, readable, seatColours, targetName } from "../labels.js";
+import { aiCardText, CLIMATES, readable, seatColours, targetName } from "../labels.js";
 import { t } from "../protocol.js";
 import vpIcon from "../../../assets/icons/victory-point.webp?url";
 import shareIcon from "../../../assets/icons/company-share.webp?url";
@@ -82,9 +82,15 @@ const titles = (seat) => [
 	props.view.opp_leader === seat && { key: "opp", name: t("Opposition Leader"), icon: token("opposition-leader") },
 ].filter(Boolean);
 const labelled = (name) => ({ title: name, "aria-label": name });
+// The back of the Crown's AI deck and the faceup card, side by side as on the table: the card's arrows and finger point at the back.
+const aiCards = ({ ai_face, aiCard }) => {
+	const pair = [aiBack(aiCard.back), aiFront(ai_face)];
+	return pair.map((art, i) => ({ key: `ai${i}`, attrs: labelled(aiCardText(aiCard)), art, pair }));
+};
 const groups = (seat) => {
 	const f = props.view.firms[seat];
 	return [
+		[t("AI cards"), props.view.crown === seat && props.view.aiCard ? aiCards(props.view) : []],
 		[t("Offices"), heldOffices(seat).map((ix) => ({ key: `o${ix}`, target: `office:${ix}`, name: OFFICES[ix].name, art: officeCard(ix), fatigue: props.view.offices[ix].fatigue }))],
 		[t("London cards"), [
 			...london(seat).map((c) => ({ key: `l${c.id}`, target: `london:${c.id}`, name: cardName(t("London card"), c.id), art: londonCard(c.id), played: c.played })),
@@ -149,7 +155,7 @@ const cardName = (kind, id) => `${kind} ${id + 1}`;
 				</div>
 			</div>
 		</article>
-		<img v-if="peek" class="peek" :src="peek.art" alt="" />
+		<div v-if="peek" class="peek"><img v-for="art in peek.pair ?? [peek.art]" :key="art" :src="art" alt="" /></div>
 		<FirmCharter v-if="bigCharter != null && view.firms[bigCharter]" class="peekCharter" :firm="view.firms[bigCharter]" :seat="bigCharter" :marker="view.players[bigCharter].marker" :player-name="playerName" />
 	</section>
 </template>
@@ -202,5 +208,6 @@ header { display: grid; grid-template-columns: 40px 1fr; grid-template-areas: "p
 .playerCard.legalTarget { outline-offset: 1px; }
 /* Inspector never takes pointer events, so choosing a legal card still works. */
 .peekCharter { position: fixed; right: 12px; top: 80px; z-index: 30; width: min(70vw, 960px) !important; background: #fff; border: 2px solid #252219; border-radius: 6px; box-shadow: 0 4px 16px #0008; pointer-events: none; }
-.peek { position: fixed; right: 12px; top: 80px; z-index: 30; height: min(60dvh, 480px); border: 2px solid #252219; border-radius: 6px; box-shadow: 0 4px 16px #0008; pointer-events: none; }
+.peek { position: fixed; right: 12px; top: 80px; z-index: 30; display: flex; height: min(60dvh, 480px); border: 2px solid #252219; border-radius: 6px; overflow: hidden; box-shadow: 0 4px 16px #0008; pointer-events: none; }
+.peek img { height: 100%; }
 </style>

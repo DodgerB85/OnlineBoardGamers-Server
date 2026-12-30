@@ -1,6 +1,6 @@
 # jcs-engine
 
-Rust rules engine for John Company, 2nd edition (3-6 players). Same shape as `PPF/engine`:
+Rust rules engine for John Company, 2nd edition (2-6 players). Same shape as `PPF/engine`:
 `State::new(config)`, `legal_actions()`, `apply(seat, &action)` (returns a new state or an error,
 never mutates; only the deciding seat, or the `from` of a transfer, may act), `view(seat)` (hides the
 RNG seed, deck orders and facedown blackmail: others' hands show as `bm_counts`, a facedown display
