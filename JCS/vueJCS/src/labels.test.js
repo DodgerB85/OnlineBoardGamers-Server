@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { chipsFor, exchangeName, prizeName, optionTarget, decisionHint, decisionTitle, describeOption, pickQuestion, shortOption, historyLabel, lawName, noteText, rollText, autoText, policyName, targetName, uniqueBy } from "./labels.js";
+import { aiCardText, chipsFor, exchangeName, prizeName, optionTarget, decisionHint, decisionTitle, describeOption, pickQuestion, shortOption, historyLabel, lawName, noteText, rollText, autoText, policyName, targetName, uniqueBy } from "./labels.js";
 
 const names = ["Ann", "Bob", "Cy"];
 const who = (seat) => names[seat];
@@ -86,6 +86,17 @@ test("Crown favor notes say who gained or paid cubes, and why", () => {
 	const who = (seat) => ["Ann", "Bob"][seat];
 	assert.equal(noteText({ note: "favor", favor: "fitCrownShip", seat: 1, cubes: 1 }, who), "Bob gains 1 promise cube from the Crown for fitting a Crown ship");
 	assert.equal(noteText({ note: "favor", favor: "privateFirm", seat: 0, cubes: -3 }, who), "Ann pays 3 promise cubes to the Crown for forming a private firm");
+});
+
+test("the Crown's own transfers read like a player's", () => {
+	const note = { note: "transfer", choice: { move: { piece: { writer: 2 }, from: 1, to: 0 } } };
+	const who = (seat) => ["Ann", "Bob", "The Crown"][seat];
+	assert.equal(noteText(note, who), "The Crown chose: Move The Crown's writer from Madras to Bombay");
+});
+
+test("the AI card says in words how the Crown breaks ties", () => {
+	const text = aiCardText({ presidencies: [2, 0, 1], regions: [0, 1], clockwise: false, splay: 2 });
+	assert.deepEqual(text.split("\n").slice(1), ["Presidency: Bengal, Bombay, Madras", "Region: Punjab, Delhi", "Direction: counter-clockwise", "One of three cards: the right one"]);
 });
 
 test("Yes, No and Amount depend on the decision kind", () => {

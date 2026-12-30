@@ -641,7 +641,7 @@ onBeforeUnmount(() => {
 			<BugReportForm game-code="JCS" :game-id="init.gameID" :get-game-data="() => JSON.stringify(view)" @close="panel = ''" />
 		</div>
 	</transition>
-	<UtilityPanels :panel="panel" :name="init.name" :notes="notes" :messages="chatMessages" :player-names="init.playerNames"
+	<UtilityPanels :panel="panel" :name="init.name" :notes="notes" :messages="chatMessages" :player-names="init.playerNames" :player-name="playerName"
 		:events="history" :history-error="historyError" :history-loading="historyLoading" :replay-step="replayState?.step ?? null" @step="showStep" @preview="previewHistory"
 		 :busy="disabled || !!draft" :practice="practice"
 		:votes="votes" :locale="init.locale" :turn-error="error"

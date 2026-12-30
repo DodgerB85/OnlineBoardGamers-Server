@@ -138,6 +138,7 @@ Every mapping was checked by eye against the card text and `JCS/engine/data`. Id
 - Pieces: `familyPiece(seat, 0..17)`, `vpMarker(seat)`, `pawn(red|black|silver)`, `stormDie("4"|"2e"|"1"|"3s"|"2w")`,
   `flag(id 0..2, capital)`, `elephant(heading 0..7)`, `dome()`, `towerLevel()`. Seat colour comes from `seatColourNames` in `art.js`.
 - `reference("pocketGuide"|"commanderActions")`.
+- `aiFront(0..9)` and `aiBack(0..9)`: the Crown's AI cards 1-10. Only four backs exist: cards 1-3, 4, 5-7 and 8-10.
 
 Verified: shipyard index = mini-card letter order (A..Z minus M, P, V, X), and `ship-N` tokens carry the same
 names (Atlas, Britannia, ... Zenobia); the families are Hastings blue, Paxton gray, Walsh green, Benyon pink,
@@ -148,12 +149,11 @@ is our choice, the engine has no colours.
 
 ### Unused
 
-- [ ] AI cards 1-10 (`cards/bridge/fronts/p10-r1c3` to `p11-r1c3`): the Crown AI deck is not modelled by the engine. Deliberate omission.
 - [ ] Office card backs (`cards/bridge/backs/p07-*`, `p08-*`, `p09-r1c1`): the hire hint shows their printed "Chosen by / Candidates" text (`labels.js`, from `bridge_cards.json`), not the image.
 - [ ] Promise card backs (30 files, "Timing and Clarifications"): the rules text is shown by the UI. Deliberate omission.
 - [ ] Shipyard, luxury and the other mini backs that are copies of fronts or scenario colours: not facedown cards in the game.
 - [ ] Family board fronts (`punchboard/fronts/p01-13`, `p02-13`, `p03-13`, `p04-13`, `p05-18`, `p06-18`): the player card shows the family. The backs (firm charter) are used by `FirmCharter.vue`.
-- [ ] The Crown reference card (`punchboard/fronts/p07-30`): Crown rules are not modelled (the Crown is the 2-player and solo AI). Deliberate omission.
+- [ ] The Crown's family board (`punchboard/fronts/p07-30`): the player card shows its climate, and the Give panel offers its favors.
 - [ ] Red dividers (6, `p06-22/23/26`, `p08-02/03`): the engine has no divider state. Deliberate omission.
 - [ ] Duplicate token copies (extra coins, Filled orders, trophies, regiments, Company/Extra ships, 1-copy variants of each luxury/workshop): same art as the file used, only the paper texture differs.
 - [ ] `board/divided/*`, `aids/*`, `handbook/*`, `icons/*`: not card or token art; `art.js` uses the board only.

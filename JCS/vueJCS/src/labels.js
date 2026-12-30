@@ -833,8 +833,18 @@ const FAVORS = {
 	crownWriter: "placing a Crown writer", firmDividends: "firm dividends paid to the Crown",
 };
 
-// An outcome the engine recorded with an action (law vote result, loot taken, a favor's cubes).
+// The Crown's AI card in words (rulebook "AI Deck"): what the Crown picks when its choices are equally good.
+export const aiCardText = ({ presidencies, regions, clockwise, splay }) => [
+	t("How the Crown breaks ties:"),
+	f("Presidency: %s", presidencies.map((i) => PRESIDENCIES[i]).join(", ")),
+	f("Region: %s", regions.map((i) => REGIONS[i]).join(", ")),
+	f("Direction: %s", t(clockwise ? "clockwise" : "counter-clockwise")),
+	f("One of three cards: the %s one", t(["left", "middle", "right"][splay])),
+].join("\n");
+
+// An outcome the engine recorded with an action (law vote result, loot taken, a favor's cubes, the Crown's own transfer).
 export function noteText(note, playerName = (seat) => String(seat)) {
+	if (note.note === "transfer") return f("The Crown chose: %s", describeOption(note.choice, playerName));
 	if (note.note === "favor") {
 		const why = t(FAVORS[note.favor] ?? readable(note.favor));
 		return note.cubes > 0 ? f("%s gains %s from the Crown for %s", playerName(note.seat), cubes(note.cubes), why)
