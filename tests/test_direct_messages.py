@@ -53,6 +53,37 @@ class DirectMessageTests(TestCase):
         self.send_to("alice")
         self.assertFalse(DirectMessage.objects.exists())
 
+    def test_game_chat_reads_and_sends_the_same_conversation(self):
+        url = reverse("conversationData", args=["bob"])
+        for body in ("x" * 2001, " ", None, 5):
+            self.assertEqual(self.client.post(url, {"body": body}, content_type="application/json").status_code, 400)
+        self.assertEqual(self.client.post(url, "[", content_type="application/json").status_code, 400)
+        sent = self.client.post(url, {"body": "<i>Deal?</i>"}, content_type="application/json").json()
+        self.assertEqual([(name, body) for name, _, body in sent["messages"]], [("alice", "<i>Deal?</i>")])
+        to_self = self.client.post(reverse("conversationData", args=["alice"]), {"body": "hi"}, content_type="application/json")
+        self.assertEqual(to_self.status_code, 400)
+        self.assertFalse(DirectMessage.objects.get().is_read)  # reading your own message is not reading it
+
+        self.client.force_login(User.objects.create_user("carol", password="pw"))
+        for username in ("alice", "bob"):
+            self.assertEqual(self.client.get(reverse("conversationData", args=[username])).json()["messages"], [])
+        self.assertFalse(DirectMessage.objects.get().is_read)
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.get(reverse("conversationData", args=["alice"])).json(), {**sent, "blocked": False})
+        self.assertTrue(DirectMessage.objects.get().is_read)
+
+    def test_game_chat_obeys_the_blacklist_and_the_shared_send_limit(self):
+        self.alice.profile.blacklistedPlayers.add(self.bob)
+        for user, partner in ((self.alice, "bob"), (self.bob, "alice")):
+            self.client.force_login(user)
+            url = reverse("conversationData", args=[partner])
+            self.assertEqual(self.client.post(url, {"body": "hi"}, content_type="application/json").status_code, 403)
+            self.assertTrue(self.client.get(url).json()["blocked"])
+        self.assertFalse(DirectMessage.objects.exists())
+        self.alice.profile.blacklistedPlayers.clear()
+        cache.set(f"directMessage:{self.bob.id}", 100, 60)
+        self.assertEqual(self.client.post(url, {"body": "hi"}, content_type="application/json").status_code, 429)
+
     def test_empty_and_overlong_messages_are_rejected(self):
         for body in (" ", "x" * 2001):
             self.assertEqual(self.send_to("bob", body).status_code, 200)

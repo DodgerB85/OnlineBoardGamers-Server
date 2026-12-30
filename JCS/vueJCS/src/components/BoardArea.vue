@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import AmountPicker from "./AmountPicker.vue";
 import { boardURL } from "../art.js";
 import { back, dome, elephant, familyPiece, flag, londonCard, officeCard, pawn, token, tokenBack, towerLevel, upsideDown, vpMarker } from "../cardArt.js";
@@ -17,7 +17,7 @@ const FIRM_ORDER_COLOUR = "#6a5acd";
 const PRES_REGION = [3, 7, 2]; // presidency -> its home region (control token = that region's governor overlay)
 const POWER_TOKENS = ["power-social", "power-shares", "power-shipping", "power-manufacturing"];
 
-const props = defineProps({ view: Object, zoom: Number, playerName: Function, disabled: Boolean, targets: { type: Map, default: () => new Map() }, previewTargets: { type: Array, default: () => [] }, glow: { type: Array, default: () => [] } });
+const props = defineProps({ view: Object, zoom: Number, playerName: Function, disabled: Boolean, targets: { type: Map, default: () => new Map() }, previewTargets: { type: Array, default: () => [] }, glow: { type: Array, default: () => [] }, texts: { type: Map, default: () => new Map() } });
 const emit = defineEmits(["pick", "choose"]);
 const peek = ref(null); // a London card on the board shown large on hover/focus, like the player-board cards
 
@@ -90,11 +90,6 @@ const spendAmounts = computed(() => (spendKey.value ? props.targets.get(spendKey
 const spendChoice = (n) => props.targets.get(spendKey.value).find((c) => optionAmount(c.option) === n);
 const section = ref(null), svg = ref(null), pop = ref(null), popEl = ref(null);
 let spendOpener = null;
-// Whatever stacks above the board (strip, roll result, Parliament) shrinks it, so the whole board always fits the window.
-let sizeWatch;
-const fitBoard = () => { const top = section.value.getBoundingClientRect().top + window.scrollY; section.value.style.setProperty("--board-max", Math.max(320, window.innerHeight - top - 8) + "px"); };
-onMounted(() => { fitBoard(); sizeWatch = new ResizeObserver(fitBoard); sizeWatch.observe(document.body); window.addEventListener("resize", fitBoard); });
-onBeforeUnmount(() => { sizeWatch?.disconnect(); window.removeEventListener("resize", fitBoard); });
 watch(spendKey, () => closeSpend(false));
 watch(pop, async (value) => {
 	if (!value) return;
@@ -272,6 +267,17 @@ const zoneLabels = computed(() => hits.value.filter((h) => h.zone && (isTarget(h
 	const z = ZONES[Number(h.key.slice(5))];
 	return { key: h.key, text: h.name, at: z.label ?? [CHINA_PANEL[0] + CHINA_PANEL[2] / 2, CHINA_PANEL[1] + 100] };
 }));
+// What a click does, printed on the lit place (App targetTexts); a sea zone already carries its name, so the text goes under it.
+const hitTexts = computed(() => {
+	const seen = new Set();
+	return hits.value.filter((h) => props.texts.has(h.key) && isTarget(h.key) && !seen.has(h.key) && !h.key.startsWith("ally:") && seen.add(h.key)).map((h) => {
+		const points = h.poly?.split(" ").map((p) => p.split(",").map(Number));
+		const zone = h.zone && zoneLabels.value.find((z) => z.key === h.key);
+		const at = zone ? [zone.at[0], zone.at[1] + 56] : h.rect ? [h.rect[0] + h.rect[2] / 2, h.rect[1] + h.rect[3] / 2]
+			: h.ellipse ?? [0, 1].map((axis) => points.reduce((sum, p) => sum + p[axis], 0) / points.length);
+		return { key: h.key, text: props.texts.get(h.key), x: at[0], y: at[1] };
+	});
+});
 const hits = computed(() => {
 	const v = props.view;
 	const out = [];
@@ -339,6 +345,7 @@ const hits = computed(() => {
 						@mouseenter="peek = h.peek ?? null" @mouseleave="peek = null" @focusin="peek = h.peek ?? null" @focusout="peek = null"><title>{{ h.name }}</title></rect>
 				</template>
 				<text v-for="z in zoneLabels" :key="'zl' + z.key" :x="z.at[0]" :y="z.at[1]" class="zoneLabel">{{ z.text }}</text>
+				<text v-for="h in hitTexts" :key="'ht' + h.key" :x="h.x" :y="h.y" class="zoneLabel hitText">{{ h.text }}</text>
 				<rect v-if="fundBox" class="fundBox" :x="fundBox[0]" :y="fundBox[1]" :width="fundBox[2]" :height="fundBox[3]" rx="20" />
 				<circle v-for="k in debtHover" :key="'trail' + k" class="debtTrail" :cx="debtAt(k)[0]" :cy="debtAt(k)[1]" r="50" />
 				<circle v-for="n in debtSteps" :key="'debthit' + n" :cx="debtAt(n)[0]" :cy="debtAt(n)[1]" r="52" class="debtStep" v-bind="hit('debt:' + n, t('Company Debt'))"
@@ -350,6 +357,7 @@ const hits = computed(() => {
 					v-on="isTarget(c.key) ? { click: (event) => pick(c.key, event.currentTarget), keydown: (event) => { if (['Enter', ' '].includes(event.key)) { event.preventDefault(); pick(c.key, event.currentTarget); } } } : {}">
 					<title>{{ c.label }}</title>
 					<circle :cx="c.x" :cy="c.y" r="52" /><text :x="c.x" :y="c.y">£{{ c.n }}</text>
+					<text v-if="texts.get(c.key)" :x="c.x" :y="c.y + 80" class="chipPrice">{{ texts.get(c.key) }}</text>
 				</g>
 			</svg>
 		</div>
@@ -363,13 +371,13 @@ const hits = computed(() => {
 
 <style scoped>
 .boardSection { position: relative; }
-.mapScroll { overflow: auto; max-height: var(--board-max, calc(100dvh - 150px)); padding-top: 30px; } /* room for buildings and flags drawn past the top edge */
+.mapScroll { overflow: auto; --board-max: max(320px, calc(100dvh - var(--menu-height, 66px) - 8px)); max-height: var(--board-max); padding-top: 30px; } /* room for buildings and flags drawn past the top edge */
 .board { overflow: visible; }
 .mapScroll.zoomed { cursor: grab; }
 .mapScroll.panning { cursor: grabbing; user-select: none; }
 .board { display: block; max-width: none; height: auto; margin: 0 auto; }
-/* Fit: width 100% but never taller than the scroll box, so the whole board shows (letterboxed, centred); zoomed in, it scrolls. */
-.board.fit { max-height: calc(var(--board-max, calc(100dvh - 150px)) - 30px); } /* scroll box height minus its 30px top padding */
+/* Fit: width 100% but never taller than the window; what stacks above pushes the board down and never shrinks it, so the whole board shows (letterboxed, centred); zoomed in, it scrolls. */
+.board.fit { max-height: calc(var(--board-max) - 30px); } /* scroll box height minus its 30px top padding */
 .china rect { fill: #9db8c0; fill-opacity: .28; stroke: #5f8794; stroke-width: 5; }
 .china text { fill: #4a6f7d; font: bold 30px Georgia, serif; letter-spacing: 6px; text-anchor: middle; text-transform: uppercase; }
 .cube { stroke: #fff; stroke-width: 4; }
@@ -384,6 +392,8 @@ const hits = computed(() => {
 /* Each sea area is its own tinted shape: solid outline, no dashes, so the areas read apart from each other and from the land. */
 .hit.zone.legalTarget { fill-opacity: .22; stroke-width: 8; }
 .hit.zone0.legalTarget { fill: #3a9bff; stroke: #1b6cc4; } .hit.zone1.legalTarget { fill: #37c28a; stroke: #14805a; } .hit.zone2.legalTarget { fill: #c77dff; stroke: #8a3fc4; }
+.chip text.chipPrice { font-size: 30px; paint-order: stroke; stroke: #fff; stroke-width: 8px; }
+.zoneLabel.hitText { font-size: 40px; }
 .zoneLabel { fill: #14355a; font: bold 56px Arial, sans-serif; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 10px; pointer-events: none; }
 /* Read-only off-turn highlights: a cooler tint/outline, never clickable. */
 .hit.previewTarget { fill: #6ec6ff; fill-opacity: .16; stroke: #1f78b4; stroke-width: 6; stroke-dasharray: 20 12; stroke-linejoin: round; pointer-events: none; filter: drop-shadow(0 0 10px #6ec6ff); }

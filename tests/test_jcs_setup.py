@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from JCS import gameplay, rules_engine
-from Lobby.models import Game, User
+from Lobby.models import DirectMessage, Game, User
 
 
 class JCSTurnTests(TestCase):
@@ -72,6 +72,160 @@ class JCSTurnTests(TestCase):
         }
         data.update(overrides)
         return self.client.post(reverse("JCS:processJCSturn"), data, content_type="application/json")
+
+    # ---- simultaneous firm investments (rules v20)
+
+    def open_firms(self):
+        """An 1813 game (already deregulated) with all three seats planning; seat 0 is Prime Minister
+        and manages the only firm."""
+        state = rules_engine.new_state(3, "1813")
+        while (result := rules_engine.run(state, -1))["planners"] is None:
+            state["log"].append([result["actor"], rules_engine.run(state, result["actor"])["view"]["options"][0]])
+        self.assertEqual((result["planners"], result["view"]["pm"]), ([0, 1, 2], 0))
+        self.assertEqual([firm and firm["shares"] for firm in result["view"]["firms"]], [[0], None, None])
+        self.game.refresh_from_db()
+        self.game.gameData = json.dumps(state)
+        self.game.save()
+        self.game.players.update(is_current=True)
+        self.start = len(state["log"])
+
+    def plan(self, seat, actions, **overrides):
+        self.login_seat(seat)
+        return self.submit(actions, action="firmPlan", **overrides)
+
+    def poll_view(self, seat, latest_update=None):
+        self.login_seat(seat)
+        self.game.refresh_from_db()
+        data = {"gameID": self.game.id, "latestUpdate": latest_update or self.game.latestUpdate}
+        return self.client.post(reverse("JCS:JCSdata", kwargs={"dataType": 3}), data, content_type="application/json").json()
+
+    def current(self):
+        return list(self.game.players.filter(is_current=True).order_by("seat_order").values_list("seat_order", flat=True))
+
+    def form(self, seat):
+        """Form a firm with the seat's own first workshop."""
+        workshop = self.view()["view"]["ws_owner"].index(seat)
+        return {"formFirm": {"with": {"workshop": workshop}}}
+
+    def test_two_firm_plans_from_one_position_are_sealed_then_revealed_in_seat_order(self):
+        self.open_firms()
+        form, version = self.form(1), self.game.latestUpdate
+        with patch.object(type(self.game.presenter()), "sendYourTurnNotification") as notify:
+            first = self.plan(1, [form], latestUpdate=version).json()
+            self.assertEqual(json.loads(first["gameData"])["firmPlanning"], {"waiting": [0, 2], "plan": [form]})
+            self.assertEqual((first["latestUpdate"], self.current(), len(self.log())), (version, [0, 2], self.start))
+            # nobody else learns the plan, or that it exists in any form but the waiting list
+            for seat in (0, 2):
+                seen = self.poll_view(seat)
+                self.assertEqual(json.loads(seen["gameData"])["firmPlanning"], {"waiting": [0, 2], "plan": None})
+                self.assertNotIn("firmPlans", json.dumps(seen))
+                self.assertNotIn("firmPlans", json.dumps(gameplay.history(self.game, User.objects.get(username=self.names[seat]))))
+            empty = self.plan(2, [], latestUpdate=version)
+            self.assertEqual(empty.status_code, 200)
+            self.assertEqual(self.current(), [0])
+            notify.assert_not_called()
+            self.plan(0, [{"invest": {"manager": 0, "with": {"workshop": self.view()["view"]["ws_owner"].index(0)}}}], latestUpdate=version)
+            notify.assert_called_once()
+        log = self.log()
+        self.assertEqual(len(log), self.start + 1, "one commit")
+        self.assertEqual([seat for seat, _ in log[-1][1]["firmPlans"]], [0, 1, 2])
+        view = self.view()["view"]
+        self.assertEqual([firm and firm["shares"] for firm in view["firms"]], [[0, 0], [1], None])
+        self.assertNotEqual(self.game.latestUpdate, version)
+        self.assertEqual(self.current(), [0, 1, 2], "a new round: everyone may react")
+        self.assertNotIn("firmPlans", rules_engine.load(self.game.gameData))
+
+    def test_a_firm_plan_can_be_redone_until_the_last_one_is_in(self):
+        self.open_firms()
+        form = self.form(1)
+        self.plan(1, [form])
+        self.login_seat(2)
+        self.assertNotIn("firmPlan", self.submit([], action="redoFirmPlan").json(), "nothing of one's own to take back")
+        self.login_seat(1)
+        redo = self.submit([], action="redoFirmPlan").json()
+        self.assertEqual(redo["firmPlan"], [form])
+        self.assertEqual(self.current(), [0, 1, 2])
+        # a plan must be possible and complete, and only one's own
+        self.assertEqual(self.plan(1, [{"dissolve": {"manager": 0}}]).status_code, 400)
+        self.assertEqual(self.submit(["done"], action="move").status_code, 400)
+        practice = rules_engine.batch(rules_engine.load(self.game.gameData), ["done"], -2, False)
+        self.assertEqual(practice["entries"], [[0, "done"]], "a practice game goes seat by seat")
+        for seat in range(3):
+            self.plan(seat, [])
+        self.assertNotEqual(self.view()["view"]["phase"], "firms", "an all-empty round ends the step")
+
+    def test_clashing_firm_plans_go_to_the_manager_and_the_loser_plans_again(self):
+        takeover = {"takeover": {"manager": 0}}
+        logs = []
+        for winner, loser in ((1, 2), (2, 1)):
+            self.open_firms()
+            for seat, actions in ((2, [takeover]), (0, []), (1, [takeover])):
+                self.assertEqual(self.plan(seat, actions).status_code, 200)
+            view = self.view()["view"]
+            self.assertEqual((view["decision"]["kind"], self.current()), ("firmClash", [0]))
+            self.login_seat(0)
+            self.submit([{"seat": winner}])
+            self.assertEqual(self.view()["view"]["decision"]["kind"], "firmConsent")
+            self.assertEqual(self.submit(["yes"]).status_code, 200)
+            self.assertEqual(self.view()["view"]["firms"][winner]["shares"], [0])
+            told = json.loads(self.poll_view(loser)["gameData"])
+            self.assertEqual(told["firm_failed"], [{"seat": loser, "action": takeover, "winner": winner}])
+            self.assertEqual(json.loads(self.poll_view(winner)["gameData"]).get("firm_failed", []), [])
+            self.assertIn(loser, told["firmPlanning"]["waiting"])
+            logs.append(self.log()[self.start + 1])
+        self.assertEqual(logs, [[0, {"seat": 1}], [0, {"seat": 2}]])
+
+    def test_a_gift_keeps_firm_plans_and_a_rewind_clears_them(self):
+        self.open_firms()
+        self.plan(1, [self.form(1)])
+        self.login_seat(0)
+        gift = next(option for option in json.loads(self.poll_view(0)["gameData"])["transfers"] if "giveEnterprise" in option)
+        self.assertEqual(self.submit([gift]).status_code, 200)
+        self.assertEqual(self.current(), [0, 2])
+        self.assertIn("1", rules_engine.load(self.game.gameData)["firmPlans"])
+        self.submit([], action="loadRewind")
+        self.assertEqual((self.current(), len(self.log())), ([0, 1, 2], self.start))
+        self.assertNotIn("firmPlans", rules_engine.load(self.game.gameData))
+
+    def test_a_deal_accepted_over_a_sealed_firm_plan_keeps_it_and_its_player_is_told_what_failed(self):
+        self.open_firms()
+        form = self.form(1)
+        self.plan(1, [form])
+        item = {"giveEnterprise": {"from": 1, "to": 0, "item": form["formFirm"]["with"]}}
+        self.submit([], action="deal", operation="propose", to=0, give=[item], take=[], note="")
+        self.login_seat(0)
+        offer = self.poll_view(0)["deals"][0]
+        self.assertEqual(self.submit([], action="deal", operation="accept", dealID=offer["id"]).status_code, 200)
+        self.assertEqual(len(self.log()), self.start + 1)
+        self.assertIn("1", rules_engine.load(self.game.gameData)["firmPlans"])
+        for seat in (0, 2):
+            self.assertEqual(self.plan(seat, []).status_code, 200)
+        told = json.loads(self.poll_view(1)["gameData"])
+        self.assertEqual(told["firm_failed"], [{"seat": 1, "action": form, "winner": None}])
+        self.assertEqual(self.submit([{"firmPlans": []}]).status_code, 400, "only the server reveals plans")
+
+    def test_departed_planners_do_not_block_the_reveal(self):
+        self.open_firms()
+        self.plan(0, [])
+        self.plan(1, [self.form(1)])
+        self.login_seat(2)
+        self.assertEqual(self.submit([], action="resign").status_code, 200)
+        self.assertEqual(self.view()["view"]["firms"][1]["shares"], [1])
+        self.assertEqual(self.current(), [0, 1])
+
+    def test_kickout_time_counts_per_waiting_planner(self):
+        self.open_firms()
+        late = int(time.time() * 1000) - 60 * 60 * 1000 * 60  # 60 hours into a 24 + 24 hour clock
+        self.game.latestUpdate = str(late)
+        self.game.save()
+        self.game.players.filter(seat_order=1).update(flexiSecondsUsed=0)
+        self.plan(0, [])
+        self.assertGreater(self.game.players.get(seat_order=0).flexiSecondsUsed, 0)
+        self.submit([], action="redoFirmPlan")
+        self.assertEqual(self.game.players.get(seat_order=0).flexiSecondsUsed, 0, "not charged twice")
+        self.plan(0, [])
+        status = self.poll_view(0)["seatKickouts"]
+        self.assertEqual(status, [[1, 2], [2, 2]])
 
     def test_game_starts_with_a_private_server_deal_of_the_chosen_scenario(self):
         self.assertEqual(self.game.gameStatus, "ACTIVE")
@@ -174,7 +328,7 @@ class JCSTurnTests(TestCase):
         )
         data = response.json()
         self.assertEqual(len(data["views"]), data["last"] + 1)
-        self.assertEqual(data["views"][0]["lastRolls"], [])
+        self.assertEqual([line for line in data["views"][0]["lastResults"] if "dice" in line], [])
         self.assertEqual(data["views"][0]["log"], [])
 
     def test_poll_and_position_include_flexi_and_kickout_vote_fields(self):
@@ -217,50 +371,163 @@ class JCSTurnTests(TestCase):
         self.assertContains(response, 'setupData.startingOptions = ["1758"];')
 
 
-    def request_transfer(self, operation, **data):
-        return self.submit([], action="transferRequest", operation=operation, **data)
+    def deal(self, operation, **data):
+        return self.submit([], action="deal", operation=operation, **data)
 
-    def test_requests_persist_privately_without_advancing_the_turn(self):
+    def offer(self, to, give=(), take=(), note="", **data):
+        return self.deal("propose", to=to, give=list(give), take=list(take), note=note, **data)
+
+    @staticmethod
+    def cash(giver, to, amount=1):
+        return {"giveCash": {"from": giver, "to": to, "amount": amount}}
+
+    def deals(self, seat):
+        self.game.refresh_from_db()
+        return gameplay.deals_for(self.game, seat)
+
+    def with_blackmail(self):
+        """A 3-player position where some seat holds a blackmail card: (holder, card)."""
+        self.game.refresh_from_db()
+        state = rules_engine.load(self.game.gameData)
+        for _ in range(300):
+            for seat in range(3):
+                for option in rules_engine.run(state, seat)["view"]["transfers"]:
+                    if "giveBlackmail" in option:
+                        self.game.gameData = rules_engine.dump(state)
+                        self.game.save()
+                        return seat, option["giveBlackmail"]["card"]
+            actor = rules_engine.run(state, -1)["actor"]
+            options = rules_engine.run(state, actor)["view"]["options"]
+            takes = [o for o in options if isinstance(o, dict) and o.get("takeCard", 99) < 10]
+            useful = [o for o in options if o not in ("done", "no")]
+            state["log"].append([actor, (takes or useful or options)[0]])
+        self.fail("no blackmail card in 300 moves")
+
+    def test_an_offer_persists_privately_and_accepting_it_moves_both_sides_at_once(self):
         self.login_seat(0)
-        option = {"giveCash": {"from": 1, "to": 0, "amount": 2}}
         version = self.game.latestUpdate
         current = list(self.game.players.filter(is_current=True).values_list("seat_order", flat=True))
-        response = self.request_transfer("ask", option=option)
+        give, take = [self.cash(0, 1, 2)], [self.cash(1, 0), {"givePromise": {"from": 1, "to": 0, "guarantor": 1, "kind": 2}}]
+        response = self.offer(1, give, take, note=" <b>vote</b> for me ")
         self.assertEqual(response.status_code, 200, response.content)
-        entry = response.json()["transferRequests"][0]
-        self.assertEqual(self.request_transfer("ask", option=option).json()["transferRequests"], [entry])
+        [offer] = response.json()["deals"]
+        self.assertEqual((offer["give"], offer["take"], offer["note"]), (give, take, "<b>vote</b> for me"))
+        self.assertEqual(self.offer(1, give, take, note="<b>vote</b> for me").json()["deals"], [offer])
         self.assertEqual(self.log(), [])
         self.assertEqual(self.game.latestUpdate, version)
         self.assertEqual(list(self.game.players.filter(is_current=True).values_list("seat_order", flat=True)), current)
+        self.assertEqual(self.deal("accept", dealID=offer["id"]).status_code, 403)
+
+        self.login_seat(2)
+        for operation in ("accept", "reject", "cancel"):
+            self.assertEqual(self.deal(operation, dealID=offer["id"]).status_code, 403)
+        self.assertEqual((self.deals(2), self.deals(-1)), ([], []))
+
         self.login_seat(1)
         polled = self.client.post(reverse("JCS:JCSdata", kwargs={"dataType": 3}),
                                  {"gameID": self.game.id, "latestUpdate": version}, content_type="application/json").json()
         self.assertTrue(polled["latest"])
-        self.assertEqual(polled["transferRequests"], [entry])
-        self.login_seat(2)
-        self.assertEqual(self.request_transfer("cancel", requestID=entry["id"]).status_code, 403)
-        self.assertEqual(gameplay.transfer_requests(self.game, 2), [])
-        self.assertEqual(gameplay.transfer_requests(self.game, -1), [])
-        self.login_seat(1)
-        accepted = self.request_transfer("accept", requestID=entry["id"])
+        self.assertEqual(polled["deals"], [offer])
+        accepted = self.deal("accept", dealID=offer["id"])
         self.assertEqual(accepted.status_code, 200, accepted.content)
-        self.assertEqual(accepted.json()["transferRequests"], [])
-        self.assertEqual(self.log(), [[1, option]])
-        self.assertEqual(self.request_transfer("accept", requestID=entry["id"]).status_code, 200)
+        self.assertEqual(accepted.json()["deals"], [])
+        self.assertEqual(self.log(), [[1, {"deal": {"from": 0, "to": 1, "give": give, "take": take}}]])
+        self.assertEqual(self.deal("accept", dealID=offer["id"]).status_code, 200)
         self.assertEqual(len(self.log()), 1)
-
-    def test_request_sender_cancels_and_only_giver_can_decline(self):
+        self.assertEqual(self.deals(0), [{**offer, "outcome": "accepted"}])
         self.login_seat(0)
-        option = {"giveCash": {"from": 1, "to": 0, "amount": 1}}
-        entry = self.request_transfer("ask", option=option).json()["transferRequests"][0]
-        self.assertEqual(self.request_transfer("accept", requestID=entry["id"]).status_code, 403)
-        self.assertEqual(self.request_transfer("cancel", requestID=entry["id"]).json()["transferRequests"], [])
-        entry = self.request_transfer("ask", option=option).json()["transferRequests"][0]
-        self.login_seat(1)
-        self.assertEqual(self.request_transfer("decline", requestID=entry["id"]).json()["transferRequests"], [])
+        self.assertEqual(self.deal("dismiss", dealID=offer["id"]).json()["deals"], [])
+
+    def test_a_deal_cannot_be_submitted_as_an_ordinary_move(self):
+        deal = {"deal": {"from": 0, "to": 1, "give": [], "take": [self.cash(1, 0)]}}
+        for seat in (0, 1):
+            self.login_seat(seat)
+            for action in ("move", "preview"):
+                self.assertEqual(self.submit([deal], action=action).status_code, 400)
+                self.assertEqual(self.submit([self.cash(seat, 2), deal], action=action).status_code, 400)
         self.assertEqual(self.log(), [])
 
-    def test_practice_request_can_be_accepted_after_hotseat_handoff(self):
+    def test_the_other_player_is_told_how_an_offer_ended(self):
+        def outcomes(seat):
+            return [deal.get("outcome") for deal in self.deals(seat)]
+
+        for operation, actor, told in (("reject", 1, 0), ("cancel", 0, 1)):
+            self.login_seat(0)
+            offer = self.offer(1, take=[self.cash(1, 0)]).json()["deals"][-1]
+            self.login_seat(actor)
+            self.assertEqual(self.deal(operation, dealID=offer["id"]).status_code, 200)
+            self.assertEqual(outcomes(told), [{"reject": "rejected", "cancel": "cancelled"}[operation]])
+            self.assertEqual(outcomes(actor), [])
+            self.deal("dismiss", dealID=offer["id"])
+            self.assertEqual(outcomes(told), ["rejected" if operation == "reject" else "cancelled"])  # not theirs to dismiss
+            self.login_seat(told)
+            self.deal("accept", dealID=offer["id"])  # settled offers do nothing
+            self.assertEqual(self.deal("dismiss", dealID=offer["id"]).json()["deals"], [])
+        self.assertEqual(self.log(), [])
+
+    def test_a_counteroffer_replaces_the_offer(self):
+        self.login_seat(0)
+        first = self.offer(1, take=[self.cash(1, 0, 2)]).json()["deals"][0]
+        terms = {"give": [self.cash(1, 0)], "take": [self.cash(0, 1, 2)]}
+        self.assertEqual(self.offer(1, **terms, dealID=first["id"]).status_code, 400)  # not your own offer
+        self.login_seat(1)
+        self.assertEqual(self.offer(2, give=[self.cash(1, 2)], dealID=first["id"]).status_code, 400)
+        [counter] = self.offer(0, **terms, dealID=first["id"]).json()["deals"]
+        self.assertTrue(counter["counter"])
+        self.assertEqual(self.deals(0), [counter])
+        self.assertEqual(self.offer(0, **terms, dealID=first["id"]).status_code, 400)  # already replaced
+        self.login_seat(0)
+        self.assertEqual(self.deal("accept", dealID=counter["id"]).status_code, 200)
+        self.assertEqual(self.log()[0][0], 0)
+
+    def test_offered_blackmail_stays_facedown_and_cannot_be_asked_for_by_name(self):
+        holder, card = self.with_blackmail()
+        buyer, third = (seat for seat in range(3) if seat != holder)
+        named = {"giveBlackmail": {"from": holder, "to": buyer, "card": card}}
+        hidden = {"giveBlackmail": {"from": holder, "to": buyer, "hidden": 0}}
+        self.login_seat(buyer)
+        answers = {self.offer(holder, take=[{"giveBlackmail": {**named["giveBlackmail"], "card": guess}}]).content
+                   for guess in range(10)}
+        self.assertEqual(len(answers), 1)
+        self.assertEqual(self.offer(holder, take=[hidden]).content, answers.pop())
+        self.assertEqual(self.offer(holder, give=[named]).status_code, 400)
+
+        self.login_seat(holder)
+        [offer] = self.offer(buyer, give=[named]).json()["deals"]
+        self.assertEqual(offer["give"], [named])
+        [seen] = self.deals(buyer)
+        self.assertEqual(seen["give"], [hidden])
+        # a counteroffer may keep the facedown card without learning which it is
+        self.login_seat(buyer)
+        [counter] = self.offer(holder, take=[hidden], dealID=offer["id"]).json()["deals"]
+        self.assertEqual(counter["take"], [hidden])
+        self.assertEqual(self.deals(holder)[0]["take"], [named])
+        self.login_seat(holder)
+        response = self.deal("accept", dealID=counter["id"])
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(self.deals(buyer)[0]["take"], [named])
+        self.assertFalse(self.game.rewindData)  # the buyer has seen the card
+        facedown = {"giveBlackmail": {"from": holder, "to": buyer}}
+        for seat, shown in ((holder, named), (buyer, named), (third, facedown)):
+            self.login_seat(seat)
+            for url, rows in ((reverse("JCS:JCSdata", kwargs={"dataType": 4}), "history"), (reverse("JCS:JCSreplayData"), "rows")):
+                data = self.client.post(url, {"gameID": self.game.id}, content_type="application/json").json()
+                self.assertEqual(data[rows][-1]["choice"]["deal"]["take"], [shown])
+
+    def test_a_request_saved_before_two_sided_deals_still_works(self):
+        state = rules_engine.load(self.game.gameData)
+        option = self.cash(1, 0, 2)
+        state["transferRequests"] = [{"id": "old", "by": 0, "option": option}]
+        self.game.gameData = rules_engine.dump(state)
+        self.game.save()
+        for seat in (0, 1):
+            [deal] = self.deals(seat)
+            self.assertEqual((deal["from"], deal["to"], deal["give"], deal["take"]), (0, 1, [], [option]))
+        self.login_seat(1)
+        self.assertEqual(self.deal("accept", dealID="old").status_code, 200)
+        self.assertEqual(self.log(), [[1, {"deal": {"from": 0, "to": 1, "give": [], "take": [option]}}]])
+
+    def test_practice_offer_can_be_accepted_after_hotseat_handoff(self):
         options = json.loads(self.game.startingOptions)
         self.game.startingOptions = json.dumps([*options, 102])
         self.game.save(update_fields=["startingOptions"])
@@ -276,40 +543,186 @@ class JCSTurnTests(TestCase):
             state["log"].append([initial, result["passive"]])
         self.assertNotEqual(result["actor"], initial)
         giver = result["actor"]
-        option = {"giveCash": {"from": giver, "to": initial, "amount": 1}}
-        entry = self.request_transfer("ask", option=option).json()["transferRequests"][0]
+        take = [self.cash(giver, initial)]
+        [offer] = self.offer(giver, take=take).json()["deals"]
         for action in actions:
             self.assertEqual(self.submit([action]).status_code, 200)
-        response = self.request_transfer("accept", requestID=entry["id"])
+        response = self.deal("accept", dealID=offer["id"])
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(self.log()[-1], [giver, option])
-        self.assertEqual(response.json()["transferRequests"], [])
+        self.assertEqual(self.log()[-1], [giver, {"deal": {"from": initial, "to": giver, "give": [], "take": take}}])
 
-    def test_request_acceptance_rechecks_resources_after_play_continues(self):
+    def test_an_offer_that_can_no_longer_be_fulfilled_is_removed_with_the_reason(self):
         self.login_seat(0)
-        state = rules_engine.load(self.game.gameData)
-        amounts = [option["giveCash"]["amount"] for option in rules_engine.run(state, 0)["view"]["requestOptions"]
-                   if "giveCash" in option and option["giveCash"]["from"] == 1]
-        amount = max(amounts)
-        entry = self.request_transfer("ask", option={"giveCash": {"from": 1, "to": 0, "amount": amount}}).json()["transferRequests"][0]
+        amount = self.view()["view"]["players"][1]["cash"]
+        [dead] = self.offer(1, take=[self.cash(1, 0, amount)]).json()["deals"]
+        alive = self.offer(1, give=[self.cash(0, 1)]).json()["deals"][-1]
         self.login_seat(1)
-        self.assertEqual(self.submit([{"giveCash": {"from": 1, "to": 2, "amount": amount}}]).status_code, 200)
-        rejected = self.request_transfer("accept", requestID=entry["id"])
-        self.assertEqual(rejected.status_code, 400)
-        self.assertIn("no longer", rejected.json()["error"])
+        self.assertEqual(self.submit([self.cash(1, 2, amount)]).status_code, 200)
+        self.game.refresh_from_db()
+        version = self.game.latestUpdate
+        response = self.deal("accept", dealID=dead["id"], latestUpdate="1")
+        self.assertEqual(response.json(), {"syncError": True})
+        response = self.deal("accept", dealID=dead["id"]).json()
+        self.assertIn("not enough cash", response["dealError"])
+        self.assertEqual(response["deals"], [alive])
         self.assertEqual(len(self.log()), 1)
-        self.assertEqual(self.request_transfer("decline", requestID=entry["id"]).json()["transferRequests"], [])
+        self.assertEqual(self.game.latestUpdate, version)
+        self.assertEqual([deal.get("outcome") for deal in self.deals(0)], [None, "failed"])
 
-    def test_requests_reject_stale_hidden_and_invalid_resources(self):
+    def test_offers_survive_a_rewind(self):
         self.login_seat(0)
-        option = {"giveCash": {"from": 1, "to": 0, "amount": 1}}
-        self.assertEqual(self.request_transfer("ask", option=option, latestUpdate="1").json(), {"syncError": True})
-        for invalid in ({"giveBlackmail": {"from": 1, "to": 0, "card": 0}},
-                        {"giveCash": {"from": 1, "to": 2, "amount": 1}},
-                        {"giveCash": {"from": 1, "to": 0, "amount": 100000}},
-                        {"giveCash": {"from": 1, "to": 0, "amount": True}}):
-            self.assertEqual(self.request_transfer("ask", option=invalid).status_code, 400)
+        [offer] = self.offer(1, take=[self.cash(1, 0)]).json()["deals"]
+        self.login_seat(1)
+        self.submit([self.cash(1, 2)])
+        self.assertNotIn("errorMessage", self.submit([], action="loadRewind").json())
         self.assertEqual(self.log(), [])
+        self.assertEqual(self.deals(1), [offer])
+        self.assertEqual(self.deal("accept", dealID=offer["id"]).status_code, 200)
+        self.assertEqual(len(self.log()), 1)
+
+    def test_offers_reject_stale_invalid_and_excess_terms(self):
+        self.login_seat(0)
+        take = [self.cash(1, 0)]
+        self.assertEqual(self.offer(1, take=take, latestUpdate="1").json(), {"syncError": True})
+        for to, give, asked, note in (
+            (1, [], [], ""), (0, [], take, ""), (True, [], take, ""), (3, [], take, ""), (1, [], take, "x" * 301),
+            (1, [], [self.cash(1, 2)], ""), (1, [], [self.cash(1, 0, 100000)], ""), (1, [], [self.cash(1, 0, True)], ""),
+            (1, ["done"], take, ""), (1, take, take, ""), (1, [], take * 41, ""),
+        ):
+            self.assertEqual(self.offer(to, give, asked, note).status_code, 400, (to, give, asked))
+        for number in range(12):
+            self.assertEqual(self.offer(1, take=take, note=str(number)).status_code, 200)
+        self.assertEqual(self.offer(1, take=take, note="one more").status_code, 400)
+        self.assertEqual(self.log(), [])
+
+    def test_poll_counts_unread_messages_from_this_games_players_only(self):
+        def unread():
+            return self.client.post(reverse("JCS:JCSdata", kwargs={"dataType": 3}), {"gameID": self.game.id, "latestUpdate": "1"},
+                                    content_type="application/json").json().get("unreadMessages")
+
+        me = User.objects.get(username=self.names[0])
+        for sender in (self.names[1], self.names[1], "outsider"):
+            DirectMessage.objects.create(sender=User.objects.get(username=sender), recipient=me, body="hi")
+        self.login_seat(0)
+        self.assertEqual(unread(), {self.names[1]: 2})
+        self.login_seat(2)
+        self.assertEqual(unread(), {})
+        self.client.force_login(User.objects.get(username="outsider"))
+        self.assertIsNone(unread())
+
+    def redeal(self, seed):
+        """Re-deal the game: seed 3 gives seat 0 Envoy to the Mughals (card 6) and asks it at once."""
+        state = rules_engine.load(self.game.gameData)
+        state = {"config": {**state["config"], "seed": seed}, "log": []}
+        self.game.gameData = rules_engine.dump(state)
+        self.game.save(update_fields=["gameData"])
+
+    def blackmail(self, operation, **data):
+        return self.submit([], action="blackmail", operation=operation, **data)
+
+    def data(self, data_type=1):
+        return self.client.post(reverse("JCS:JCSdata", kwargs={"dataType": data_type}),
+                                {"gameID": self.game.id, "latestUpdate": self.game.latestUpdate}, content_type="application/json").json()
+
+    def play_until_paused(self):
+        for _ in range(60):
+            result = self.view()
+            if result["view"]["decision"]["kind"] == "blackmailWindow":
+                return result
+            self.login_seat(result["actor"])
+            self.assertEqual(self.submit([result["passive"]]).status_code, 200)
+        self.fail("no pause in 60 moves")
+
+    def test_blackmail_only_stops_the_table_at_an_armed_pause_and_hides_whom_it_asks(self):
+        self.redeal(3)
+        version = self.game.latestUpdate
+        self.login_seat(0)
+        response = self.blackmail("pause", card=6, moments=["newShares"])
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["privateCards"]["pauses"], {"6": ["newShares"]})
+        self.assertEqual((self.game.latestUpdate, self.log()), (version, []))
+        self.assertEqual(self.submit(["done"]).status_code, 200)  # the opening question
+        self.assertNotEqual(self.view()["view"]["decision"]["kind"], "blackmailWindow")
+        self.assertIn([0, "done"], self.log()[1:])  # London and Family passed on their own
+        paused = self.play_until_paused()
+        self.assertEqual((paused["actor"], paused["view"]["phase"]), (0, "newShares"))
+        self.assertIsNone(paused["view"]["decision"]["seat"])
+        for name in (self.names[1], "outsider"):
+            self.client.force_login(User.objects.get(username=name))
+            data = self.data()
+            view = json.loads(data["gameData"])
+            self.assertEqual((view["decision"]["seat"], view["publicOptions"], view["pauseMoments"]), (None, [], {}))
+            self.assertEqual((data["privateCards"], data["pausedSeat"]), ({"pauses": {}, "shown": []}, None))
+            self.assertNotContains(self.client.get(reverse("JCS:showJCSgame", kwargs={"game_id": self.game.id})), "currentPlayers")
+        with patch("Lobby.sharedFunctions.sharedFunctions.SF_kickoutRequired", return_value=2):
+            self.assertEqual(self.data(3)["pausedSeat"], 0)
+        # The passes leave no row, and steps, links and replay views agree.
+        history = self.data(4)
+        self.assertFalse([row for row in history["history"] if row["kind"] == "blackmailWindow"])
+        self.assertNotIn("ends", history)
+        replay = self.client.post(reverse("JCS:JCSreplayData"), {"gameID": self.game.id}, content_type="application/json").json()
+        self.assertEqual([row["step"] for row in replay["rows"]], list(range(history["last"] + 1)))
+        self.assertEqual((replay["last"], len(replay["views"])), (history["last"], history["last"] + 1))
+        self.assertLess(history["last"], len(self.log()))
+        cut = self.client.post(reverse("JCS:JCSreplayData"), {"gameID": self.game.id, "maxStep": 2}, content_type="application/json").json()
+        self.assertEqual((cut["last"], cut["views"]), (2, replay["views"][:3]))
+        page = self.client.get(reverse("JCS:showJCSreplayStep", kwargs={"game_id": self.game.id, "replayStep": 999}))
+        self.assertContains(page, f"initData.replayStep = {history['last'] + 1};")
+
+    def test_a_pause_survives_rewind_and_goes_with_the_card(self):
+        self.redeal(3)
+        self.login_seat(0)
+        self.blackmail("pause", card=6, moments=["events"])
+        self.submit(["done"])
+        self.assertEqual(self.submit([], action="loadRewind").status_code, 200)
+        self.assertEqual(self.log(), [])
+        self.assertEqual(self.data()["privateCards"]["pauses"], {"6": ["events"]})
+        given = self.submit([{"giveBlackmail": {"from": 0, "to": 1, "card": 6}}])
+        self.assertEqual(given.status_code, 200, given.content)
+        self.assertEqual(given.json()["privateCards"]["pauses"], {})
+        self.login_seat(1)
+        self.assertEqual(self.data()["privateCards"]["pauses"], {})
+
+    def test_pauses_and_showing_need_the_card_and_a_valid_target(self):
+        self.redeal(3)
+        self.login_seat(1)
+        for operation, data in (("pause", {"moments": []}), ("show", {"to": 2})):
+            held_by_another = self.blackmail(operation, card=6, **data)
+            held_by_nobody = self.blackmail(operation, card=5, **data)
+            self.assertEqual((held_by_another.status_code, held_by_another.json()), (400, held_by_nobody.json()))
+        self.login_seat(0)
+        for data in ({"operation": "pause", "moments": ["upkeep"]}, {"operation": "pause", "moments": "events"},
+                     {"operation": "show", "to": 0}, {"operation": "show", "to": 3}, {"operation": "show", "to": True},
+                     {"operation": "other"}):
+            self.assertEqual(self.blackmail(card=6, **data).status_code, 400, data)
+        self.assertEqual(self.blackmail("show", card=6, to=1, latestUpdate="1").json(), {"syncError": True})
+        self.client.force_login(User.objects.get(username="outsider"))
+        self.assertEqual(self.blackmail("show", card=6, to=1).status_code, 403)
+        self.game.refresh_from_db()
+        self.assertNotIn("shownCards", rules_engine.load(self.game.gameData))
+
+    def test_a_shown_card_reaches_its_recipient_alone_until_dismissed(self):
+        self.redeal(3)
+        self.login_seat(0)
+        entry = self.blackmail("show", card=6, to=2).json()["privateCards"]["shown"][0]
+        self.assertEqual({key: entry[key] for key in ("by", "to", "card", "turn")}, {"by": 0, "to": 2, "card": 6, "turn": 3})
+        self.login_seat(1)
+        self.assertEqual(self.data(3)["privateCards"]["shown"], [])
+        self.assertEqual(self.blackmail("dismiss", shownID=entry["id"]).status_code, 200)
+        self.assertEqual(len(self.data(4)["history"]), 1)
+        self.login_seat(2)
+        self.assertEqual(self.data(3)["privateCards"]["shown"], [entry])
+        self.assertEqual(self.blackmail("dismiss", shownID=entry["id"]).json()["privateCards"]["shown"], [])
+        self.login_seat(0)
+        self.assertEqual(self.data(3)["privateCards"]["shown"], [entry])
+        # showing it again replaces the entry, and a player keeps at most 12
+        self.assertEqual(len(self.blackmail("show", card=6, to=2).json()["privateCards"]["shown"]), 1)
+        state = rules_engine.load(self.game.gameData)
+        state["shownCards"] = [{"id": str(n), "by": 0, "to": 1, "card": 6, "turn": -n} for n in range(12)]
+        self.game.gameData = rules_engine.dump(state)
+        self.game.save(update_fields=["gameData"])
+        shown = self.blackmail("show", card=6, to=2).json()["privateCards"]["shown"]
+        self.assertEqual((len(shown), shown[0]["id"], shown[-1]["to"]), (12, "1", 2))
 
 
 class JCSLegacySkipTests(TestCase):
@@ -507,6 +920,14 @@ class JCSSoloSetupTests(TestCase):
         self.assertEqual(game.presenter().getArrayOfIsCurrentPlayers(), [self.creator.username])
         page = self.client.get(reverse("JCS:showJCSgame", kwargs={"game_id": game.id}))
         self.assertEqual(page.status_code, 200)
+
+    def test_create_page_offers_solo_and_a_solo_rematch_keeps_its_options(self):
+        User.objects.get_or_create(username="SHADOW")
+        response = self.client.get(reverse("createJCSpage"))
+        self.assertContains(response, '<option value="1">')
+        game = self.create_solo()
+        response = self.client.get(reverse("createJCSpage", kwargs={"gameID": game.id}))
+        self.assertContains(response, 'setupData.playerNumber = 1;')
 
     def test_solo_setup_draft_option_runs_the_card_draft(self):
         game = self.create_solo(gameName="Solo Draft", setupDraft="on")

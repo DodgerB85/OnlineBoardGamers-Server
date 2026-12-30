@@ -7,6 +7,7 @@ use crate::state::*;
 
 impl State {
     pub(crate) fn ph_bonuses(&mut self) -> bool {
+        let before = self.cash_now();
         for i in 0..SHIPYARDS {
             if let Some(o) = self.sy_owner[i] {
                 // fitted in a sea zone or on a firm's charter (Purchase Shipyard; Acquiring Ships as a Firm)
@@ -30,6 +31,7 @@ impl State {
                 }
             }
         }
+        self.note_cash("bonuses", &before);
         self.go(Phase::Revenue)
     }
 
@@ -75,6 +77,7 @@ impl State {
                         self.balance -= self.balance / 7;
                     }
                     let exp = self.company_expenses() as i32;
+                    self.note(serde_json::json!({"note": "expenses", "amount": exp, "balance": self.balance}));
                     if self.balance >= exp {
                         self.balance -= exp;
                         self.ctx.j = 4;
@@ -95,9 +98,7 @@ impl State {
                 }
                 4 => {
                     // failure from the loans ends the game at once, before the Expectations step
-                    if !self.failed_pending && self.balance < self.expectations() as i32 {
-                        self.set_standing(-1);
-                    }
+                    self.check_expectations();
                     if self.failed_pending {
                         self.end_game(true);
                         return false;
@@ -134,6 +135,13 @@ impl State {
         }
     }
 
+    pub(crate) fn check_expectations(&mut self) {
+        if !self.failed_pending && self.balance < self.expectations() as i32 {
+            self.note(serde_json::json!({"note": "expectations", "balance": self.balance, "expected": self.expectations()}));
+            self.set_standing(-1);
+        }
+    }
+
     pub(crate) fn take_loans(&mut self, exp: i32) {
         let mut loans = 0u32;
         let mut bal = self.balance;
@@ -142,6 +150,7 @@ impl State {
             loans += 1;
         }
         self.debt = (self.debt as u32 + loans).min(DEBT_MAX as u32) as u8;
+        self.note(serde_json::json!({"note": "loans", "loans": loans, "debt": self.debt}));
         self.balance = 0;
         if self.rules_v15() {
             // Public Embarrassment counts all emergency loans taken this turn (rulebook p.738).
@@ -182,12 +191,13 @@ impl State {
 
     pub(crate) fn do_dividends(&mut self, a: Action) {
         if a == Action::Dividend {
-            let shares = self.total_shares();
+            let (shares, before) = (self.total_shares(), self.cash_now());
             self.balance -= shares as i32;
             for s in 0..self.n() {
                 let n = self.shares_of(s);
                 self.gain(s, n);
             }
+            self.note_cash("dividend", &before);
             self.ctx.k += shares;
         } else {
             // finished: expectation check happens in the phase

@@ -165,7 +165,8 @@ the 2-player Crown setup draft, the 3-6 player setup draft variant, difficulty, 
 decisions (including v18 shortcuts, formation order, connected trade routes, extra-action swap
 and automatic decision notes), promise cube trades, automatic and bought favors, optional firm
 dividends and consent, Stock Broker permissions, multi-firm mergers, anytime blackmail windows,
-component limits, opening blackmail followed by every family's action starting with the Chairman,
+component limits, the outcome shown for emergency choices, the power breakdown staying hidden
+until game over, opening blackmail followed by every family's action starting with the Chairman,
 illegal-action immutability, determinism, and the Django binding
 (batch boundaries, hotseat, projections, replay of every prefix).
 `cargo test --release --locked --test rulebook_shares` covers Company-share maturity
@@ -177,19 +178,24 @@ firm order filling, Man on the Inside cancellation, Governor General/Envoy/Army 
 trade declarations, City elections/firm mergers, and legacy replay boundaries.
 `npm --prefix JCS/vueJCS test` covers the move payload, action labels (including optional
 dividends, Stock Broker consent, multi-firm mergers, solo favors and setup drafts), option
-targets, read-only off-turn preview targets, history rows/final scores, replay
+targets, read-only off-turn preview targets, dice odds per choice, ballot and allocation
+actions, law effects, error-page handling, history rows/groups/search and final scores, replay
 state clamping/reactivity, BG Stats ranking and replay links. `manage.py test tests.test_jcs_setup` covers the server deal of the chosen
 scenario, the opening current seat, the 2-player and solo Crown seats and difficulty, optional
 setup draft configuration, engine-applied
 moves, off-turn binding transfers, wrong-seat and stale rejection, spectator projections, the
 departed-seat pass, replay and spoiler-free replay caps, practice display aliases/finished
 practice/rewind, poll status fields, the help page and rematch prefill. Targeted
-`JCSTurnTests.test_requests_*` and `test_request_sender_cancels_and_only_giver_can_decline`
-cover private asynchronous transfer requests, recipient consent, duplicate acceptance,
-unchanged turn ownership/version, and stale or hidden resource rejection.
 `manage.py test tests.test_jcs_rules_upgrade` checks that historical rule cutoffs stay fixed
 when moves are appended and when a rewind creates a new branch.
-See [JCS transfer requests](JCS_ASYNC_REQUESTS.md) for the asynchronous request behavior.
+`src/firm_plans.rs` tests the simultaneous firm rounds (order, clashes and their decider, refusals,
+empty round, random plans), `tests/firm_plans_v18.rs` that v18 games replay unchanged, and
+`JCSTurnTests.test_*firm_plan*`, `test_departed_planners_*` and `test_kickout_time_*` the sealed plans,
+redo, secrecy and reveal on the server. `src/keepDraft.test.js` covers keeping a draft when the table changes.
+`JCSTurnTests` also covers deals: private offers, all-or-nothing acceptance, counteroffers, outcome
+notices, facedown blackmail, removal of dead offers, old one-item requests, and refusal of a `deal`
+sent as a move. `tests.test_direct_messages` covers the private chat endpoint; `deal.test.js` the terms.
+See [JCS deals and private chat](JCS_ASYNC_REQUESTS.md).
 
 ## UND checks
 

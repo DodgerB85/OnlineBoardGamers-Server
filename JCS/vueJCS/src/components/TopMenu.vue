@@ -5,8 +5,8 @@ import { t } from "../protocol.js";
 
 const props = defineProps({
 	init: Object, panel: String, participant: Boolean, finished: Boolean, busy: Boolean,
-	actor: Number, order: Array, playerName: Function, phase: String, hasNotes: Boolean,
-	connection: String, zoom: Number, seconds: Number, chatNotification: Boolean, replayUrl: String, replaying: Boolean,
+	actors: Array, order: Array, playerName: Function, phase: String, hasNotes: Boolean,
+	connection: String, zoom: Number, seconds: Number, chatNotification: Boolean, unreadMessages: Number, replayUrl: String, replaying: Boolean,
 	flexiSeconds: Number, kickoutRequired: Number,
 });
 const emit = defineEmits(["panel", "zoom", "seat"]);
@@ -46,10 +46,11 @@ const flexiTimer = computed(() => {
 					<img :src="icon(art)" alt="" /><span>{{ label }}</span>
 				</a>
 				<button v-else type="button" class="topMenuItem"
-					:class="{ topMenuItemSelected: panel === key, hasNotes: key === 'notes' && hasNotes, hasChat: key === 'chat' && chatNotification }"
+					:class="{ topMenuItemSelected: panel === key, hasNotes: key === 'notes' && hasNotes, hasChat: key === 'chat' && (chatNotification || unreadMessages) }"
 					:aria-expanded="key === 'next' ? undefined : panel === key"
 					:disabled="['rewind', 'replay', 'next'].includes(key) && busy" @click="emit('panel', key)">
 					<img :src="icon(art)" alt="" /><span>{{ label }}</span>
+					<span v-if="key === 'chat' && unreadMessages" class="chatBadge menuBadge" :aria-label="t('Unread private messages')">{{ unreadMessages }}</span>
 				</button>
 			</template>
 		</nav>
@@ -58,7 +59,7 @@ const flexiTimer = computed(() => {
 			<div class="gameInfoSpan" :title="init.gameName">{{ init.gameName }} · {{ phase }}</div>
 			<div class="playerLineDiv">
 				<span v-for="seat in order" :key="seat" class="turnOrderSpan"
-					:class="{ currentSeat: seat === actor && !finished }" :title="playerName(seat)">
+					:class="{ currentSeat: actors.includes(seat) && !finished }" :title="playerName(seat)">
 					<span class="seatMarker" :style="{ backgroundColor: seatColours[seat] }" aria-hidden="true"></span>
 					{{ playerName(seat) }}
 				</span>
@@ -92,10 +93,12 @@ const flexiTimer = computed(() => {
 #top { background: #333; color: white; width: 100%; height: 60px; position: relative; z-index: 3; display: flex; white-space: nowrap; }
 #menu { display: flex; flex-shrink: 0; align-items: flex-start; }
 .topMenuItem {
+	position: relative;
 	display: flex; flex-direction: column; align-items: center; justify-content: center;
 	min-width: 62px; height: 55px; border-radius: 5px; border: 0; background: transparent;
 	color: white; font: bold 16px Arial, sans-serif; padding: 0 8px; text-decoration: none; cursor: pointer;
 }
+.topMenuItem .menuBadge { position: absolute; top: 2px; right: 6px; }
 .topMenuItem:focus-visible { outline: 2px solid lightblue; outline-offset: -2px; }
 .topMenuItem:disabled { opacity: .45; cursor: default; }
 .topMenuItem img { width: 38px; height: 38px; }

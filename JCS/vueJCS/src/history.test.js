@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildHistoryRows, historySeatLabel, historyTimestamp } from "./history.js";
+import { buildHistoryRows, groupHistory, historySeatLabel, historyTimestamp } from "./history.js";
 import { finalScores } from "./finalScores.js";
 
 const names = ["Ann", "Bob", "Cy"];
@@ -95,4 +95,22 @@ test("solo history names the Crown and includes solo failure lines in final scor
 test("a departed seat ranks below every remaining player, whatever its score", () => {
 	const view = { winner: 0, players: [{ vp: 20 }, { vp: 10 }, { vp: 30 }], score_log: [] };
 	assert.deepEqual(finalScores(view, { departed: [2] }).map((score) => [score.seat, score.place]), [[0, 1], [1, 2], [2, 3]]);
+});
+
+test("history groups moves by turn and phase, and search keeps the matching ones", () => {
+	const move = (step, turn, phase, seat) => ({ kind: "tax", seat, step, choice: "done", turn, phase });
+	const rows = buildHistoryRows({
+		events: [{ kind: "start", step: 0 }, move(1, 1, "family", 0), move(2, 1, "parliament", 1), move(3, 1, "vote", 0), move(4, 1, "parliament", 1),
+			move(5, 2, "family", 2), { kind: "rewind", seat: 255, step: 6 }, move(7, 1, "parliament", 1)],
+		playerNames: names, newestFirst: false,
+	});
+	const groups = groupHistory(rows);
+	assert.equal(groups[0].row.welcome, true);
+	assert.deepEqual(groups.slice(1).map((g) => [g.turn, g.step, g.phases.map((p) => [p.phase, p.rows.map((r) => r.step)])]), [
+		[1, 0, [["family", [1]], ["parliament", [2, 3, 4]]]],
+		[2, 4, [["family", [5, 6]]]],
+		[1, 6, [["parliament", [7]]]],
+	]);
+	assert.deepEqual(groupHistory(rows, "bob done").map((g) => [g.turn, g.step, g.phases.flatMap((p) => p.rows.map((r) => r.step))]), [[1, 0, [2, 4]], [1, 6, [7]]]);
+	assert.deepEqual(groupHistory(rows, "nothing like this"), []);
 });

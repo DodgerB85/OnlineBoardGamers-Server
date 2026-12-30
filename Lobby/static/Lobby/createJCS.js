@@ -33,6 +33,7 @@ function initGameCreation(fillData, setupData = {}) {
 			}
 		}
 		document.getElementById("scenario").value = JCS_SCENARIOS.find((s) => startingOptions.includes(s)) || JCS_SCENARIOS[0]
+		document.getElementById("setupDraft").checked = startingOptions.includes("setupDraft")
 		document.getElementById("difficulty").value = JCS_DIFFICULTIES.find((d) => startingOptions.includes(d)) || "normal"
 	}
 }
@@ -51,6 +52,6 @@ function validateOptions(change) {
 
 function selectPlayers() {
 	showSeats()
-	// the Crown's difficulty only matters with 2 players
-	document.getElementById("difficultyRow").style.display = document.getElementById("playerNumber").value == "2" ? "" : "none"
+	// the Crown only plays with 1 or 2 players
+	document.getElementById("difficultyRow").style.display = document.getElementById("playerNumber").value <= 2 ? "" : "none"
 }

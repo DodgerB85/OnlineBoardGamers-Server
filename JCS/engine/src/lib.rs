@@ -6,10 +6,13 @@ mod crown_policy;
 mod data;
 mod engine;
 mod events;
+mod firm_plans;
 mod firms;
 mod flow;
 mod hiring;
 mod ops;
+#[cfg(any(test, feature = "python"))]
+mod outlook;
 mod parliament;
 mod presidency;
 #[cfg(feature = "python")]

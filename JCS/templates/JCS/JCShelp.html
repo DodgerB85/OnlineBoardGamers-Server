@@ -66,15 +66,16 @@
         {% blocktranslate trimmed %}
           Choices are previewed before they are saved. Use Undo to take back the last choice, Reset turn to discard
           all unsaved choices, and End turn when the turn is ready to pass on or must reveal dice or draws.
-          Transfers and requests made from Give / ask… save immediately. While a draft is open, finish or reset it
-          before responding to another player's transfer request.
+          Transfers made from Give… save immediately, unless they need something from your unsaved choices: then they
+          join the turn and can be undone with it. Results, opened by itself after dice, the Crown's moves or a phase
+          change, says what happened: dice, cash won or lost, dismissals, events and Company Standing.
         {% endblocktranslate %}
       </p>
       <p>
         {% blocktranslate trimmed %}
           The Player Boards below the map show every family's cash, victory points, Company shares, offices,
           London cards, promises, enterprises and firm charter. Hover or focus a card to inspect it large.
-          History lists every action and result; Replay steps through the game without saving; Rewind restores
+          History lists every action and result by turn and phase; Replay steps through the game without saving; Rewind restores
           the previous saved position when available. Chat, Notes and Bug report are in the top menu.
         {% endblocktranslate %}
       </p>
@@ -106,7 +107,11 @@
         {% blocktranslate trimmed %}
           In deregulated games players may form firms, invest shares and workshops, fit ships, take over, merge
           or dissolve firms, and set a firm's secret trade strategy. Managers fill as many orders as possible;
-          firm expenses are paid from the London and India treasuries before dividends.
+          firm expenses are paid from the London and India treasuries before dividends. Everyone plans firm
+          investments at the same time and seals the plan with End turn; Change plan reopens it until the last plan is
+          in. The plans are then revealed and played. When two planned steps cannot both happen, the manager of
+          the firm they are about, or else the Prime Minister, says which goes first. New planning rounds follow
+          until nobody plans anything.
         {% endblocktranslate %}
       </p>
       <b><u>{% translate "Hiring" %}</u></b>
@@ -138,13 +143,22 @@
   </div>
 
   <div class="card section" id="negotiation">
-    <h2>{% translate "Transfers and requests" %}</h2>
+    <h2>{% translate "Transfers and deals" %}</h2>
     <div class="help-qa">
       <p>
         {% blocktranslate trimmed %}
-          Any seated player can use Give / ask… at any time, including off turn. Immediate transfers offered by
-          the rules are binding. Ask for creates a private request that the recipient can accept or decline; it
-          reserves nothing and does not change the turn. Further transfer rules are in the rulebook under Negotiation.
+          Any seated player can use Give… and Deals at any time, including off turn. Give… is immediate and binding.
+          Deals sends another player a private offer of what each side gives; they can accept, reject or counter it.
+          An offer reserves nothing and does not change the turn. Further transfer rules are in the rulebook under Negotiation.
+        {% endblocktranslate %}
+      </p>
+      <b><u>{% translate "Blackmail cards" %}</u></b>
+      <p>
+        {% blocktranslate trimmed %}
+          Play stops for each of your facedown blackmail cards at one usual moment. Open Blackmail, beside Deals, to
+          choose other moments or none. The other players only see that a secret blackmail decision is awaited.
+          Show to… lets one other player peek at a card you hold; nobody else
+          is told.
         {% endblocktranslate %}
       </p>
     </div>

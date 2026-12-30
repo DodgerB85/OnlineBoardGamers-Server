@@ -1087,17 +1087,17 @@ fn family_extra_writer_with_four_vacancies_is_optional() {
 }
 
 #[test]
-fn manager_of_shipping_cannot_buy_company_ships_while_ships_remain_on_yards() {
+fn company_ships_wait_for_ships_on_bought_shipyards_only() {
     let mut s = game();
     s.sy_owner = [None; SHIPYARDS];
     for ship in s.ships.iter_mut() {
         ship.loc = ShipLoc::Yard;
     }
     s.treasury[Office::Shipping.ix()] = 5;
+    assert!(s.legal_shipping().iter().any(|a| matches!(a, Action::BuyCompanyShip(_))));
+    s.sy_owner[0] = Some(1);
     assert!(!s.legal_shipping().iter().any(|a| matches!(a, Action::BuyCompanyShip(_))));
-    for ship in s.ships.iter_mut() {
-        ship.loc = ShipLoc::Firm(0);
-    }
+    s.ships[0].loc = ShipLoc::Zone(0);
     assert!(s.legal_shipping().iter().any(|a| matches!(a, Action::BuyCompanyShip(_))));
 }
 

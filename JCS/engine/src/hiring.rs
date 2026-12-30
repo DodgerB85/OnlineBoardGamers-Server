@@ -547,6 +547,8 @@ impl State {
         self.offices[0].holder = Some(c);
         self.offices[0].fatigue = 0;
         self.chair_marker_seat = Some(c);
+        // share by share, as declared; empty when the former Chairman's pick decided alone
+        self.note(serde_json::json!({"note": "elected", "seat": c, "votes": self.ctx.amounts}));
     }
 
     pub(crate) fn legal_chairman_support(&self) -> Vec<Action> {
