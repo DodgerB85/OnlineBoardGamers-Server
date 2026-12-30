@@ -24,7 +24,7 @@ Start with [docs/ADDING_A_NEW_GAME.md](../ADDING_A_NEW_GAME.md), [docs/ARCHITECT
 
 URR is useful for deterministic actions, local drafts, contextual map selection and derived history. Its water engine, nation timing, fixed board and compact array slots belong to URR. Copy only the behavior the new game needs; remove unrelated simultaneous-turn queues, stack transactions, phase constants, debug fixtures and placeholder controls from the scaffold.
 
-Keep the server's existing ownership of persistence, authorization and turn coordination. For a requested Rust backend, follow the [Rust backend guide](../rust-backend.md); LBR is the unreleased server-engine example and its first-pass persistence mistake is documented there. Use FCM and RNB as the released references for persistence, history and replay patterns. For other games, implement move legality and gameplay in the client. A typical client split is rules/actions, model/store, controller, IO and Vue components. Follow the chosen game's conventions.
+Keep the server's existing ownership of persistence, authorization and turn coordination. For a requested Rust backend, follow the [Rust backend guide](../rust-backend.md); LBR is the unreleased server-engine example and its first-pass persistence mistake is documented there. Use FCM as the released reference for positional saves and rewind points, and RNB for compact history and replay patterns (see Design saves below). For other games, implement move legality and gameplay in the client. A typical client split is rules/actions, model/store, controller, IO and Vue components. Follow the chosen game's conventions.
 
 ## Complete the site integration
 

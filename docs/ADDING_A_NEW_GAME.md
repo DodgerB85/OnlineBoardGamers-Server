@@ -189,9 +189,9 @@ shape (but not its legacy split history timestamps) and RNB for compact history
 rows and history-rebuilt replay. Server-engine games keep the canonical
 position on the server; see [rust-backend.md](rust-backend.md) for the
 server-engine storage boundary, replay and HTTP gzip example (LBR, unreleased),
-its first-pass/fixed lesson and deliberate differences. Both still owe the
-compact history row shape and a bounded, deterministic storage format
-**separate from the in-memory engine or client model**: a gzip of full JSON is
+its first-pass/fixed lesson and deliberate differences. New games must still
+provide their own compact history row shape and a bounded, deterministic
+storage format **separate from the in-memory engine or client model**: a gzip of full JSON is
 compression, not compaction (LBR's first pass stored fixed 176-cell arrays, a
 duplicate replay log and hidden refresh draws inside the gzip and copied all of
 it into every rewind point). Drop derived fields, sparse fixed arrays, keep

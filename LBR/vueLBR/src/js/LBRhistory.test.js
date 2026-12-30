@@ -23,7 +23,7 @@ test("compact history rows carry event codes, deltas and positional params", () 
 	assert.deepEqual(rows, [
 		[HIST_START, -1, 0, [2, 2, 3, 0, 1, 1, 1, 2, 2]],
 		[HISTORY_ACTION_CODES.tile, 0, 0, [2, 7]],
-		[HISTORY_ACTION_CODES.swap, 0, 0, [1, 0, 1, 0, 2, 0, 0, 0]],
+		[HISTORY_ACTION_CODES.swap, 0, 0, [1, 0, 1, 0]],
 		[HIST_REFRESH, -1, 0],
 		[HISTORY_ACTION_CODES.warOrder, 1, 0, [3]],
 	]);
@@ -32,7 +32,7 @@ test("compact history rows carry event codes, deltas and positional params", () 
 	assert.equal(decoded[1].c, "G");
 	assert.equal(decoded[1].p, 7);
 	assert.deepEqual(decoded[2].t, { R: 1, B: 0, G: 1, K: 0 });
-	assert.deepEqual(decoded[2].d, { R: 2, B: 0, G: 0, K: 0 });
+	assert.equal(decoded[2].d, undefined);
 	assert.equal(decoded[3].d, undefined);
 	assert.equal(decoded[4].c, "K");
 	// Projected rows omit the hidden hands/draws; the public shape survives.

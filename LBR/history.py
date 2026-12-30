@@ -152,9 +152,6 @@ def encode_entry(entry, delta=0):
         params = [int(entry.get("p", -1))]
     elif action == "swap":
         params = _bag(entry.get("t"))
-        drawn = _bag(entry.get("d")) if "d" in entry and entry.get("d") is not None else [0, 0, 0, 0]
-        if any(drawn):
-            params.extend(drawn)
     elif action == "warOrder":
         params = [_colour_index(entry.get("c", "R"))]
     elif action in ("pass", "endTurn", "declineMonument", "leave", "rewind"):
@@ -276,8 +273,6 @@ def decode_entry(entry):
         counts = [values[i] if i < len(values) else 0 for i in range(4)]
         row["t"] = _bag_dict(counts)
         row["n"] = sum(counts)
-        if len(values) >= 8:
-            row["d"] = _bag_dict(values[4:8])
     elif action == "warOrder":
         values = params if isinstance(params, list) else []
         if values:

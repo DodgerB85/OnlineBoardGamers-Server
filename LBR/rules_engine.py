@@ -219,7 +219,7 @@ def load(stored):
         return _unpack(json.loads(raw))
     except EngineError:
         raise
-    except (TypeError, ValueError, UnicodeDecodeError, IndexError, KeyError, AttributeError) as error:
+    except (TypeError, ValueError, UnicodeDecodeError, IndexError, KeyError, AttributeError, OverflowError) as error:
         raise EngineError("The saved position is not valid.") from error
 
 

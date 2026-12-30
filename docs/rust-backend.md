@@ -1,6 +1,6 @@
 # Adding a game with a Rust backend
 
-Use one Rust rules crate with a native Django binding and a WASM build. LBR is the first Rust example (not released yet); PPF and JCS follow it. Use the released FCM and RNB games as the references for persistence, history and replay patterns. See LBR's [Django binding](../LBR/rules_engine.py), [turn views](../LBR/views.py), and [browser rules](../LBR/vueLBR/src/js/LBRrules.js). Django owns identity, authorization, saves, and notifications. Keep move highlighting, previews, and casual AI search in the browser.
+Use one Rust rules crate with a native Django binding and a WASM build. LBR is the first Rust example (not released yet); PPF and JCS follow it. Use the released FCM game as the reference for positional saves and rewind points, and RNB for compact history and history-rebuilt replay (FCM's split history timestamps are legacy). See LBR's [Django binding](../LBR/rules_engine.py), [turn views](../LBR/views.py), and [browser rules](../LBR/vueLBR/src/js/LBRrules.js). Django owns identity, authorization, saves, and notifications. Keep move highlighting, previews, and casual AI search in the browser.
 
 - **Commit choices.** Accept a batch of actions with a position version, rules version, and retry ID. Resolve the acting seat from the saved game. Apply the batch under the game mutex, save the resulting state in one transaction, and notify after saving.
 - **Commit before showing a draw.** The server owns the seed and draws. Keep the seed, bag composition, and draw log private. End a batch on a draw or a handoff, enforce that boundary on the server, and reject rewind across a hidden reveal. Retries must preserve a committed draw. The engine knows nothing of Undo or End turn: those live in the client, which keeps the player's choices and submits them as one batch on End turn. The engine only applies a batch and reports a boundary (handoff, reveal, game end); a preview past a handoff may return its view, a preview past a reveal must not. Practice games (one human, every seat visible) may rewind past reveals.
@@ -145,9 +145,9 @@ payload chars, runtime expanded state, and transfer/replay response bytes.
   tiles, `monument` keeps position/type).
 - **History:** rows stay `[event, seat, deltaSeconds, params]` compact arrays
   and every history row the engine can derive must stay representable. Do not
-  store hidden refresh draw arrays: replay regenerates draws from the saved
-  seed, projections redact them anyway, and the display history only needs the
-  `refresh` row for turn derivation. The starting hands in the first `start` row
+  store hidden refresh or swap draw arrays: replay regenerates draws from the
+  saved seed, projections redact them anyway, and the display history only
+  needs the `refresh` row for turn derivation. The starting hands in the first `start` row
   stay because the engine's replay consumes them. Server-appended rows decode
   the state, append, and re-encode; never `json.dumps` a recently dumped payload.
 - **Rewind:** `Game.rewindData` is a flat JSON array of compressed state
@@ -175,8 +175,9 @@ payload chars, runtime expanded state, and transfer/replay response bytes.
 | replay response (31 frames) | 164,776 bytes | 2,316 gzip bytes |
 
 `tests/test_lbr_setup.py` pins the format with compressed-state, deterministic
-dump, corrupt-payload, compact-tuple round-trip, replay-log reconstruction,
-hidden refresh-draw removal, flat-rewind and gzip-transfer tests.
+dump, corrupt and malformed-version payload rejection, compact-tuple
+round-trip, replay-log reconstruction for every decision event, hidden
+refresh/swap-draw removal, flat-rewind and gzip-transfer tests.
 `tests.test_lbr_parity` proves the native and Wasm engines still agree.
 
 Dev tool: [`tools/playtest/rust_game_fixture.py`](../tools/playtest/README.md) saves a game's `gameData` as a fixture and loads it as a new game, and PPF's `find_decision` example finds positions with a given pending decision.

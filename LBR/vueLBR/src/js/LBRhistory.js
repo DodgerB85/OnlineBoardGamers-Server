@@ -104,12 +104,9 @@ export function encodeEntry(entry, delta = 0) {
 		case "cat":
 			params = [Number.isInteger(entry.p) ? entry.p : -1];
 			break;
-		case "swap": {
+		case "swap":
 			params = bag(entry.t);
-			const drawn = entry.d != null ? bag(entry.d) : [0, 0, 0, 0];
-			if (drawn.some(Boolean)) params.push(...drawn);
 			break;
-		}
 		case "warOrder":
 			params = [colourIndex(entry.c ?? "R")];
 			break;
@@ -236,7 +233,6 @@ export function decodeEntry(entry) {
 			const counts = [0, 1, 2, 3].map((index) => values[index] ?? 0);
 			row.t = bagDict(counts);
 			row.n = counts.reduce((sum, value) => sum + value, 0);
-			if (values.length >= 8) row.d = bagDict(values.slice(4, 8));
 			break;
 		}
 		case "warOrder": {
