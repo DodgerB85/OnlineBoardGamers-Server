@@ -17,6 +17,8 @@ mod python;
 mod revenue;
 #[cfg(test)]
 mod review_tests;
+#[cfg(test)]
+mod solo_tests;
 mod scoring;
 mod setup;
 mod state;

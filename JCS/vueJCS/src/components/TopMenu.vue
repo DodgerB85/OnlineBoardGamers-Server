@@ -1,6 +1,5 @@
 <script setup>
 import { computed } from "vue";
-import { rulesURL } from "../art.js";
 import { seatColours } from "../labels.js";
 import { t } from "../protocol.js";
 
@@ -8,6 +7,7 @@ const props = defineProps({
 	init: Object, panel: String, participant: Boolean, finished: Boolean, busy: Boolean,
 	actor: Number, order: Array, playerName: Function, phase: String, hasNotes: Boolean,
 	connection: String, zoom: Number, seconds: Number, chatNotification: Boolean, replayUrl: String, replaying: Boolean,
+	flexiSeconds: Number, kickoutRequired: Number,
 });
 const emit = defineEmits(["panel", "zoom", "seat"]);
 const menuItems = computed(() => [
@@ -18,12 +18,16 @@ const menuItems = computed(() => [
 	["notes", t("Notes"), "notebook", props.participant],
 	["history", t("History"), "scroll", true],
 	["replay", t("Replay"), "replay", !!props.replayUrl],
-	["rewind", t("Rewind"), "rewind", props.participant && !props.finished],
+	["rewind", t("Rewind"), "rewind", (props.participant || props.init.canSwitchSeats) && !props.finished],
 ].filter(([, , , visible]) => visible));
 const icon = (name) => `${props.init.iconBase}icon-${name}.svg`;
 const timer = computed(() => {
 	const seconds = Math.max(0, props.seconds);
 	return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+});
+const flexiTimer = computed(() => {
+	const seconds = Math.max(0, Math.floor(Number(props.flexiSeconds) || 0));
+	return `${String(Math.floor(seconds / 3600)).padStart(2, "0")}:${String(Math.floor((seconds % 3600) / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 });
 </script>
 
@@ -35,7 +39,7 @@ const timer = computed(() => {
 			</a>
 			<template v-for="[key, label, art] in menuItems" :key="key">
 				<span v-if="key === 'rules' || key === 'rewind'" class="menuDivider" aria-hidden="true"></span>
-				<a v-if="key === 'rules'" :href="rulesURL" target="_blank" rel="noopener" class="topMenuItem">
+				<a v-if="key === 'rules'" :href="init.urls.help" target="_blank" rel="noopener" class="topMenuItem">
 					<img :src="icon(art)" alt="" /><span>{{ label }}</span>
 				</a>
 				<a v-else-if="key === 'next' && !busy" :href="init.nextURL" class="topMenuItem" :title="t('Next game')">
@@ -44,7 +48,7 @@ const timer = computed(() => {
 				<button v-else type="button" class="topMenuItem"
 					:class="{ topMenuItemSelected: panel === key, hasNotes: key === 'notes' && hasNotes, hasChat: key === 'chat' && chatNotification }"
 					:aria-expanded="key === 'next' ? undefined : panel === key"
-					:disabled="(key === 'rewind' || key === 'next') && busy" @click="emit('panel', key)">
+					:disabled="['rewind', 'replay', 'next'].includes(key) && busy" @click="emit('panel', key)">
 					<img :src="icon(art)" alt="" /><span>{{ label }}</span>
 				</button>
 			</template>
@@ -66,7 +70,9 @@ const timer = computed(() => {
 				<span class="viewerName" :title="init.name">{{ init.name }}</span>
 				<span id="WSstatus" :class="connection" role="img"
 					:aria-label="t(connection === 'online' ? 'Connected' : connection === 'offline' ? 'Connection lost' : 'Connecting')"></span>
-				<span v-if="seconds >= 0 && seconds <= 1200 && !finished" :title="t('Time to next kickout')">{{ timer }}</span>
+				<span v-if="kickoutRequired === 1 && flexiSeconds >= 0 && !finished" id="flexiKickoutTimerSpan"
+					:class="{ kickoutTimerBlink: flexiSeconds < 60 }" :title="t('Remaining flex-time')">{{ flexiTimer }}</span>
+				<span v-else-if="seconds >= 0 && seconds <= 1200 && !finished" :title="t('Time to next kickout')">{{ timer }}</span>
 			</div>
 			<div id="zoomDiv">
 				<select v-if="init.canSwitchSeats" :value="init.selectedSeat ?? ''" :aria-label="t('View as seat')"
@@ -110,6 +116,8 @@ const timer = computed(() => {
 #WSstatus { border: 2px solid white; border-radius: 100%; width: 15px; height: 15px; background: #f90; }
 #WSstatus.online { background: green; }
 #WSstatus.offline { background: darkred; }
+.kickoutTimerBlink { animation: kickoutTimerBlink 1s step-end infinite; }
+@keyframes kickoutTimerBlink { 0%, 100% { color: red; } 50% { color: inherit; } }
 @media (max-width: 730px) {
 	#top { flex-wrap: wrap; height: auto; }
 	#menu { order: 2; width: 100%; flex-wrap: wrap; }

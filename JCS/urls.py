@@ -6,6 +6,7 @@ app_name = "JCS"
 
 urlpatterns = [
     path("", views.index, name="index"),
+    path("help/", views.helpJCS, name="JCShelp"),
     path("<int:game_id>/show/", views.showJCSgame, name="showJCSgame"),
     path(
         "<int:game_id>/replay/<int:replayStep>/",

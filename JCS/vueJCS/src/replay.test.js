@@ -11,3 +11,12 @@ test("goTo clamps to the recorded steps and positions come from the loaded views
 	assert.equal(replay.goTo("x"), "a");
 	assert.equal(replay.stop(), "live");
 });
+
+test("replay steps are reactive when accessed through a proxy", async () => {
+	const { reactive } = await import("vue");
+	const replay = reactive(createReplay({ rows: ["r0", "r1", "r2"], views: ["a", "b", "c"] }, "live"));
+	assert.equal(replay.rows[replay.step], "r2");
+	replay.goTo(1);
+	assert.equal(replay.step, 1);
+	assert.equal(replay.rows[replay.step], "r1");
+});
