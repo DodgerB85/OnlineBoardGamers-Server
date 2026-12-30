@@ -2,7 +2,8 @@
 
 ## Give
 
-**Give…** hands one thing to another family at once. It is binding and needs no consent.
+**Give…** hands one thing to another family at once. It is binding and needs no consent. If the saved position
+does not offer it (it needs something from your unsaved choices), it joins the unsaved turn and Undo takes it back.
 
 ## Deals
 

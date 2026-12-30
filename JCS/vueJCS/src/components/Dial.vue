@@ -21,6 +21,8 @@ const stops = () => [...props.targets.keys()].filter((key) => key.startsWith("di
 const choosing = () => stops().length > 0;
 const stopLabel = (stop) => {
 	const options = props.targets.get("dial:" + stop) ?? [];
+	const cost = options[0]?.option.buyFavor?.cubes;
+	if (cost) return `${policyName(stop)} · ${cost === 1 ? t("1 cube") : t("%s cubes").replace("%s", cost)}`;
 	const dirs = [...new Set(options.map(({ option }) => option?.policy))];
 	if (dirs.length === 1 && dirs[0] != null) {
 		const direction = dirs[0] ? t("Counter-clockwise") : t("Clockwise");

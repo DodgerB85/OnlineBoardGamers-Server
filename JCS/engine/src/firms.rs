@@ -825,7 +825,7 @@ impl State {
             st.revealed = true;
             let cash = st.cash.min(f.london);
             f.london -= cash;
-            let roll = self.roll_check(cash, "firmTrade");
+            let roll = self.roll_check_for(cash, "firmTrade", Some(m as usize));
             if matches!(
                 self.card_loc[data().card_ix("mercantile_connection")],
                 CardLoc::Hand(_)

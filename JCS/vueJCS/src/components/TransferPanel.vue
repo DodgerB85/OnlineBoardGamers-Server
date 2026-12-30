@@ -94,6 +94,7 @@ function give(option) {
 			<div class="transferScroll">
 				<div v-for="[heading, list] in groups" :key="heading" v-show="list.length" class="transferGroup">
 					<h3>{{ heading }}</h3>
+					<small v-if="list.some((option) => option.crownTrade)">{{ t("+ promise cubes you gain, − cubes you pay") }}</small>
 					<div class="transferRow">
 						<button v-for="(option, index) in list" :key="index" type="button" class="transferCard" :class="art(option).size" :disabled="disabled"
 							:title="label(option)" :aria-label="label(option)" @click="give(option)"><img :src="art(option).src" alt="" />

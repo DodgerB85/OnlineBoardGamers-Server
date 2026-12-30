@@ -627,6 +627,7 @@ impl State {
             self.vote.window_extra = false;
         }
         if let Some(o) = self.opp_leader.take() {
+            self.note(serde_json::json!({"note": "newPm", "seat": o}));
             self.pm = o;
         }
         self.ctx.j = if self.vote.policy.is_some() { 10 } else { 99 };
@@ -720,13 +721,14 @@ impl State {
     }
 
     fn take_back(&mut self, s: u8, it: TaxItem) {
+        self.note(serde_json::json!({"note": "returned", "seat": s, "item": it}));
         match it {
             TaxItem::Share => {
                 if let Some(p) = self.court.iter().position(|&x| x == s) {
                     self.court.remove(p);
                 }
             }
-            TaxItem::ChairShare => self.vacate(Office::Chairman),
+            TaxItem::ChairShare => self.dismiss(Office::Chairman),
             TaxItem::Prize(i) => {
                 let slot = &mut self.prizes[i as usize];
                 if let Some(p) = slot.iter().position(|&x| x == s) {
@@ -745,7 +747,7 @@ impl State {
     }
 
     /// Number of separate window-tax passes a policy imposes.
-    fn policy_window_passes(&self, cons: u8, window: bool) -> u32 {
+    pub(crate) fn policy_window_passes(&self, cons: u8, window: bool) -> u32 {
         if !self.rules_v14() {
             return if cons == 0
                 && ((window && !self.law_on("window_tax_repeal")) || self.vote.window_extra)
@@ -785,13 +787,14 @@ impl State {
     }
 
     /// Enact the selected policy consequence (twice after Indian Famine).
-    fn ph_policy(&mut self) -> bool {
+    pub(crate) fn ph_policy(&mut self) -> bool {
         let Some(p) = self.vote.policy else {
             self.ctx.j = 30;
             return false;
         };
         let (cons, tok, window) = DIAL[p];
         let n = self.n() as usize;
+        let mut before = self.cash_now();
         if self.rules_v14() {
             let passes = self.policy_window_passes(cons, window);
             match cons {
@@ -807,6 +810,8 @@ impl State {
                             let pay = (items.len() as u32).min(self.players[s as usize].cash);
                             self.players[s as usize].cash -= pay;
                             let owed = items.len() - pay as usize;
+                            self.note_cash("tax", &before);
+                            before = self.cash_now();
                             self.ctx.cur = owed as u32;
                             self.ctx.pool = 0;
                             self.ctx.k = 2;
@@ -843,6 +848,7 @@ impl State {
                             let c = self.tax_items(s, tok).len() as u32;
                             self.gain(s, c);
                         }
+                        self.note_cash("policy", &before);
                         self.ctx.flag2 = true;
                         self.ctx.n = 0;
                         self.ctx.pool = 0;
@@ -1068,7 +1074,7 @@ impl State {
             "company_aids_government" => self.share_vp = (self.share_vp + 1).min(3),
             "public_demands_impeachment" => {
                 if let Some(o) = self.vote.impeach {
-                    self.vacate(o);
+                    self.dismiss(o);
                 }
             }
             "war_against_france" => return self.war_cuts(),
@@ -1103,7 +1109,7 @@ impl State {
             if let Some(h) = self.holder(g) {
                 self.pensioners.push(h);
             }
-            self.vacate(g);
+            self.dismiss(g);
             self.offices[g.ix()].in_play = false;
             self.regions[r as usize].ship = false;
         }

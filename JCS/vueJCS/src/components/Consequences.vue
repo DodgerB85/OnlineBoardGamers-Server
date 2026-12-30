@@ -14,7 +14,7 @@ function lines(o) {
 		warning: o.fails ? t("The Company fails and the game ends.") : "",
 	};
 	const shares = props.view.firms[o.firm].shares.length;
-	if (o.dissolved) return { facts: [f("%s shares go to the Debtor's Prison and the ships return to their shipyards", shares)], warning: f("%s's firm is dissolved.", props.playerName(o.firm)) };
+	if (o.dissolved) return { facts: [f(shares === 1 ? "%s share goes to the Debtor's Prison and the ships return to their shipyards" : "%s shares go to the Debtor's Prison and the ships return to their shipyards", shares)], warning: f("%s's firm is dissolved.", props.playerName(o.firm)) };
 	if (o.option.merge) return { facts: [t("Goes ahead only if every shareholder agrees")], warning: "" };
 	return { facts: [...(o.short ? [f("The firm is still £%s short", o.short), t("The other families are asked next")]
 		: [t("The firm can pay its expenses"), ...(o.value !== props.view.firms[o.firm].value ? [f("Firm value %s → %s", props.view.firms[o.firm].value, o.value)] : [])])], warning: "" };

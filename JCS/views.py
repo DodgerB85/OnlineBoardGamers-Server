@@ -701,7 +701,7 @@ def loadRewind(request, currentGame, jsonData, presenter, selected_seat):
         SN_sendAdminErrorMessage(f"SYNC ERROR IN: JCS loadRewind - gameID: {currentGame.id} - User: {request.user.username}")
         return JsonResponse({"syncError": True}, safe=False)
 
-    no_data = gettext("No rewind data. Rewind limit reached. Please play on to generate more rewind data")
+    no_data = gettext("Nothing to rewind: you cannot go back past dice, drawn cards or a reveal.")
     currentRewindDataArray = json.loads(currentGame.rewindData) if currentGame.rewindData else []
     if not currentRewindDataArray:
         return JsonResponse({"errorMessage": no_data}, safe=False)

@@ -328,7 +328,7 @@ class JCSTurnTests(TestCase):
         )
         data = response.json()
         self.assertEqual(len(data["views"]), data["last"] + 1)
-        self.assertEqual(data["views"][0]["lastRolls"], [])
+        self.assertEqual([line for line in data["views"][0]["lastResults"] if "dice" in line], [])
         self.assertEqual(data["views"][0]["log"], [])
 
     def test_poll_and_position_include_flexi_and_kickout_vote_fields(self):
@@ -920,6 +920,14 @@ class JCSSoloSetupTests(TestCase):
         self.assertEqual(game.presenter().getArrayOfIsCurrentPlayers(), [self.creator.username])
         page = self.client.get(reverse("JCS:showJCSgame", kwargs={"game_id": game.id}))
         self.assertEqual(page.status_code, 200)
+
+    def test_create_page_offers_solo_and_a_solo_rematch_keeps_its_options(self):
+        User.objects.get_or_create(username="SHADOW")
+        response = self.client.get(reverse("createJCSpage"))
+        self.assertContains(response, '<option value="1">')
+        game = self.create_solo()
+        response = self.client.get(reverse("createJCSpage", kwargs={"gameID": game.id}))
+        self.assertContains(response, 'setupData.playerNumber = 1;')
 
     def test_solo_setup_draft_option_runs_the_card_draft(self):
         game = self.create_solo(gameName="Solo Draft", setupDraft="on")

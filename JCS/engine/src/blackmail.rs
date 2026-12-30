@@ -395,7 +395,7 @@ impl State {
                 self.gain(s, amt);
             }
             "scandal_on_leadenhall_street" | "scandal_in_india" => {
-                self.vacate(Office::from_ix(target as usize))
+                self.dismiss(Office::from_ix(target as usize))
             }
             "mercantile_connection" | "diplomatic_connection" => {
                 // half as many dice, rounding down; none left is a failure

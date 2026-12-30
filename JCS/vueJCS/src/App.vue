@@ -23,7 +23,7 @@ import Odds from "./components/Odds.vue";
 import VoteForm from "./components/VoteForm.vue";
 import RollResult from "./components/RollResult.vue";
 import { deregulationCard, lawCard, setupCard } from "./cardArt.js";
-import { chipsFor, crownDecision, decidingSeats, lawName, decisionHint, decisionTitle, describeOption, historyLabel, historyTargets, noteText, optionAmount, optionTarget, pickQuestion, policyName, readable, seatColours, shortOption, targetName, uniqueBy } from "./labels.js";
+import { chipsFor, crownDecision, enterpriseWorth, expected, familyPrice, setupGives, prizeText, decidingSeats, lawName, decisionHint, decisionTitle, describeOption, historyLabel, historyTargets, optionAmount, optionTarget, pickQuestion, policyName, readable, seatColours, shortOption, targetName, uniqueBy } from "./labels.js";
 import StrategyControl from "./components/StrategyControl.vue";
 import { heldBlackmail } from "./blackmail.js";
 import { makeMove, readChat, replayURL, sendJSON, t } from "./protocol.js";
@@ -138,7 +138,7 @@ const participant = computed(() => init.pov >= 0 && !missing.value.includes(init
 const practice = computed(() => participant.value && init.startingOptions.includes(102));
 const gameOver = computed(() => finished.value || !!view.value?.over);
 const actors = computed(() => {
-	const seats = decidingSeats(view.value);
+	const seats = decidingSeats(endTurnReady.value ? committedView.value : view.value); // still mine until End turn
 	return seats.length || view.value?.over || pausedSeat.value == null ? seats : [pausedSeat.value];
 });
 const actor = computed(() => actors.value[0] ?? null);
@@ -168,6 +168,7 @@ const outlook = computed(() => (myTurn.value && !endTurnReady.value ? view.value
 const blackmailChoice = computed(() => kind.value === "blackmailCancel" || (kind.value === "blackmailWindow" && view.value.bm_card == null));
 function inForm(option) {
 	if (blackmailChoice.value) return true;
+	if (kind.value === "familyPick" && option.family) return true;
 	if (kind.value === "vote") return option === "done" || ["cast", "coalition", "useVoter"].some((key) => option[key]);
 	if (kind.value === "chairmanAllocate") return option === "takeDebt" || option.amount != null;
 	return outlook.value.some((entry) => JSON.stringify(entry.option) === JSON.stringify(option));
@@ -263,7 +264,7 @@ const buttons = computed(() => {
 });
 const isDraftCard = (option) => kind.value === "setupDraft" && option != null && typeof option === "object" && "card" in option;
 const draftCards = computed(() => (view.value?.options ?? []).filter(isDraftCard));
-const latest = computed(() => (replay.value || !view.value ? {} : { rolls: view.value.lastRolls, notes: view.value.lastNotes?.filter((note) => note.note !== "firmStepFailed" || note.seat !== mySeat.value).map((note) => noteText(note, playerName)) }));
+const latest = computed(() => (replay.value || !view.value ? [] : (view.value.lastResults ?? []).filter((note) => note.note !== "firmStepFailed" || note.seat !== mySeat.value)));
 const short = (option) => shortOption(option, playerName, kind.value, view.value);
 // The strip in engine order; the amount picker and the strategy control each stand in, at the first of their options, for the many they replace.
 const strip = computed(() => {
@@ -278,18 +279,51 @@ const strip = computed(() => {
 const strategyOptions = computed(() => (view.value?.options ?? []).filter(isStrategy));
 const zoneName = (zone) => label({ zone }).replace(/ sea$/, "");
 const hint = computed(() => !myTurn.value || blackmailChoice.value ? "" : chooser.value ? chooser.value.question : ownerStep.value ? t("Click the player whose writer fills this order") : decisionHint(kind.value, view.value, [...shownTargets.value.keys()], playerName));
-// Targets on the player boards sit below the map: the hint scrolls to them.
-const hintScrolls = computed(() => [...shownTargets.value.keys()].some((key) => /^(seat|ent|firm):/.test(key) || (kind.value === "blackmailWindow" && key.startsWith("london:"))));
-const scrollToTargets = () => document.querySelector(".playerSection .legalTarget")?.scrollIntoView({ behavior: "smooth", block: "center" });
+// When no highlighted target is on screen the hint scrolls to the first one.
+const hintScrolls = ref(false);
+const targetsOnScreen = () => [...document.querySelectorAll(".legalTarget, .chip[role=button]")];
+function checkTargets() {
+	const rects = targetsOnScreen().map((el) => el.getBoundingClientRect());
+	hintScrolls.value = rects.length > 0 && !rects.some((r) => r.top >= 0 && r.top + Math.min(r.height, 40) <= window.innerHeight);
+}
+const scrollToTargets = () => targetsOnScreen()[0]?.scrollIntoView({ behavior: "smooth", block: "center" });
+watch([shownTargets, latest], () => nextTick(checkTargets), { flush: "post" });
+onMounted(() => { checkTargets(); window.addEventListener("scroll", checkTargets, { passive: true }); });
+onBeforeUnmount(() => window.removeEventListener("scroll", checkTargets));
+// What a click on a highlighted place does, printed on it where the picture alone does not say.
+const LABELLED = ["administerChoose", "governChoose", "shipping", "crownFavor", "retire", "presOrder", "upkeepPay"];
+const targetTexts = computed(() => new Map(LABELLED.includes(kind.value) ? [...shownTargets.value].map(([key, choices]) => [key, /^(order|chip):/.test(key) && kind.value === "crownFavor" ? favorCost(key) : choices.length > 1 ? `${choices.length} ${t("choices")}`
+	: kind.value === "retire" ? prizeText(choices[0].option.retire.prize) : shortOption(choices[0].option, playerName, kind.value, view.value).text]) : []));
+// The six family actions in fixed order with their prices; what cannot be taken stays, greyed out.
+const familyChoices = computed(() => (myTurn.value && !endTurnReady.value && kind.value === "familyPick" ? ["writer", "officer", "luxury", "shipyard", "workshop", "share"] : []).map((family) => {
+	const option = view.value.options.find((o) => o.family === family), price = familyPrice(family, view.value);
+	return { option, text: shortOption({ family }, playerName, kind.value, view.value).text, why: option ? enterpriseWorth(family) : price > view.value.players[view.value.decision.seat].cash ? t("Not enough cash") : t("Not available now") };
+}));
+// Chairman election: all my remaining shares behind one candidate (a board click still gives a single share).
+const supportChoices = computed(() => {
+	if (!myTurn.value || endTurnReady.value || kind.value !== "chairmanSupport") return [];
+	const { court, ctx, decision, options } = view.value, left = court.filter((seat) => seat === decision.seat).length - ctx.cur;
+	return options.filter((o) => o.seat != null).map((option) => {
+		const needed = Math.floor(court.length / 2) + 1 - ctx.amounts[option.seat], n = Math.min(left, needed); // the election ends at the majority
+		return { options: Array(Math.max(0, n)).fill(option), text: `${playerName(option.seat)} · ${n} ${n === 1 ? t("vote") : t("votes")}${n === needed ? ` · ${t("elects")}` : ""}` };
+	}).filter(({ options }) => options.length);
+});
+// What I have to spend, and the Company's state, beside the question.
+const ledger = computed(() => {
+	const v = view.value, seat = mySeat.value;
+	if (!v || replay.value || gameOver.value) return [];
+	return [participant.value && v.players[seat] && `${t("You")}: £${v.players[seat].cash}${v.crown != null ? ` · ${v.cubes[seat]} ${v.cubes[seat] === 1 ? t("promise cube") : t("promise cubes")}` : ""}`,
+		`${t("Company")}: ${t("balance")} £${v.balance} · ${t("debt")} ${v.debt} · £${expected(v)} ${t("expected")}`].filter(Boolean);
+});
 function pick(key) {
 	const choices = shownTargets.value.get(key) ?? [];
-	if (choices.length === 1) choose(choices[0].option);
+	if (choices.length === 1 && !choices[0].option.formFirm) choose(choices[0].option);
 	else if (choices.length) { picked.value = key; pickedAt.value = lastAt ?? { x: window.innerWidth / 2, y: window.innerHeight / 3 }; }
 }
 watch(() => JSON.stringify(view.value?.options), () => { picked.value = null; }); // polling swaps in an equal position: keep the bubble
 watch(endTurnReady, (ready) => { if (ready) picked.value = null; });
 // Binding transfers: any seated player, at any time, also off turn.
-const transfers = computed(() => (replay.value || gameOver.value ? [] : view.value?.transfers ?? []));
+const transfers = computed(() => (replay.value || gameOver.value ? [] : (isPlanning.value ? committedView : view).value?.transfers ?? []));
 const requestOptions = computed(() => replay.value || gameOver.value ? [] : committedView.value?.requestOptions ?? []);
 const visibleDeals = computed(() => replay.value || gameOver.value ? [] : deals.value);
 const departedSeats = computed(() => init.playerNames.flatMap((name, seat) => (missing.value.includes(name) ? [seat] : [])));
@@ -314,7 +348,7 @@ async function dealAct(operation, data) {
 	} finally {
 		busy.value = false;
 		if (refreshNeeded.value) poll();
-		else restoreDraft();
+		else restoreDraft(true); // my own deal
 	}
 }
 const privatePlayers = computed(() => (participant.value && !practice.value && !replay.value && init.selectedSeat == null
@@ -420,7 +454,7 @@ function setDraft(payload, data, steps) {
 }
 
 // The table changed under a draft: keep the choices that are still legal and say what happened.
-async function restoreDraft() {
+async function restoreDraft(own = false) {
 	if (!held.value?.actions || busy.value || refreshNeeded.value) return;
 	const { actions, steps, actionID, question: asked, stale, redo } = held.value;
 	busy.value = true;
@@ -436,10 +470,14 @@ async function restoreDraft() {
 		held.value = null;
 		const count = kept.reduce((sum, n) => sum + n, 0);
 		if (count) setDraft(payload(actions.slice(0, count)), data, kept);
-		message.value = !count ? t("The table changed and your choices are no longer possible. Please choose again.")
+		if (revealPending.value && count > 1) { // the choice that waits for dice hides the board: show the one before it
+			const shown = await post("turn", { ...payload(actions.slice(0, count - 1)), action: "preview" });
+			if (shown.gameData !== undefined) view.value = JSON.parse(shown.gameData);
+		}
+		message.value = !count ? t("Something changed in the game and your unsaved choices no longer work. Please choose again.")
 			: redo && count === actions.length ? t("Your plan is back. Change it, then end turn again.")
-			: count < actions.length ? t("The table changed: your last choices no longer work and were dropped.")
-				: t("The table changed; choices kept.");
+			: count < actions.length ? t("Something changed in the game: your last choices no longer work and were dropped.")
+				: own && !stale ? "" : t("Something changed in the game. Your unsaved choices are kept.");
 		if (stale && count) message.value += " " + t("Your turn was not saved yet: press End turn again.");
 	} catch {
 		refreshNeeded.value = true; // offline: the next successful poll tries again
@@ -668,7 +706,10 @@ async function submitTurn(payload) {
 				if (data.threshold !== undefined) kickoutThreshold.value = Math.max(1, Number(data.threshold) || 1);
 			} else {
 				applyPosition(data);
-				if (payload.action === "loadRewind") panel.value = "";
+				if (payload.action === "loadRewind") {
+					panel.value = "";
+					message.value = t("Went back to the previous saved position.");
+				}
 				if (data.firmPlan?.length) held.value = { actions: data.firmPlan, steps: data.firmPlan.map(() => 1), actionID: newActionID(), question: question(committedView.value), redo: true };
 			}
 		}
@@ -680,7 +721,7 @@ async function submitTurn(payload) {
 	} finally {
 		busy.value = false;
 		if (refresh) poll();
-		else restoreDraft();
+		else restoreDraft(true);
 	}
 }
 
@@ -703,6 +744,8 @@ function commitDraft(payload = draft.value) {
 function choose(option, transfer = false) {
 	if (disabled.value || endTurnReady.value || !(myTurn.value || transfer)) return;
 	picked.value = null; // the chooser bubble closes with the choice
+	// A trade that only exists in my unsaved turn joins that turn, and can be undone with it.
+	if (transfer && draft.value && myTurn.value && !isPlanning.value && !savedTransfer(option)) transfer = false;
 	if (transfer) {
 		// Binding transfers save immediately and do not enter the turn draft or End turn flow.
 		const payload = makeMove(init.gameID, latestUpdate.value, rulesVersion.value, [option], newActionID());
@@ -710,7 +753,16 @@ function choose(option, transfer = false) {
 		submitTurn(payload);
 		return;
 	}
+	// Passing on a Crown favor needs no second click.
+	if (kind.value === "crownFavor" && !draft.value && ["done", "skipFavors"].includes(option)) return commitDraft(makeMove(init.gameID, latestUpdate.value, rulesVersion.value, [option], newActionID()));
 	submitChoices([option], draft.value?.actionID ?? newActionID());
+}
+
+// Whether the saved position offers this transfer too (amounts between 1 and the listed most are legal).
+function savedTransfer(option) {
+	const [[key, value]] = Object.entries(option);
+	return (committedView.value?.transfers ?? []).some((saved) => (value.amount != null && saved[key]
+		? saved[key].to === value.to && saved[key].amount >= value.amount : JSON.stringify(saved) === JSON.stringify(option)));
 }
 
 // Several answers from one form: previewed together, and undone together.
@@ -944,20 +996,27 @@ onBeforeUnmount(() => {
 								<GameOverPanel v-if="view.over && !replay" :view="view" :player-name="playerName" :missing="missing" :game-id="init.gameID" />
 				<section v-if="draft || myTurn || planning || failedSteps.length || lateSeats.length || transfers.length || requestOptions.length || visibleDeals.length || latest.rolls?.length || latest.notes?.length || (participant && !practice && !replay && !gameOver)"
 					class="actionArea" :aria-label="t('Actions')">
-					<FirmPlanPanel v-if="participant && (planning || failedSteps.length)" :planning="planning" :seat="mySeat"
+					<p v-if="ledger.length" class="ledger"><span v-for="line in ledger" :key="line">{{ line }}</span></p>
+					<FirmPlanPanel v-if="participant && (planning || failedSteps.length)" :planning="planning" :draft="draft?.actions" :seat="mySeat"
 						:failed="failedSteps" :view="view" :player-name="playerName" :disabled="disabled" @redo="redoPlan" />
 					<template v-if="myTurn && !endTurnReady">
 						<div class="decision">
 							<button v-if="hint && hintScrolls" type="button" class="actionHint scrolls" :title="t('Show the highlighted cards')" @click="scrollToTargets">{{ hint }} ↓</button>
 							<p v-else-if="hint" class="actionHint">{{ hint }}</p>
 							<BlackmailChoice v-if="blackmailChoice" :view="view" :player-name="playerName" :disabled="disabled" @choose="choose" />
-							<Odds :view="view" />
+							<div v-if="familyChoices.length" class="choiceList">
+								<button v-for="choice in familyChoices" :key="choice.text" type="button" class="actionsLineButton" :disabled="disabled || !choice.option" :title="choice.why" @click="choose(choice.option)">{{ choice.text }}</button>
+							</div>
+							<div v-if="supportChoices.length" class="choiceList">
+								<button v-for="choice in supportChoices" :key="choice.text" type="button" class="actionsLineButton" :disabled="disabled" @click="submitChoices(choice.options)">{{ choice.text }}</button>
+							</div>
+							<Odds :view="view" :disabled="disabled" @choose="choose" />
 							<AllocationForm v-if="kind === 'chairmanAllocate' && view.allocateOffices" :view="view" :player-name="playerName" :disabled="disabled" @submit="submitChoices" @debt="choose('takeDebt')" />
 							<Consequences v-if="outlook.length" :view="view" :label="label" :player-name="playerName" :disabled="disabled" @choose="choose" />
 							<div :key="latestUpdate" class="choiceList">
 								<template v-for="(cardOpt, ci) in draftCards" :key="'draft' + ci">
 									<button type="button" class="setupDraftCard" :disabled="disabled" :title="label(cardOpt)" :aria-label="label(cardOpt)" @click="choose(cardOpt)">
-										<img :src="setupCard(cardOpt.card)" :alt="label(cardOpt)" />
+										<img :src="setupCard(cardOpt.card)" :alt="label(cardOpt)" /><span>{{ setupGives(cardOpt.card) }}</span>
 									</button>
 								</template>
 								<template v-for="(item, index) in strip" :key="index">
@@ -971,16 +1030,16 @@ onBeforeUnmount(() => {
 						</div>
 					</template>
 					<ShownCards v-if="cardsShownToMe.length" :entries="cardsShownToMe" :player-name="playerName" :disabled="reloadRequired" @dismiss="blackmail('dismiss', { shownID: $event })" />
-					<div v-show="transfers.length || latest.rolls?.length || latest.notes?.length" class="transferTools">
+					<div v-if="transfers.length" class="transferTools">
 						<TransferPanel v-if="transfers.length" :transfers="transfers" :label="label" :player-name="playerName" :disabled="disabled" :crown="view.crown" @give="choose($event, true)" />
-						<RollResult :rolls="latest.rolls" :notes="latest.notes" />
 					</div>
+					<RollResult :results="latest" :player-name="playerName" />
 					<DealPanel v-if="transfers.length || requestOptions.length || visibleDeals.length" :deals="visibleDeals" :me="mySeat" :transfers="committedView.transfers ?? []" :request-options="requestOptions" :view="committedView"
-						:departed="departedSeats" :player-name="playerName" :disabled="disabled" :drafting="!!draft" :act="dealAct" />
+						:departed="departedSeats" :player-name="playerName" :disabled="disabled" :act="dealAct" />
 				<BlackmailPanel v-if="blackmailCards.length" :cards="blackmailCards" :shown="cardsShownByMe" :players="otherPlayers" :player-name="playerName"
 					:disabled="reloadRequired || !!pendingMove" :pause-locked="!!draft" @pause="setPause" @show="(card, to) => blackmail('show', { card, to })" />
 				<div v-if="draft || planReady" class="gameUtilities turnControls">
-						<span v-if="revealPending" role="status">{{ t("This choice rolls dice or draws. End turn to resolve it, or undo.") }}</span>
+						<span v-if="revealPending" role="status">{{ t("End turn to continue: dice or cards come next, so you cannot undo after that.") }}</span>
 						<span v-else-if="endTurnReady" role="status">{{ t("Your turn is done. End turn to pass it on, or undo.") }}</span>
 						<button v-if="draft" type="button" class="actionsLineButton" :disabled="disabled" @click="undo">{{ t("Undo") }}</button>
 						<button v-if="draft" type="button" class="actionsLineButton" :disabled="disabled" @click="discardDraft">{{ t("Reset turn") }}</button>
@@ -1001,7 +1060,7 @@ onBeforeUnmount(() => {
 					<KickoutPanel v-for="[seat, level] in lateSeats" :key="latestUpdate + '-' + seat" :name="playerName(seat)" :level="level" :flexi="flexiLeft(seat)"
 						:votes="kickoutVotes" :threshold="kickoutThreshold" :voter="init.name" :disabled="disabled" @kickout="kickout(seat)" />
 				</section>
-				<Chooser v-if="chooser" :chips="chooser.chips" :question="chooser.question" :at="pickedAt" :disabled="disabled" @choose="choose($event)" @close="picked = null" />
+				<Chooser v-if="chooser" :chips="chooser.chips" :question="chooser.question" :at="pickedAt" :below="/^(london|firm|seat):/.test(picked)" :disabled="disabled" @choose="choose($event)" @close="picked = null" />
 				<aside v-if="vote" class="votePanel" :class="{ ballot: ballotShown }" :aria-label="t('Parliament')">
 					<span v-if="votedLaw" class="lawThumb" tabindex="0" :aria-label="vote.law == null ? t('Deregulation') : lawName(vote.law)"
 						@mouseenter="peek = votedLaw" @mouseleave="peek = null" @focusin="peek = votedLaw" @focusout="peek = null">
@@ -1026,7 +1085,7 @@ onBeforeUnmount(() => {
 				</aside>
 				<img v-if="peek" class="peek" :src="peek" alt="" />
 				<div class="boardAndMarket">
-					<BoardArea :view="view" :zoom="zoom" :player-name="playerName" :targets="shownTargets" :preview-targets="previewTargets" :disabled="disabled" :glow="glowTargets" @pick="pick" @choose="choose($event)" />
+					<BoardArea :view="view" :zoom="zoom" :player-name="playerName" :targets="shownTargets" :preview-targets="previewTargets" :disabled="disabled" :glow="glowTargets" :texts="targetTexts" @pick="pick" @choose="choose($event)" />
 					<PlayerArea :view="view" :player-name="playerName" :missing="missing" :finished="gameOver" :targets="shownTargets" :preview-targets="previewTargets" :glow="glowTargets" :you="participant && !practice && !replay ? init.pov : -1" :unset-cards="unsetCards" @pick="pick" />
 				</div>
 			</template>

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { familyPiece } from "../cardArt.js";
 import {
 	aiBack, aiFront, back, deregulationCard, firmBack, firmCard, lawCard, londonCard, luxuryCard, officeCard, promiseCard, shipyardCard, regionTile, tileBack, token, workshopCard,
@@ -66,6 +66,10 @@ const voteCards = computed(() => {
 });
 const peek = ref(null);
 const bigCharter = ref(null); // seat whose firm charter is shown large, like the card inspector
+// A card replaced under the pointer never sends mouseleave: close the inspector once the pointer is on anything else.
+const leave = (event) => { if (!event.target.closest?.(".miniCard, .deck, .firmBox")) peek.value = bigCharter.value = null; };
+onMounted(() => document.addEventListener("mouseover", leave));
+onBeforeUnmount(() => document.removeEventListener("mouseover", leave));
 const stats = (seat) => {
 	const p = props.view.players[seat];
 	const shares = count(props.view.court, seat);
@@ -102,7 +106,7 @@ const groups = (seat) => {
 		[t("Promises"), promisesHeld(seat).map((p) => ({ key: `p${p.owner}-${p.kind}`, attrs: labelled(`${t("Promise")} ${props.playerName(p.owner)}`), art: promiseCard(p.owner, p.kind) }))],
 		[t("Enterprises"), [
 			...owned(props.view.sy_owner, seat).map((i) => ({ key: `s${i}`, target: `ent:shipyard:${i}`, name: `${t("Shipyard")} ${i + 1}`, art: shipyardCard(i) })),
-			...owned(props.view.ws_owner, seat).map((i) => ({ key: `w${i}`, target: `ent:workshop:${i}`, name: `${t("Workshop")} ${i + 1}`, art: workshopCard() })),
+			...owned(props.view.ws_owner, seat).map((i) => ({ key: `w${i}`, target: `ent:workshop:${i}`, name: `${t("Workshop")} ${i + 1}${props.view.ws_invested[i] ? ` (${t("in your firm")})` : ""}`, art: workshopCard(), invested: props.view.ws_invested[i] })),
 			...owned(props.view.lux_owner, seat).map((i) => ({ key: `x${i}`, target: `ent:luxury:${i}`, name: `${t("Luxury")} ${i + 1}`, art: luxuryCard() })),
 		]],
 		[t("Firm"), f ? [{ key: "f", target: `firm:${seat}`, name: t("Firm"), art: !f.strategy || f.strategy.zone === 255 ? firmBack(seat) : firmCard(seat, f.strategy.zone) }] : []],
@@ -146,7 +150,7 @@ const cardName = (kind, id) => `${kind} ${id + 1}`;
 			</header>
 			<div v-for="g in groups(seat)" :key="g.name" class="group">
 				<h3>{{ g.name }}<span>{{ g.cards.length }}</span></h3>
-				<div v-if="g.name === t('Firm')" tabindex="0" @mouseenter="bigCharter = seat" @mouseleave="bigCharter = null" @focusin="bigCharter = seat" @focusout="bigCharter = null">
+				<div v-if="g.name === t('Firm')" class="firmBox" tabindex="0" @mouseenter="bigCharter = seat" @mouseleave="bigCharter = null" @focusin="bigCharter = seat" @focusout="bigCharter = null">
 					<FirmCharter :firm="view.firms[seat]" :seat="seat" :marker="player.marker" :player-name="playerName" />
 					<p v-if="view.firms[seat].strategy" class="strategyBid">{{ view.firms[seat].strategy.zone === 255 && !view.strategyBidsRevealed ? t("Bid sealed") : t("Trade bid") + ': £' + view.firms[seat].strategy.cash }}</p>
 				</div>
@@ -155,6 +159,7 @@ const cardName = (kind, id) => `${kind} ${id + 1}`;
 						@mouseenter="peek = c" @mouseleave="peek = null" @focusin="peek = c" @focusout="peek = null">
 						<img :src="c.art" alt="" />
 						<span v-if="c.unset" class="noPause" :title="t('Play will not stop for this card. Set a pause under Blackmail, beside Deals.')">{{ t("No pause set") }}</span>
+						<span v-if="c.invested" class="noPause" :title="t('Flipped to found or fund a firm: no bonus and no vote')">{{ t("In a firm") }}</span>
 						<span v-if="c.fatigue" class="fatigue" role="img" v-bind="labelled(`${t('fatigue')}: ${c.fatigue}`)"><i v-for="n in c.fatigue" :key="n"></i></span>
 					</div>
 				</div>

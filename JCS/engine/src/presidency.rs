@@ -46,6 +46,9 @@ impl State {
                     let mut pos: Vec<u32> = vec![];
                     if self.president_seat(p).is_some() {
                         pos.push(TRADE);
+                        if self.pres_treasury(p) > 0 && !self.trade_feasible(p) {
+                            self.note(serde_json::json!({"note": "noTrade", "presidency": p, "ships": self.ships_in_zone(p) > 0}));
+                        }
                     }
                     if self.armies[p as usize].commander.is_some() {
                         pos.push(COMMANDER);
@@ -463,7 +466,7 @@ impl State {
         let ix = Office::President(p).ix();
         self.treasury[ix] -= n;
         let dice = n - self.ctx.list.len() as u32;
-        let roll = self.roll_check(dice, "trade");
+        let roll = self.roll_check_for(dice, "trade", Some(Office::President(p).ix()));
         self.checked(false, p, dice, roll);
     }
 
@@ -523,7 +526,7 @@ impl State {
                 self.ctx.j = 1;
             }
             Chk::Catastrophe => {
-                self.vacate(Office::President(p));
+                self.dismiss(Office::President(p));
                 self.ctx.j = 1;
             }
         }
@@ -661,7 +664,9 @@ impl State {
 
     fn company_fill_done(&mut self, p: u8) {
         let filled = self.ctx.n;
-        let pres = self.president_seat(p);
+        let (pres, before) = (self.president_seat(p), self.cash_now());
+        let value: u32 = self.ctx.cards.iter().map(|&o| data().orders[o as usize].value).sum();
+        self.note(serde_json::json!({"note": "trade", "presidency": p, "orders": self.ctx.cards, "value": value}));
         // President: £1 per order filled (or to the Balance with Trade Regulations)
         if self.law_on("trade_regulations") {
             self.balance += filled as i32;
@@ -693,6 +698,7 @@ impl State {
                 self.gain(w, per);
             }
         }
+        self.note_cash("trade", &before);
         self.ctx.units.clear();
         self.ctx.cards.clear();
         self.ctx.k = 0;
@@ -924,7 +930,7 @@ impl State {
         let r = self.ctx.target;
         let dice = self.ctx.cur - self.empire_strength(r);
         self.ctx.cur = 0;
-        let roll = self.roll_check(dice, "deploy");
+        let roll = self.roll_check_for(dice, "deploy", Some(p as usize));
         self.checked(true, p, dice, roll);
     }
 
@@ -942,6 +948,7 @@ impl State {
             Chk::Catastrophe => {
                 self.trophies_lose_half(cmd);
                 self.armies[p as usize].commander = None;
+                self.note(serde_json::json!({"note": "commanderLost", "seat": cmd, "army": p}));
                 self.ctx.j = 1;
             }
             Chk::Success => {
@@ -967,6 +974,7 @@ impl State {
             .map(|x| x as u8)
         {
             if self.die() == 6 {
+                self.note(serde_json::json!({"note": "officerLost", "seat": o, "army": p}));
                 if let Some(pos) = self.armies[p as usize]
                     .officers
                     .iter()
@@ -991,12 +999,16 @@ impl State {
                 0
             };
         loot = loot.max(survivors.len() as u32 + 1);
-        self.note(serde_json::json!({"note": "loot", "region": r, "amount": loot, "toBalance": self.law_on("treasure_reform")}));
+        let before = self.cash_now();
         if self.law_on("treasure_reform") {
             self.balance += loot as i32;
         } else {
             self.divide_loot(cmd, loot, &survivors, self.ctx.used_other);
         }
+        // regiments' share, and that of other Presidencies' officers, goes to the bank
+        let shared: u32 = self.cash_now().iter().zip(&before).map(|(now, was)| now - was).sum();
+        self.note(serde_json::json!({"note": "loot", "region": r, "amount": loot, "toBalance": self.law_on("treasure_reform"), "bank": loot - shared}));
+        self.note_cash("loot", &before);
         // 2. trophies
         self.players[cmd as usize].trophies += reg.tower as u32;
         self.remove_dome(r);
@@ -1088,7 +1100,7 @@ impl State {
             return;
         }
         let g = self.holder(Office::Governor(r)).unwrap();
-        let roll = self.roll_check(self.ctx.pool, "administer");
+        let roll = self.roll_check_for(self.ctx.pool, "administer", Some(Office::Governor(r).ix()));
         let fail_unrest = if self.law_on("zamindar_taxes") { 2 } else { 1 };
         self.ctx.pool -= 1;
         match roll.kind {
@@ -1107,7 +1119,7 @@ impl State {
             }
             Chk::Catastrophe => {
                 self.regions[r as usize].unrest += fail_unrest;
-                self.vacate(Office::Governor(r));
+                self.dismiss(Office::Governor(r));
                 self.ctx.pool = 0;
             }
         }

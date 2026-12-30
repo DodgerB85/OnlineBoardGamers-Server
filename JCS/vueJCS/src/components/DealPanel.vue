@@ -9,7 +9,7 @@ import DealSummary from "./DealSummary.vue";
 // Two-sided deals: incoming offers, your pending offers, then the form. `act` posts one step and returns an error text or "".
 const props = defineProps({
 	deals: Array, me: Number, transfers: Array, requestOptions: Array, view: Object, departed: Array,
-	playerName: Function, disabled: Boolean, drafting: Boolean, act: Function,
+	playerName: Function, disabled: Boolean, act: Function,
 });
 
 const open = ref(false);
@@ -53,7 +53,7 @@ const sides = computed(() => [
 ]);
 const canPropose = computed(() => partner.value >= 0 && give.value.length + receive.value.length > 0 && !props.disabled);
 
-function reset(seat = -1) {
+function reset(seat = partners.value.length === 1 ? partners.value[0] : -1) {
 	partner.value = seat;
 	picked.value = { give: {}, receive: {} };
 	note.value = "";
@@ -89,6 +89,7 @@ async function settle(operation, deal) {
 }
 const dismiss = (deal) => (deal === receipt.value ? (receipt.value = null) : settle("dismiss", deal));
 
+watch(partners, () => { if (partner.value < 0) reset(); }, { immediate: true }); // one possible partner needs no choosing
 watch(() => props.me, () => { reset(); receipt.value = null; }); // practice: another seat's turn to act
 watch(incoming, (list) => {
 	if (countering.value && !props.disabled && !list.some((deal) => deal.id === countering.value.id)) {
@@ -125,10 +126,9 @@ watch(incoming, (list) => {
 				<DealSummary :give="gives(deal)" :receive="receives(deal)" :player-name="playerName" />
 				<p v-if="deal.note" class="dealNote">“{{ deal.note }}”</p>
 				<div class="dealButtons">
-					<button type="button" class="actionsLineButton" :disabled="disabled || drafting" @click="settle('accept', deal)">{{ t("Accept") }}</button>
+					<button type="button" class="actionsLineButton" :disabled="disabled" @click="settle('accept', deal)">{{ t("Accept") }}</button>
 					<button type="button" class="actionsLineButton" :disabled="disabled" @click="settle('reject', deal)">{{ t("Reject") }}</button>
 					<button type="button" class="actionsLineButton" :disabled="disabled" @click="counter(deal)">{{ t("Counteroffer…") }}</button>
-					<span v-if="drafting">{{ t("End or reset your turn before accepting.") }}</span>
 				</div>
 			</article>
 		</div>

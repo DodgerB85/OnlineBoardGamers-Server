@@ -1,4 +1,4 @@
-import { autoText, historyLabel, historyTargets, noteText, rollText } from "./labels.js";
+import { autoText, historyLabel, historyTargets, noteText, rollText, withoutEmptyPhases } from "./labels.js";
 import { finalScores } from "./finalScores.js";
 import { t } from "./protocol.js";
 
@@ -77,7 +77,7 @@ export function buildHistoryRows({ events = [], view = null, playerNames = [], g
 			aria: `${player ? player + " · " : ""}${label}${fullTime ? " · " + fullTime : ""}`,
 			targets: historyTargets(event, view),
 			rolls: rolls.map((roll, i) => ({ dice: roll.dice, text: rollText(roll, false, rolls[i - 1], event.choice?.play) })),
-			notes: (event.notes ?? []).map((note) => noteText(note, seatLabel)).filter(Boolean),
+			notes: withoutEmptyPhases(event.notes ?? []).map((note) => noteText(note, seatLabel)).filter(Boolean),
 			auto: event.auto ? autoText(event.auto, seatLabel) : "",
 		});
 	}

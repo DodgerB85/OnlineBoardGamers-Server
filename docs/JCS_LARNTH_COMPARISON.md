@@ -89,6 +89,22 @@ Ordered by how much I expect each to improve our game.
 17. **Private chat.** One tab for the whole table and one per opponent, which suits a
     negotiation game (`seen`; no messages were sent).
 
+## Their Crown (solo) mode
+
+One larnth solo game next to ours. Taken over: solo and 2 players on the create page with a difficulty and a setup
+card draft, words on the setup cards, prices and a reason on the family actions, cash, cubes and Company state
+beside the question, prices on favor targets, and a Results strip for what the Crown and each phase did. Not taken over:
+
+- **A stop before the Crown acts.** Larnth waits on "Let the Crown act" and names the coming step with every
+  favor as a sentence. Ours stops only when a favor can be bought.
+- **Unavailable favors with the reason** in the list of anytime favors. Ours lists only what is possible.
+- **The Crown's reason in History** (climate, AI card, family chart row) beside its choice.
+- **The printed Crown board** as a fold-out picture.
+- **The Crown's next step in advance**: the price, dice and favors to come, and the sum behind its policy move.
+- **Why the Crown passed**, for example that it cannot roll the dice it wants.
+- **Forced favors and their cube cost** announced before they apply. Ours names them in Results afterwards.
+- **Events in India one at a time**, with the strengths compared and a replay on the board.
+
 ## Where ours is nicer
 
 - Undo steps back through every choice before End turn, plus Reset turn. Larnth confirms

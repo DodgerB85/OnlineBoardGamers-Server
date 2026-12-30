@@ -62,6 +62,7 @@ impl State {
 
     pub(crate) fn ph_upkeep(&mut self) -> bool {
         // family members on prizes must be paid for, each one on its own
+        let before = self.cash_now();
         while self.ctx.i < self.n() as usize {
             let s = self.ctx.i as u8;
             let owed = self.upkeep_owed(s);
@@ -79,6 +80,7 @@ impl State {
                 return true;
             }
         }
+        self.note_cash("upkeep", &before);
         self.solo_upkeep_favor();
         self.turns_played += 1;
         if self.turn >= self.last_turn {

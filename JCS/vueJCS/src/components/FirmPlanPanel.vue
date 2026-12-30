@@ -4,9 +4,9 @@ import { failedStepText, firmStep } from "../labels.js";
 import { t } from "../protocol.js";
 
 // Everyone plans firm investments at once: what became of my last plan, and my sealed one.
-const props = defineProps({ planning: Object, seat: Number, failed: Array, view: Object, playerName: Function, disabled: Boolean });
+const props = defineProps({ planning: Object, draft: Array, seat: Number, failed: Array, view: Object, playerName: Function, disabled: Boolean });
 defineEmits(["redo"]);
-const steps = computed(() => (props.planning?.plan ?? []).map((action) => firmStep(action, props.seat, props.playerName, props.view, props.seat)).join(", ") || t("no firm action"));
+const steps = computed(() => (props.planning?.plan ?? props.draft ?? []).filter((action) => action !== "done" && action.seat == null).map((action) => firmStep(action, props.seat, props.playerName, props.view, props.seat)).join(" → ") || t("no firm action"));
 </script>
 
 <template>
@@ -18,6 +18,7 @@ const steps = computed(() => (props.planning?.plan ?? []).map((action) => firmSt
 			<b>{{ t("Your turn is done.") }}</b> {{ t("Your plan:") }} {{ steps }}
 			<button type="button" class="actionsLineButton" :disabled="disabled" @click="$emit('redo')">{{ t("Change plan") }}</button>
 		</p>
+		<p v-else-if="draft?.length"><b>{{ t("Your plan so far:") }}</b> {{ steps }}</p>
 	</section>
 </template>
 

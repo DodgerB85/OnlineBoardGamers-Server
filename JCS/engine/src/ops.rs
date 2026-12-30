@@ -562,12 +562,12 @@ impl State {
         match a {
             Action::Amount(n) => {
                 self.treasury[1] -= n;
-                let r = self.roll_check(n, "envoy");
+                let r = self.roll_check_for(n, "envoy", Some(o.ix()));
                 match r.kind {
                     crate::flow::Chk::Success => self.ctx.j = 1,
                     crate::flow::Chk::Failure => {}
                     crate::flow::Chk::Catastrophe => {
-                        self.vacate(o);
+                        self.dismiss(o);
                         self.op_done(o);
                     }
                 }
@@ -706,7 +706,9 @@ impl State {
     fn op_governor_general(&mut self, h: u8) -> bool {
         let o = Office::GovernorGeneral;
         if self.ctx.j == 0 {
-            self.balance += 3 * self.company_regions().len() as i32;
+            let income = 3 * self.company_regions().len();
+            self.balance += income as i32;
+            self.note(serde_json::json!({"note": "governorIncome", "amount": income}));
             self.ctx.j = 1;
         }
         match self.ctx.j {
@@ -788,7 +790,7 @@ impl State {
             _ => crate::flow::Chk::Catastrophe,
         };
         // Not roll_check: this check also counts sixes (unrest).
-        self.log.push(serde_json::json!({"dice": faces, "result": kind, "what": "governorGeneral"}).to_string());
+        self.note(serde_json::json!({"dice": faces, "result": kind, "what": "governorGeneral"}));
         for r in self.company_regions() {
             self.regions[r as usize].unrest += sixes as u8;
         }
@@ -812,7 +814,7 @@ impl State {
                 for r in self.company_regions() {
                     self.regions[r as usize].unrest += zam;
                 }
-                self.vacate(o);
+                self.dismiss(o);
                 self.op_done(o);
             }
         }
@@ -920,7 +922,8 @@ impl State {
                     v.push(Action::FitShip { owner: o, zone: z });
                 }
             }
-            let yards_clear = if self.rules_v13() {
+            // "If there are no ships on shipyards": a ship is put on its shipyard when the shipyard is bought (v13-v19 counted all yards)
+            let yards_clear = if self.rules_v13() && !self.rules_v20() {
                 self.ships.iter().all(|ship| ship.loc != ShipLoc::Yard)
             } else {
                 self.unfitted_owned().is_empty()
@@ -1233,16 +1236,17 @@ impl State {
         if a == Action::Yes {
             let h = self.holder(Office::China).unwrap();
             let dice = self.ships_in_zone(CHINA);
-            let r = self.roll_check(dice, "china");
+            let r = self.roll_check_for(dice, "china", Some(Office::China.ix()));
             let per = if self.law_on("envoy_to_china") { 5 } else { 4 };
             let e = self.exports();
             match r.kind {
                 crate::flow::Chk::Success => {
                     self.balance += (per * e) as i32;
+                    self.note(serde_json::json!({"note": "china", "balance": per * e, "seat": h, "cash": e}));
                     self.bonus(Office::China, h, e);
                 }
                 crate::flow::Chk::Failure => {}
-                crate::flow::Chk::Catastrophe => self.vacate(Office::China),
+                crate::flow::Chk::Catastrophe => self.dismiss(Office::China),
             }
         }
         self.ctx.j = 1;

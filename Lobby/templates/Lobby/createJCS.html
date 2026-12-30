@@ -49,6 +49,7 @@
                     <div class="form-row">
                         <label class="form-label" for="playerNumber">{% translate "Number of players" %}</label>
                         <select name="playerNumber" id="playerNumber" onchange="selectPlayers();">
+                            <option value="1">{% translate "1 (solo, with the Crown)" %}</option>
                             <option value="2">{% translate "2 (with the Crown)" %}</option>
                             <option value="3">3</option>
                             <option value="4" selected="selected">4</option>
@@ -56,7 +57,7 @@
                             <option value="6">6</option>
                         </select>
                     </div>
-                    <div class="form-row">
+                    <div class="form-row" id="selPlayer2">
                         <label class="form-label" for="player2">{% translate "Player 2" %}</label>
                         <div class="field">
                             <div class="autocomplete">
@@ -97,7 +98,12 @@
                             <option value="hard">{% translate "Hard" %}</option>
                             <option value="expert">{% translate "Expert" %}</option>
                         </select>
-                        <div class="form-help" style="padding-left:0">{% translate "With 2 players, the Crown plays a third family." %}</div>
+                        <div class="form-help" style="padding-left:0">{% translate "With 1 or 2 players, the Crown plays another family." %}</div>
+                    </div>
+                    <div class="form-row">
+                        <label class="form-label" for="setupDraft">{% translate "Draft the setup cards" %}</label>
+                        <input type="checkbox" name="setupDraft" id="setupDraft">
+                        <div class="form-help" style="padding-left:0">{% translate "Choose your starting cards instead of a random deal." %}</div>
                     </div>
                     <div class="form-row">
                         <label class="form-label" for="scenario">{% translate "Scenario" %}</label>
@@ -130,7 +136,7 @@
     var global = {};
     {% include "Lobby/kickoutOptions.html" %}
     global.player2normText = '{% translate "Leave blank to invite anybody" %}';
-    // 2 players means a game with the Crown; a learning game is a plain 3-player game
+    // 1 or 2 players means a game with the Crown; a learning game is a plain 3-player game
     global.learningPlayers = "3";
     global.player2practiceText = '{% translate "You can change the in-game name of the other players" %}';
     {% if experienced %}

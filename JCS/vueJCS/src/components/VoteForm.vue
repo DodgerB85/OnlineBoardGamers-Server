@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from "vue";
 import { ballotActions } from "../ballot.js";
-import { ent, seatColours, votePrice } from "../labels.js";
+import { ent, officeIndex, officeName, seatColours, votePrice } from "../labels.js";
 import { lawEffects } from "../lawEffects.js";
 import { t } from "../protocol.js";
 
@@ -14,6 +14,11 @@ const table = computed(() => props.view.voteTable.map(({ cash, items }, seat) =>
 	return { seat, for: props.view.vote.for_cast[seat] ?? 0, against: props.view.vote.against[seat] ?? 0, cash, held };
 }));
 const effects = computed(() => lawEffects(props.view.vote));
+
+const target = computed(() => { // the officeholder an impeachment is about
+	const office = props.view.vote.impeach;
+	return office == null ? "" : f("Impeached: %s, %s", officeName(officeIndex(office)), props.playerName(props.view.offices[officeIndex(office)].holder));
+});
 
 const seat = computed(() => props.view.decision.seat);
 const options = computed(() => (props.voting ? props.view.options : []));
@@ -35,11 +40,14 @@ const backing = computed(() => (partners.value.includes(partner.value) ? partner
 const votes = computed(() => spend.value + chosenItems.value.reduce((sum, item) => sum + item.votes, 0));
 watch(dir, () => { ticked.value = []; partner.value = null; });
 const cast = () => emit("submit", ballotActions({ dir: dir.value, cash: spend.value, partner: backing.value, items: chosenItems.value, seat: seat.value }));
+const taxNote = computed(() => { const { tax } = props.view.voteTable[seat.value] ?? {}; return tax ? f("If this passes you owe £%s in tax. What you cannot pay for is lost.", tax) : ""; });
 const side = (d) => (d === "for" ? t("For") : t("Against"));
 </script>
 
 <template>
 	<div class="voteForm">
+		<p v-if="target"><b>{{ target }}</b></p>
+		<p v-if="view.crown != null && view.pm === view.crown">{{ t("Crown Handbook: the Crown votes by its own rules, even against its own law.") }}</p>
 		<table>
 			<thead><tr><th>{{ t("Family") }}</th><th>{{ t("For") }}</th><th>{{ t("Against") }}</th><th>{{ t("Votes left") }}</th></tr></thead>
 			<tbody>
@@ -72,13 +80,14 @@ const side = (d) => (d === "for" ? t("For") : t("Against"));
 					<input v-model="ticked" type="checkbox" :value="key(item.ent)" :disabled="blocked(item)" />
 					{{ ent(item.ent) }}<template v-if="item.owner !== seat"> ({{ f("promised by %s", playerName(item.owner)) }})</template> +{{ item.votes }}</label>
 			</fieldset>
-			<fieldset v-if="partners.length && spend" :disabled="disabled">
-				<legend>{{ t("Your cash votes count for") }}</legend>
+			<fieldset v-if="partners.length" :disabled="disabled || !spend">
+				<legend :title="t('If the law fails, the player with the most votes against becomes Prime Minister')">{{ t("Your cash votes against count for") }}</legend>
 				<label class="tick"><input v-model="partner" type="radio" name="partner" :value="null" /> {{ t("You") }}</label>
 				<label v-for="to in partners" :key="to" class="tick"><input v-model="partner" type="radio" name="partner" :value="to" />
 					<span class="seatMarker" :style="{ background: seatColours[to] }"></span> {{ playerName(to) }}</label>
 				<small v-if="backing != null">{{ f("%s must agree first. Then you can vote again or pass.", playerName(backing)) }}</small>
 			</fieldset>
+			<p v-if="taxNote">{{ taxNote }}</p>
 			<div class="line">
 				<button v-if="dirs.length" type="submit" class="actionsLineButton" :disabled="disabled || !dir || !votes">{{ dir && votes ? f("Cast my vote: %s %s", votes, side(dir).toLowerCase()) : t("Cast my vote") }}</button>
 				<button type="button" class="actionsLineButton" :disabled="disabled" @click="emit('submit', ['done'])">{{ t("Pass") }}</button>
@@ -108,5 +117,5 @@ dd { margin: 0; font-size: 12px; }
 .stepper output { display: inline-block; min-width: 56px; text-align: center; font-weight: bold; }
 fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); justify-self: stretch; gap: 2px 12px; margin: 0; padding: 2px 8px 5px; border: 1px solid #c9d6e2; border-radius: 4px; }
 legend { font-size: 12px; font-weight: bold; }
-.tick { white-space: nowrap; cursor: pointer; }
+.tick { cursor: pointer; }
 </style>

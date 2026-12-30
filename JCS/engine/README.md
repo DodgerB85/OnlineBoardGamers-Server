@@ -151,6 +151,9 @@ Solo resignation awards the Crown the win in live views, history and replay. BG 
 exports human seats only; the Crown remains in the on-screen standings.
 
 ## Rule interpretations
+
+- **Company ships.** They may be bought when no *bought* shipyard still holds its ship: rulebook setup and "Purchase
+  Shipyard" put a ship on its shipyard only when a family takes it. v13 to v19 counted unbought shipyards too.
 - Crown (2 players): the Player Button passes after every answer given for the Crown, not only after a
   choice between players, but not after a decision a player bought. An empty AI deck reshuffles every card
   except the faceup one. "Fitted Ships" counts ships out of the Shipyard. Expert gives the Crown 3 unused
@@ -279,8 +282,12 @@ exports human seats only; the Crown remains in the on-screen standings.
   is recorded in `State.log` as `{"note":"crownDecision","kind":"<camelCase Kind>","seat":<crown>,
   "action":<Action JSON or summary>}` (facedown blackmail take/discard is `"takeBlackmail"`/
   `"discardBlackmail"`; allocation uses `{"office":<index>,"amount":<pounds>}` and kind
-  `"chairmanAllocate"`); it surfaces through `lastNotes` and history row `notes`. Trivial Done/Yes/No
-  answers are not noted. Automatic favors keep their existing `favor` note. On Easy, the
+  `"chairmanAllocate"`); it surfaces through `lastResults` (dice and notes in the order they happened) and history row `notes`. Trivial Done/Yes/No
+  answers are not noted. Automatic results are noted the same way, for the client's Results strip and History:
+  `cash` (per seat, with `why`), `standing`, `expenses`, `loans`, `expectations`, `attrition`, `ships`, `event`,
+  `dismissed`, `elected`, `newPm`, `trade`, `noTrade`, `china`, `officerLost`, `commanderLost`,
+  `returned` (lost to an unpaid tax), `unretired`, `governorIncome`, `phase` (a phase began); a roll's `by`
+  names the office, army or firm that rolled. Automatic favors keep their existing `favor` note. On Easy, the
   promise card a player removes may be any card they hold, their own or the other player's; it returns to
   its guarantor, out of play. The Player Button may be given at any time: a choice its holder is answering
   for the Crown goes with it, and the Button then passes on from whoever answers.

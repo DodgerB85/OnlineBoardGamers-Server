@@ -80,7 +80,14 @@ impl State {
                     .filter(|&(owner, e)| self.item_votes(e) > 0 && !self.vote_item_used(owner, e))
                     .map(|(owner, e)| json!({"owner": owner, "ent": e, "votes": self.item_votes(e)}))
                     .collect();
-                json!({"cash": self.players[s as usize].cash / self.vote_price(), "items": items})
+                // what the policy on the table would cost this family in tax if the law passes
+                let tax = self.vote.policy.map_or(0, |p| {
+                    let (cons, token, window) = crate::data::DIAL[p];
+                    if cons == 0 { self.tax_items(s, token).len() as u32 + self.policy_window_passes(cons, window) * self.windows_of(s) } else { 0 }
+                });
+                // Indian Famine: the policy happens a second time
+                let famine = self.vote.law.is_some_and(|l| crate::data::data().laws[l as usize].id == "relief_demanded_for_indian_famine");
+                json!({"cash": self.players[s as usize].cash / self.vote_price(), "items": items, "tax": if famine { 2 * tax } else { tax }})
             })
             .collect()
     }
@@ -92,6 +99,35 @@ mod tests {
 
     fn game() -> State {
         State::new(Config { players: 3, seed: 5, ..Config::default() }).unwrap()
+    }
+
+    #[test]
+    fn the_ballot_tells_each_family_the_tax_it_would_pay() {
+        let mut taxed = 0;
+        let laws = ["royal_protection", "relief_demanded_for_indian_famine"].map(|id| crate::data::data().law_ix(id) as u8);
+        for (policy, law) in (0..crate::data::DIAL.len()).flat_map(|p| laws.map(|law| (p, law))) {
+            if crate::data::DIAL[policy].0 != 0 {
+                continue;
+            }
+            let mut s = game();
+            for p in s.players.iter_mut() {
+                p.cash = 50;
+            }
+            s.vote.policy = Some(policy);
+            s.vote.law = Some(law);
+            s.passed = vec![law];
+            let told: Vec<u64> = s.vote_table().iter().map(|row| row["tax"].as_u64().unwrap()).collect();
+            s.ctx = crate::state::Ctx::default();
+            assert!(!s.ph_policy());
+            if s.vote.twice {
+                s.ctx = crate::state::Ctx::default();
+                assert!(!s.ph_policy());
+            }
+            let paid: Vec<u64> = s.players.iter().map(|p| 50 - u64::from(p.cash)).collect();
+            assert_eq!(told, paid, "policy {policy}");
+            taxed += paid.iter().sum::<u64>();
+        }
+        assert!(taxed > 0);
     }
 
     #[test]

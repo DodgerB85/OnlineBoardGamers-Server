@@ -283,7 +283,6 @@ fn seat_view(state: &State, seat: u8) -> Value {
     view["requestOptions"] = json!(requests);
     view["strategyBidsRevealed"] = json!(state.firms.iter().flatten().all(|f| f.strategy.is_some()));
     view["over"] = json!(state.is_over());
-    view["lastRolls"] = json!(rolls_since(state, state.log_mark.min(state.log.len())));
     // the top tile's region side is public (it picks where events happen); its event side and the order stay hidden
     view["tileTop"] = json!(state.tile_stack.last().map(|&t| crate::data::data().tile_region[t as usize]));
     if state.decision.kind == crate::action::Kind::DeployExhaust {
@@ -301,7 +300,11 @@ fn seat_view(state: &State, seat: u8) -> Value {
     if state.phase == crate::state::Phase::Vote {
         view["voteTable"] = json!(state.vote_table());
     }
-    view["lastNotes"] = json!(notes_since(state, state.log_mark.min(state.log.len())));
+    // the same dice and notes in the order they happened, for the Results strip
+    view["lastResults"] = json!(results_since(state, state.log_mark.min(state.log.len())));
+    if state.decision.kind == crate::action::Kind::TradeDeclare {
+        view["tradeShips"] = json!(state.ships_in_zone(state.pres_in_progress()));
+    }
     view["aiCard"] = json!(ai_card(state));
     view["log"] = json!([]);
     // only the player whose planned step failed is told on the table; History has the round
@@ -337,11 +340,11 @@ fn notes_since(state: &State, from: usize) -> Vec<Value> {
 }
 
 fn log_since(state: &State, from: usize, dice: bool) -> Vec<Value> {
-    state.log[from..]
-        .iter()
-        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-        .filter(|line| line.get("dice").is_some() == dice)
-        .collect()
+    results_since(state, from).into_iter().filter(|line| line.get("dice").is_some() == dice).collect()
+}
+
+fn results_since(state: &State, from: usize) -> Vec<Value> {
+    state.log[from..].iter().filter_map(|line| serde_json::from_str(line).ok()).collect()
 }
 
 /// Automatic steps (attrition, bonuses, revenue, events, upkeep) have no
@@ -1150,8 +1153,9 @@ mod tests {
     #[test]
     fn storm_die_roll_is_a_public_note() {
         let mut state = opening(CONFIG).unwrap();
+        let from = state.log.len();
         let regions = state.storm_regions();
-        let note = &notes_since(&state, 0)[0];
+        let note = &notes_since(&state, from)[0];
         assert_eq!(note["note"], "storm");
         assert!(["1", "2e", "2w", "3s", "4"].contains(&note["face"].as_str().unwrap()));
         assert_eq!(regions.is_none(), note["zone"] == -1);
@@ -1200,16 +1204,16 @@ mod tests {
     #[test]
     fn last_rolls_and_notes_are_only_the_latest_actions() {
         let mut state = opening(CONFIG).unwrap();
+        let from = state.log.len();
         state.roll_check(2, "test");
         state.note(json!({"note": "law", "law": 0, "passed": false}));
-        assert_eq!(rolls_since(&state, 0).len(), 1);
-        assert_eq!(notes_since(&state, 0).len(), 1);
+        assert_eq!(rolls_since(&state, from).len(), 1);
+        assert_eq!(notes_since(&state, from).len(), 1);
         let seat = state.decision.seat.unwrap();
         let action = state.legal_actions()[0].clone();
         apply(&mut state, seat, &action).unwrap();
         let view = seat_view(&state, seat);
-        assert!(view["lastRolls"].as_array().unwrap().is_empty());
-        assert!(view["lastNotes"].as_array().unwrap().is_empty());
+        assert!(view["lastResults"].as_array().unwrap().iter().all(|line| line.get("dice").is_none() && line["note"] != "law"));
     }
 }
 
@@ -1587,7 +1591,7 @@ mod pause_tests {
         let mut passed = vec![];
         auto_pass(&mut state, &armed(1, connection, &[other]), None, &mut passed).unwrap();
         assert_eq!(passed[0], (1, Action::Done));
-        assert!(!seat_view(&state, 0)["lastRolls"].as_array().unwrap().is_empty(), "the roll still shows");
+        assert!(seat_view(&state, 0)["lastResults"].as_array().unwrap().iter().any(|line| line.get("dice").is_some()), "the roll still shows");
     }
 
     #[test]

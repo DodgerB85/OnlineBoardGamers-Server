@@ -19,12 +19,12 @@ const KINDS = computed(() => ({
 	play: { name: t("VP before final scoring"), icon: vpIcon },
 	firms: { name: t("Firms after deregulation"), icon: shareIcon },
 	prison: { name: t("Prisoners"), icon: vpIcon },
-	power: { name: t("Power award"), icon: powerIcon },
+	power: { name: props.view.config?.players === 1 ? t("Power award (solo: most power only)") : t("Power award"), icon: powerIcon },
 	shares: { name: t("Company shares"), icon: shareIcon },
 	workshops: { name: t("Workshops"), icon: workshopCard() },
 	failure: { name: t("Failure card"), icon: props.view.failure_card == null ? vpIcon : failureCard(props.view.failure_card) },
 	retirement: { name: t("Retirement"), icon: vpIcon },
-	soloFailure: { name: t("Solo failure adjustment"), icon: vpIcon },
+	soloFailure: { name: t("Company failed early (solo handbook table)"), icon: vpIcon },
 }));
 
 const FAILURES = bridge.filter((c) => c.kind === "failure"); // engine failure card order
