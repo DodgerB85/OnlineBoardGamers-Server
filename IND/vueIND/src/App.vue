@@ -37,6 +37,7 @@ import * as rfm from "./js/INDmapData"
 import * as funcs from "./js/INDfuncs"
 import * as controller from "./js/INDcontroller"
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue"
+import ReplaySinceBanner from "../../../Lobby/static/Lobby/common/ReplaySinceBanner.vue"
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js"
 
 import i18n from "./i18n"
@@ -63,6 +64,22 @@ const statusBanner = computed(() => {
 	}
 })
 
+async function openReplaySince({ lastOwnIndex }) {
+	if (personal.haltPlay || store.topMenuViews.showLoader || store.topMenuViews.performingRewind) return
+	if (store.topMenuViews.generatingReplay) return
+	if (store.hiddenMoney) {
+		store.gameMessages.rewindErrorText = i18n.global.t("topMenu.replayHiddenMoney")
+		return
+	}
+	if (!store.topMenuViews.showReplay) {
+		store.replayResetData = funcs.simpleExportWholeModel()
+		store.topMenuViews.showReplay = true
+		await replay.generateReplayData()
+	}
+	if (store.replayData.length === 0) return
+	replay.goToReplayStep(Math.max(0, Math.min(lastOwnIndex, store.replayData.length - 1)))
+}
+
 // Check if we're in history-only mode
 if (window.initData.historyOnly === true) {
 	store.historyOnly = true
@@ -80,15 +97,6 @@ watchEffect(() => {
 
 	// Update the body background color directly
 	document.body.style.backgroundColor = backgroundColour
-})
-
-// Tab title + favicon indicate whose turn it is at a glance.
-watchEffect(() => {
-	const gameName = funcs.htmlUnescape(store.gameName || "")
-	const yourTurn = personal.canPlay()
-	document.title = yourTurn ? i18n.global.t("websocket.yourTurn") + " - " + gameName : "OBG - " + gameName
-	const icon = document.querySelector('link[rel="icon"]')
-	if (icon) icon.href = yourTurn ? "/static/IND/images/turn_icon.svg" : "/static/IND/images/ind_icon.png"
 })
 
 watchEffect(() => {
@@ -515,7 +523,17 @@ function getWholeMiddleAreaClass() {
 		</defs>
 	</svg>
 	<TopMenu v-if="!store.historyOnly" />
-	<GameStatusBanner v-if="!store.historyOnly" v-bind="statusBanner" />
+	<GameStatusBanner v-if="!store.historyOnly" v-bind="statusBanner" :is-busy="personal.haltPlay || store.topMenuViews.showLoader || store.topMenuViews.performingRewind" />
+	<ReplaySinceBanner
+		:is-busy="personal.haltPlay || store.topMenuViews.showLoader || store.topMenuViews.performingRewind"
+		v-if="!store.historyOnly"
+		:history="store.computedHistory"
+		:pov="personal.pov"
+		:player-names="store.players.map((player) => player.displayName || player.name)"
+		:disabled="store.hiddenMoney"
+		:is-replay="statusBanner.isReplay"
+		:is-game-over="statusBanner.isGameOver"
+		@open="openReplaySince" />
 	<GameSummary />
 	<div
 		id="wholeMiddleArea"

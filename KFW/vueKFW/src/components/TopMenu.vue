@@ -59,6 +59,7 @@ function toggleBug() {
 async function toggleReplay() {
 	if (store.viewSettings.generatingReplay) return
 	if (!store.viewSettings.showReplay) {
+		if (personal.haltPlay || store.viewSettings.showLoader || store.viewSettings.performingRewind) return
 		store.replayResetData = funcs.exportKFWmodel(true)
 		store.viewSettings.showReplay = true
 

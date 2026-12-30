@@ -4,8 +4,9 @@ import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, defaultOptio
 import { compactAction, compactHistoryActionParams, finalPositionsFor } from "./ROWfuncs"
 import * as rf from "./ROWreference"
 import { skipMissingTurns } from "./ROWmodel"
-import { buildReplayFrames, enterReplay, previousOwnTurnIndex } from "./ROWreplay"
+import { buildReplayFrames, canReplay, enterReplay, exitReplay, goToHistoryStep, previousOwnTurnIndex, setOnReplayExit } from "./ROWreplay"
 import { useModelStore } from "../stores/ROWstore"
+import { usePersonalStore } from "../stores/ROWpersonal"
 import { adminChangesFor, applyAdminChanges } from "./ROWadmin"
 
 const players = [
@@ -14,6 +15,60 @@ const players = [
 ]
 
 describe("ROW replay rebuilding", () => {
+	it.each(["saving", "performingRewind", "haltPlay"])("does not capture a replay snapshot during %s", async (operation) => {
+		setActivePinia(createPinia())
+		const store = useModelStore()
+		const personal = usePersonalStore()
+		const game = Game.start(players, defaultOptions(), new JavaRandom(9))
+		store.setGame(game)
+		const liveGame = store.game
+		store.history.push([rf.HIST_END_TURN, 0, 0])
+		const lock = operation === "saving" ? store : operation === "haltPlay" ? personal : store.viewSettings
+		lock[operation] = true
+		await enterReplay()
+		expect(store.liveBeforeReplay).toBeNull()
+		expect(store.viewSettings.showReplay).toBe(false)
+		expect(store.viewSettings.generatingReplay).toBe(false)
+		expect(store.game).toBe(liveGame)
+	})
+
+	it("reviews active-game history without requiring or exposing the hidden opening", async () => {
+		setActivePinia(createPinia())
+		const store = useModelStore()
+		const rng = new JavaRandom(9)
+		const game = Game.start(players, defaultOptions(), rng)
+		store.setGame(game)
+		const move = { type: ActionType.MOVE, steps: game.possibleMoves(game.currentPlayer)[0].steps }
+		store.history.push(
+			[rf.actionCode(move.type), 0, 0, [compactHistoryActionParams(move)]],
+			[rf.HIST_END_TURN, 0, 0, []],
+			[rf.actionCode(move.type), 1, 0, [compactHistoryActionParams(move)]],
+		)
+		const live = JSON.stringify(store.state)
+		const previousWindow = globalThis.window
+		globalThis.window = { initData: {} }
+		try {
+			expect(canReplay()).toBe(true)
+			await enterReplay()
+			expect(store.viewSettings.showReplay).toBe(true)
+			expect(store.replayHistoryOnly).toBe(true)
+			goToHistoryStep(0)
+			expect(store.replayIndex).toBe(0)
+			expect(store.historyHighlights.locations).toEqual(move.steps)
+			expect(JSON.stringify(store.state)).toBe(live)
+			expect(store.replayInitial).toBeNull()
+			expect(store.replayOpening).toBeNull()
+			let exitHandlerCalled = 0
+			setOnReplayExit(() => { exitHandlerCalled += 1 })
+			exitReplay()
+			expect(exitHandlerCalled).toBe(1)
+			expect(JSON.stringify(store.state)).toBe(live)
+			expect(store.historyHighlights.locations).toEqual([])
+		} finally {
+			globalThis.window = previousWindow
+		}
+	})
+
 	it("rebuilds a recorded end-turn from the opening position", () => {
 		const rng = new JavaRandom(9)
 		const game = Game.start(players, defaultOptions(), rng)

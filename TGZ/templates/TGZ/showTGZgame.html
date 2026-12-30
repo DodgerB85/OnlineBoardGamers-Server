@@ -117,6 +117,8 @@
 {% if finishedGame %}initData.finishedGame = true;{% endif %}
   initData.KickoutFlexiDataArray = {{KickoutFlexiDataArray|script_json}};
   initData.latestUpdate = {{ latestUpdateLiteral }};
+  initData.myMove = {% if myMove %}true{% else %}false{% endif %};
+
   initData.deleteVotesData = {{ deleteVotesData |script_json }};
   initData.statsExcludeVotesData = {{ statsExcludeVotesData |script_json }};
   

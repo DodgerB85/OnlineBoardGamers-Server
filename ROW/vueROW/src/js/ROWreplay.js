@@ -154,11 +154,23 @@ export function goToHistoryStep(historyIndex) {
 	goToReplayStep(frameIndexForHistory(historyIndex))
 }
 
+export function canReplay() {
+	const store = useModelStore()
+	return store.viewSettings.showReplay || store.replayFrames.length > 1 || store.history.length > 0
+}
+
 /** Enter read-only replay: view the most recent recorded position. */
+let onReplayExitHandler = null
+
+export function setOnReplayExit(handler) {
+	onReplayExitHandler = handler
+}
+
 export async function enterReplay() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 	if (store.viewSettings.showReplay || store.viewSettings.generatingReplay) return
+	if (personal.haltPlay || store.saving || store.viewSettings.performingRewind) return
 	const g = store.game
 	if (!g) return
 	store.viewSettings.generatingReplay = true
@@ -176,6 +188,7 @@ export async function enterReplay() {
 				? (opening[rf.SETUP_RECIPE_PLAYERS] ?? []).map((index) => store.state?.players?.[index]).filter(Boolean).map((player) => ({ ...player }))
 				: null
 		}
+		store.replayHistoryOnly = !store.replayInitial && !store.replayOpening && store.history.length > 0
 		let builtNew = false
 		if (store.replayInitial && !personal.automaGame) {
 			const built = await buildReplayFramesWithProgress(store.replayInitial, store.history, (progress) => {
@@ -187,8 +200,12 @@ export async function enterReplay() {
 				builtNew = true
 			}
 		}
-		if (!builtNew) store.replayFrameHistory = store.replayFrames.map((_, index) => index)
-		if (store.replayFrames.length <= 1) {
+		if (store.replayHistoryOnly) {
+			// Active viewers do not receive the hidden opening needed to rebuild positions.
+			store.replayFrames = store.history.map(() => null)
+			store.replayFrameHistory = store.history.map((_, index) => index)
+		} else if (!builtNew) store.replayFrameHistory = store.replayFrames.map((_, index) => index)
+		if (store.replayFrames.length === 0 || (!store.replayHistoryOnly && store.replayFrames.length <= 1)) {
 			store.gameMessages.errorText = i18n.global.t("error.noReplayData")
 			store.liveBeforeReplay = null
 			return
@@ -247,6 +264,7 @@ export function exitReplay() {
 	store.viewSettings.generatingReplay = false
 	store.viewSettings.replayProgress = 0
 	store.replayIndex = -1
+	store.replayHistoryOnly = false
 	store.clearHistoryHighlights()
 	if (store.liveBeforeReplay) {
 		const snap = store.liveBeforeReplay
@@ -255,4 +273,5 @@ export function exitReplay() {
 		store.setGame(deserializeGame(snap))
 	}
 	store.touch()
+	if (onReplayExitHandler) onReplayExitHandler()
 }

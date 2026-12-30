@@ -1,3 +1,4 @@
+import { createResyncQueue } from "../../../../Lobby/static/Lobby/common/liveRecovery.js"
 import * as funcs from "../js/RNBfuncs.js"
 import * as WS from "./RNBwebsocket.js"
 import * as controller from "../js/RNBcontroller.js"
@@ -158,6 +159,7 @@ export async function saveGame(saveRewind, saveContext = false) {
 			store.gameMessages.errorText = t("io.olderVersion")
 			store.viewSettings.showLoader = false
 			personal.haltPlay = false
+			checkForLatestData()
 			return
 		}
 		personal.latestUpdate = data.latestUpdate
@@ -182,6 +184,7 @@ export async function saveGame(saveRewind, saveContext = false) {
 		const errorStack = error && error.stack ? String(error.stack).substring(0, 1200) : "no stack"
 		const browserInfo = typeof navigator !== "undefined" ? navigator.userAgent : "unknown UA"
 		sendDiscordWebhook(`RNB save error - ${gameInfo}: [${errorName}] ${errorMsg} | UA: ${browserInfo} | stack: ${errorStack}`)
+		checkForLatestData()
 	}
 }
 
@@ -480,6 +483,7 @@ export async function saveStackMove(saveRewind = true, overrideBKSN = null, over
 			store.gameMessages.errorText = t("io.olderVersion")
 			store.viewSettings.showLoader = false
 			personal.haltPlay = false
+			checkForLatestData()
 			return
 		}
 		// If your move was saved, then just store that
@@ -599,6 +603,7 @@ export async function saveStackMove(saveRewind = true, overrideBKSN = null, over
 		store.gameMessages.errorText = t("io.saveError")
 		store.viewSettings.showLoader = false
 		personal.haltPlay = false
+		checkForLatestData()
 	}
 }
 
@@ -729,6 +734,7 @@ export async function saveConflictMove(saveRewind = true, overrideBKSN = null, o
 			store.gameMessages.errorText = t("io.olderVersion")
 			store.viewSettings.showLoader = false
 			personal.haltPlay = false
+			checkForLatestData()
 			return
 		}
 
@@ -831,6 +837,7 @@ export async function saveConflictMove(saveRewind = true, overrideBKSN = null, o
 		const errorStack = error && error.stack ? String(error.stack).substring(0, 1200) : "no stack"
 		const browserInfo = typeof navigator !== "undefined" ? navigator.userAgent : "unknown UA"
 		sendDiscordWebhook(`RNB conflict move save error - ${gameInfo}: [${errorName}] ${errorMsg} | UA: ${browserInfo} | stack: ${errorStack}`)
+		checkForLatestData()
 	}
 }
 
@@ -916,6 +923,9 @@ export async function savePrePhaseConflict() {
 		const data = await response.json()
 		if (data.syncError === true) {
 			store.gameMessages.errorText = t("io.olderVersion")
+			store.viewSettings.showLoader = false
+			personal.haltPlay = false
+			checkForLatestData()
 			return
 		}
 		// If the move was directly processed, do normal end of turn stuff
@@ -942,6 +952,8 @@ export async function savePrePhaseConflict() {
 			return
 		}
 	} catch (error) {
+		store.viewSettings.showLoader = false
+		personal.haltPlay = false
 		console.error("Error fetching data:", error)
 		store.gameMessages.errorText = t("io.saveFailed")
 		const payloadInfo = `turn=${postData.turn}, phase=${postData.phase}, LU=${postData.latestUpdate}, action=${postData.action}, BKSN=${postData.BKSN}`
@@ -951,6 +963,7 @@ export async function savePrePhaseConflict() {
 		const errorStack = error && error.stack ? String(error.stack).substring(0, 1200) : "no stack"
 		const browserInfo = typeof navigator !== "undefined" ? navigator.userAgent : "unknown UA"
 		sendDiscordWebhook(`RNB pre-phase conflict save error - ${gameInfo}: [${errorName}] ${errorMsg} | UA: ${browserInfo} | stack: ${errorStack}`)
+		checkForLatestData()
 	}
 }
 
@@ -1084,6 +1097,9 @@ export async function savePrePhaseMain() {
 		const data = await response.json()
 		if (data.syncError === true) {
 			store.gameMessages.errorText = t("io.olderVersion")
+			store.viewSettings.showLoader = false
+			personal.haltPlay = false
+			checkForLatestData()
 			return
 		}
 		// If your move was saved, then just store that
@@ -1103,6 +1119,8 @@ export async function savePrePhaseMain() {
 			return
 		}
 	} catch (error) {
+		store.viewSettings.showLoader = false
+		personal.haltPlay = false
 		console.error("Error fetching data:", error)
 		store.gameMessages.errorText = t("io.saveFailed")
 		const payloadInfo = `turn=${postData.turn}, phase=${postData.phase}, LU=${postData.latestUpdate}, action=${postData.action}, BKSN=${postData.BKSN}`
@@ -1112,6 +1130,7 @@ export async function savePrePhaseMain() {
 		const errorStack = error && error.stack ? String(error.stack).substring(0, 1200) : "no stack"
 		const browserInfo = typeof navigator !== "undefined" ? navigator.userAgent : "unknown UA"
 		sendDiscordWebhook(`RNB pre-phase main save error - ${gameInfo}: [${errorName}] ${errorMsg} | UA: ${browserInfo} | stack: ${errorStack}`)
+		checkForLatestData()
 	}
 }
 
@@ -1477,7 +1496,7 @@ export async function sendChatMessage(newEntry) {
 		const data = await response.json()
 		if (!data.chatData) return false
 		store.chatData = funcs.decompressChatData(data.chatData)
-		if (personal.liveWS) WS.RNBwebSocket.send("NEWCHATTS" + String(personal.gameID)) //+ String(result.latestUpdate));
+		WS.broadcastChatUpdate()
 		return true
 	} catch (error) {
 		console.error("Error sending chat:", error)
@@ -1518,11 +1537,13 @@ export async function reloadChatData() {
 	}
 }
 
-export async function reloadGameData(updatingFromWSAndCanPlay = false, forceRepair = false) {
+export async function reloadGameData(updatingFromWSAndCanPlay = false, forceRepair = false, liveRefresh = false) {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 	let csrftoken = funcs.getCookie("csrftoken")
-	store.viewSettings.showLoader = true
+	const requestedUpdate = personal.latestUpdate
+	let applyingLiveRefresh = false
+	if (!liveRefresh) store.viewSettings.showLoader = true
 	store.clearMessages()
 
 	let oldPhase = store.gameflow.phase
@@ -1548,6 +1569,12 @@ export async function reloadGameData(updatingFromWSAndCanPlay = false, forceRepa
 			throw new Error("Network response was not ok")
 		}
 		const data = await response.json()
+		if (liveRefresh && (isLiveRefreshBlocked() || String(personal.latestUpdate) !== String(requestedUpdate))) return false
+		if (liveRefresh) {
+			applyingLiveRefresh = true
+			store.viewSettings.showLoader = true
+			personal.haltPlay = true
+		}
 		stack.resetStackControlData()
 		const wasInPrePhase = store.gameflow.phase >= rf.PRE_PHASE_OFFSET
 		let storedActionStackCopy = []
@@ -1581,7 +1608,7 @@ export async function reloadGameData(updatingFromWSAndCanPlay = false, forceRepa
 			turnOrderNeedsRepair = model.turnOrderNeedsKickstart(turnOrderBeforeHistoryFilter, turnOrderAfterHistoryFilter)
 		}
 
-		personal.secondsToNextKickout = data.secondsToNextKickout
+		resyncKickoutCountdown(data)
 		personal.latestUpdate = data.latestUpdate
 
 		window.initData.latestUpdate = data.latestUpdate
@@ -1683,6 +1710,13 @@ export async function reloadGameData(updatingFromWSAndCanPlay = false, forceRepa
 		}
 	} catch (error) {
 		console.error("Error fetching data:", error)
+		if (liveRefresh) {
+			if (applyingLiveRefresh) {
+				store.viewSettings.showLoader = false
+				personal.haltPlay = false
+			}
+			throw error
+		}
 	}
 }
 
@@ -1793,6 +1827,7 @@ export async function kickout() {
 		if (data.syncError) {
 			store.gameMessages.errorText = t("io.olderVersion")
 			store.viewSettings.showLoader = false
+			checkForLatestData()
 			return
 		}
 		if (data.voteCast) {
@@ -1816,6 +1851,7 @@ export async function kickout() {
 		console.error("Error kicking:", error)
 		rf.doAdminAlrt("Error Kicking")
 		store.viewSettings.showLoader = false
+		checkForLatestData()
 	}
 }
 
@@ -1896,50 +1932,57 @@ export async function castVote(topic) {
 	}
 }
 
-export async function checkForLatestData() {
-	const store = useModelStore()
+function resyncKickoutCountdown(data) {
 	const personal = usePersonalStore()
-	let csrftoken = funcs.getCookie("csrftoken")
-	try {
-		const response = await fetch("/RNB/data/3/", {
-			method: "POST",
-			body: JSON.stringify({
-				gameID: personal.gameID,
-				latestUpdate: personal.latestUpdate,
-			}),
-			headers: { "X-CSRFToken": csrftoken },
-		})
-
-		if (!response.ok) {
-			throw new Error("Network response was not ok")
-		}
-		const data = await response.json()
-		if (data.gameDoesNotExist === true) location.reload()
-		if (data.latest === true) return
-		else {
-			if (store.gameflow.phase === rf.PHASE_GAME_OVER) funcs.importRNBmodel(data.gameDataB64, true)
-			else funcs.importRNBmodel(data.gameDataB64, false)
-			// TEST THIS Clear any stale pre-phase / in-progress data that importRNBmodel doesn't reset
-			//store.actionStack.splice(0)
-			//store.undoPoints.splice(0)
-
-			personal.gameDataB64 = data.gameDataB64
-			personal.secondsToNextKickout = data.secondsToNextKickout
-			personal.latestUpdate = data.latestUpdate
-
-			personal.currentMoveData = data.currentMoveData
-			personal.allMyMoveData = data.allMyMoveData
-			personal.gameDataB64 = data.gameDataB64
-			// If you have a move, import that too for the visuals
-			loadCurrentMove()
-
-			store.viewSettings.showLoader = false
-			controller.startPlayerTurn()
-		}
-	} catch (error) {
-		console.error("Error fetching data:", error)
+	if (data.secondsToNextKickout != null) personal.secondsToNextKickout = Number(data.secondsToNextKickout)
+	if (data.kickoutRequired != null) personal.kickoutRequired = Number(data.kickoutRequired)
+	if (Array.isArray(data.KickoutFlexiDataArray)) window.initData.KickoutFlexiDataArray = data.KickoutFlexiDataArray
+	clearInterval(personal.kickoutCountdownIntervalTimer)
+	clearInterval(personal.kickoutFlexiCountdownIntervalTimer)
+	if (personal.finishedGame || personal.trainingGame) return
+	if (personal.secondsToNextKickout <= 1200) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
+	if (personal.kickoutRequired === 1) {
+		const name = controller.currentPlayerObj()?.name
+		const used = (window.initData.KickoutFlexiDataArray || []).find((entry) => entry[0] === name)?.[1] || 0
+		personal.flexiSecondsToNextKickout = Math.max(0, 86400 - used + personal.secondsToNextKickout)
+		personal.kickoutFlexiCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
 	}
 }
+
+function isLiveRefreshBlocked() {
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	return Boolean(personal.haltPlay || store.viewSettings.showLoader || store.viewSettings.showReplay || store.viewSettings.generatingReplay || store.viewSettings.performingRewind)
+}
+
+export const checkForLatestData = createResyncQueue(async () => {
+	const personal = usePersonalStore()
+	if (personal.trainingGame || personal.tutorial || window.initData?.spoilerFree || !personal.gameID || personal.gameID < 0) return
+	if (isLiveRefreshBlocked()) return false
+	const requestedUpdate = personal.latestUpdate
+	let csrftoken = funcs.getCookie("csrftoken")
+	const response = await fetch("/RNB/data/3/", {
+		method: "POST",
+		body: JSON.stringify({
+			gameID: personal.gameID,
+			latestUpdate: personal.latestUpdate,
+		}),
+		headers: { "X-CSRFToken": csrftoken },
+	})
+
+	if (!response.ok) {
+		throw new Error("Network response was not ok")
+	}
+	const data = await response.json()
+	if (isLiveRefreshBlocked() || String(personal.latestUpdate) !== String(requestedUpdate)) return false
+	if (data.gameDoesNotExist === true) location.reload()
+	if (data.latest === true) {
+		resyncKickoutCountdown(data)
+		return
+	}
+	return await reloadGameData(personal.canPlay(), false, true)
+
+})
 
 export async function submitStatsExcludeConsent() {
 	//const store = useModelStore()

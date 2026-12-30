@@ -478,13 +478,14 @@ def CNSdata(request, dataType):
 
     presenter = currentGame.presenter()
 
+    if dataType in (1, 3) and currentGame.gameStatus == "FINISHED" and request.user.is_authenticated:
+        user_gp = currentGame.players.filter(player=request.user).first()
+        if user_gp and user_gp.is_pending_finish:
+            user_gp.is_pending_finish = False
+            user_gp.save()
+
     if dataType == 1:
         # Send game data
-        if currentGame.gameStatus == "FINISHED":
-            user_gp = currentGame.players.filter(player=request.user).first()
-            if user_gp and user_gp.is_pending_finish:
-                user_gp.is_pending_finish = False
-                user_gp.save()
         return JsonResponse(
             {
                 "gameData": currentGame.gameData,
@@ -507,16 +508,26 @@ def CNSdata(request, dataType):
         )
     # Check for update comparison, and update or do nothing
     if dataType == 3:
+        kickoutData = {
+            "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+            "kickoutRequired": presenter.kickoutRequired(),
+            "KickoutFlexiDataArray": [
+                [gp.player.username, gp.flexiSecondsUsed]
+                for gp in currentGame.players.select_related("player")
+                if gp.player and gp.flexiSecondsUsed
+            ],
+        }
         gameUpdate = int(jsonData["latestUpdate"])
         latestUpdate = int(currentGame.latestUpdate)
         if gameUpdate == latestUpdate:
-            return JsonResponse({"latest": True}, safe=False)
+            return JsonResponse({"latest": True, **kickoutData}, safe=False)
         # Else Send game data
         return JsonResponse(
             {
                 "latest": False,
+                "finishedGame": currentGame.gameStatus == "FINISHED",
                 "gameData": currentGame.gameData,
-                "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+                **kickoutData,
                 "latestUpdate": currentGame.latestUpdate,
                 "seatPlayerNames": presenter.getSeatPlayerNames(),
                 "myName": request.user.username if request.user.is_authenticated else "",

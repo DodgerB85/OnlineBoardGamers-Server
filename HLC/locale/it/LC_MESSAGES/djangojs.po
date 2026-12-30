@@ -1425,3 +1425,16 @@ msgstr "Collegato"
 #: .\static\HLC\JS\HLCwebsocket.js:95
 msgid "Error"
 msgstr "Errore"
+
+#: .\static\HLC\JS\HLCreplay.js:78
+msgid "1 move since your last turn"
+msgstr "1 mossa dal tuo ultimo turno"
+
+#: .\static\HLC\JS\HLCreplay.js:80
+#, python-format
+msgid "%(count)s moves since your last turn"
+msgstr "%(count)s mosse dal tuo ultimo turno"
+
+#: Lobby/static/Lobby/common/legacyTurnSignals.js:18
+msgid "It is your turn"
+msgstr "È il tuo turno"

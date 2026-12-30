@@ -92,6 +92,7 @@ export const useModelStore = defineStore("store", () => {
 	/** Client-side replay frames (one per rebuilt action, or turn starts for old/automa games). */
 	const replayFrames = ref([])
 	const replayFrameHistory = ref([])
+	const replayHistoryOnly = ref(false)
 	const historyHighlights = reactive({
 		locations: [],
 		cities: [],
@@ -221,6 +222,7 @@ export const useModelStore = defineStore("store", () => {
 		setupSeed,
 		replayFrames,
 		replayFrameHistory,
+		replayHistoryOnly,
 		replayIndex,
 		historyHighlights,
 		clearHistoryHighlights,

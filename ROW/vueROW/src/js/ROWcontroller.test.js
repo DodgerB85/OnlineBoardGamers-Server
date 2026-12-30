@@ -4,14 +4,15 @@ import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, Unlockable, 
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
 import * as controller from "./ROWcontroller"
+import * as replay from "./ROWreplay"
 import * as rf from "./ROWreference"
-import { loadFinalReveal, loadRewind, saveGame, updateDataFromLoadRewind } from "../backend/ROW_IO"
+import { loadFinalReveal, loadRewind, reloadGameData, saveGame, updateDataFromLoadRewind } from "../backend/ROW_IO"
 import { compactHistoryActionParams, expandAction, expandHistoryAction, exportROWmodel } from "./ROWfuncs"
 import i18n from "../i18n"
 
 vi.mock("../backend/ROW_IO", async (importOriginal) => {
 	const actual = await importOriginal()
-	return { ...actual, saveGame: vi.fn(), loadFinalReveal: vi.fn(), loadRewind: vi.fn(), updateDataFromLoadRewind: vi.fn() }
+	return { ...actual, saveGame: vi.fn(), reloadGameData: vi.fn(), loadFinalReveal: vi.fn(), loadRewind: vi.fn(), updateDataFromLoadRewind: vi.fn() }
 })
 vi.mock("../backend/ROWwebsocket", async (importOriginal) => {
 	const actual = await importOriginal()
@@ -30,6 +31,7 @@ let game
 beforeEach(() => {
 	setActivePinia(createPinia())
 	vi.mocked(saveGame).mockReset()
+	vi.mocked(reloadGameData).mockReset()
 	vi.mocked(saveGame).mockResolvedValue({ latestUpdate: "2", secondsToNextKickout: 0, kickoutRequired: 0, KickoutFlexiDataArray: [] })
 	store = useModelStore()
 	personal = usePersonalStore()
@@ -329,4 +331,84 @@ describe("hidden-information checkpoints", () => {
 		expect(controller.perform({ type: ActionType.GAIN_1_CERTIFICATE })).toBe(true)
 		expect(ps.tempCertificates).toBe(3)
 	})
+})
+
+it("retries a failed catch-up with backoff", async () => {
+	vi.useFakeTimers()
+	const log = vi.spyOn(console, "error").mockImplementation(() => {})
+	try {
+		vi.mocked(reloadGameData).mockReset().mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ latest: true, secondsToNextKickout: 90 })
+		await controller.reloadFromServer()
+		expect(reloadGameData).toHaveBeenCalledOnce()
+		await vi.advanceTimersByTimeAsync(2000)
+		expect(reloadGameData).toHaveBeenCalledTimes(2)
+		expect(personal.secondsToNextKickout).toBe(90)
+		expect(vi.getTimerCount()).toBe(0)
+	} finally {
+		log.mockRestore()
+		vi.useRealTimers()
+	}
+})
+
+it.each(["saving", "performingRewind", "generatingReplay"])("defers catch-up during %s, including a response already in flight", async (operation) => {
+	vi.useFakeTimers()
+	try {
+		const liveGame = store.game
+		let finishFetch
+		vi.mocked(reloadGameData).mockImplementationOnce(() => new Promise((resolve) => { finishFetch = resolve }))
+		const fetching = controller.reloadFromServer()
+		const lock = operation === "saving" ? store : store.viewSettings
+		lock[operation] = true
+		const saved = exportROWmodel(game, new JavaRandom(1))
+		const response = { latestUpdate: "2", gameData: saved.gameData, hiddenData: JSON.stringify(saved.hiddenData) }
+		finishFetch(response)
+		await fetching
+		expect(store.game).toBe(liveGame)
+		expect(personal.latestUpdate).toBe(1)
+		expect(controller.canAct()).toBe(false)
+
+		await vi.advanceTimersByTimeAsync(1000)
+		expect(reloadGameData).toHaveBeenCalledOnce()
+		lock[operation] = false
+		vi.mocked(reloadGameData).mockResolvedValue(response)
+		await vi.advanceTimersByTimeAsync(1000)
+		expect(reloadGameData).toHaveBeenCalledTimes(2)
+		expect(personal.latestUpdate).toBe(2)
+		expect(store.game).not.toBe(liveGame)
+		expect(store.game.currentPlayer).toBe(game.currentPlayer)
+		expect(vi.getTimerCount()).toBe(0)
+	} finally {
+		vi.useRealTimers()
+	}
+})
+
+it("keeps the replay snapshot at its version when catch-up completes during replay generation", async () => {
+	vi.useFakeTimers()
+	try {
+		store.history.push([rf.HIST_END_TURN, 0, 0])
+		const live = JSON.stringify(store.state)
+		const newer = Game.start(PLAYERS, defaultOptions("FIRST", { buildings: "BEGINNER" }), new JavaRandom(1))
+		newer.currentPlayerState().balance += 9
+		const saved = exportROWmodel(newer, new JavaRandom(1))
+		const response = { latestUpdate: "2", gameData: saved.gameData, hiddenData: JSON.stringify(saved.hiddenData) }
+		let finishFetch
+		vi.mocked(reloadGameData).mockImplementationOnce(() => new Promise((resolve) => { finishFetch = resolve })).mockResolvedValue(response)
+		const fetching = controller.reloadFromServer()
+		const opening = replay.enterReplay()
+		expect(store.viewSettings.generatingReplay).toBe(true)
+		finishFetch(response)
+		await fetching
+		expect(personal.latestUpdate).toBe(1)
+		await vi.advanceTimersByTimeAsync(0)
+		await opening
+		expect(store.viewSettings.showReplay).toBe(true)
+		expect(JSON.stringify(store.state)).toBe(live)
+		replay.setOnReplayExit(() => { void controller.reloadFromServer() })
+		replay.exitReplay()
+		await vi.waitFor(() => expect(personal.latestUpdate).toBe(2))
+		expect(store.game.currentPlayerState().balance).toBe(newer.currentPlayerState().balance)
+	} finally {
+		replay.setOnReplayExit(null)
+		vi.useRealTimers()
+	}
 })

@@ -24,6 +24,7 @@ import * as replay from "./js/BUSreplay"
 import * as rf from "./js/BUSreference.js"
 import * as view from "./js/BUSview.js"
 import * as model from "./js/BUSmodel.js"
+import * as funcs from "./js/BUSfuncs.js"
 
 import TopMenu from "./components/TopMenu.vue"
 import GameBoard from "./components/GameBoard.vue"
@@ -35,6 +36,7 @@ import DebugArea from "./components/DebugArea.vue"
 import TopMenuViews from "./components/TopMenuViews.vue"
 import ReplayArea from "./components/ReplayArea.vue"
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue"
+import ReplaySinceBanner from "../../../Lobby/static/Lobby/common/ReplaySinceBanner.vue"
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js"
 
 import { computed, watch } from "vue"
@@ -82,6 +84,7 @@ function isMyTurn() {
 }
 
 const BUS_PLAYER_COLOURS = ["#0C64AE", "#0E7964", "#6E365E", "#EB2E0F", "#FB9907"]
+const playerNames = computed(() => store.players.map((p) => p.displayName || p.name))
 const statusBanner = computed(() => {
 	const playerObj = currentTurnPlayer()
 	return {
@@ -93,6 +96,16 @@ const statusBanner = computed(() => {
 		player: playerObj ? { name: playerObj.displayName, background: BUS_PLAYER_COLOURS[personal.getCorrectedColour(playerObj.colour)] || "#555555" } : null,
 	}
 })
+
+async function openReplaySince({ lastOwnIndex }) {
+	if (personal.haltPlay || store.topMenuViews.showLoader || store.performingRewind) return
+	if (store.topMenuViews.generatingReplay || store.topMenuViews.showReplay) return
+	store.endReplayResetData = funcs.exportBUSmodel(false, true)
+	await replay.generateReplayData()
+	if (store.replayData.length === 0) return
+	const step = Math.max(0, Math.min(lastOwnIndex, store.replayData.length - 1))
+	replay.goToReplayStep(step)
+}
 
 // THis is needed as it's used right here to display under the board
 function getFlexiTimeString(playerName) {
@@ -129,7 +142,15 @@ function getFlexiTimeString(playerName) {
 <template>
 	<GameMessages />
 	<TopMenu />
-	<GameStatusBanner v-bind="statusBanner" />
+	<GameStatusBanner v-bind="statusBanner" :is-busy="personal.haltPlay || store.topMenuViews.showLoader || store.performingRewind" />
+	<ReplaySinceBanner
+		:is-busy="personal.haltPlay || store.topMenuViews.showLoader || store.performingRewind"
+		:history="store.history"
+		:pov="personal.pov"
+		:player-names="playerNames"
+		:is-replay="store.topMenuViews.showReplay || store.topMenuViews.generatingReplay"
+		:is-game-over="store.gameflow.gameEnded > 0"
+		@open="openReplaySince" />
 	<div id="wholeMiddleArea" :class="store.topMenuViews.showReplay ? 'greyBackground' : 'normalBackground'">
 		<transition name="fadeMainArea">
 			<div id="middle" v-if="!store.performingRewind">

@@ -1431,3 +1431,16 @@ msgstr "Connecté"
 #: .\static\HLC\JS\HLCwebsocket.js:95
 msgid "Error"
 msgstr "Erreur"
+
+#: .\static\HLC\JS\HLCreplay.js:78
+msgid "1 move since your last turn"
+msgstr "1 coup depuis votre dernier tour"
+
+#: .\static\HLC\JS\HLCreplay.js:80
+#, python-format
+msgid "%(count)s moves since your last turn"
+msgstr "%(count)s coups depuis votre dernier tour"
+
+#: Lobby/static/Lobby/common/legacyTurnSignals.js:18
+msgid "It is your turn"
+msgstr "C'est à vous de jouer"

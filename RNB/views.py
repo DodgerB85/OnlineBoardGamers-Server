@@ -2404,6 +2404,12 @@ def RNBdata(request, dataType=1):
         returnData = {
             "gameDataB64": gameDataB64,
             "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+            "kickoutRequired": presenter.kickoutRequired(),
+            "KickoutFlexiDataArray": [
+                [gp.player.username, gp.flexiSecondsUsed]
+                for gp in currentGame.players.select_related("player")
+                if gp.player and gp.flexiSecondsUsed
+            ],
             "finishedGame": currentGame.gameStatus == "FINISHED",
             "latestUpdate": currentGame.latestUpdate,
             "currentMoveData": presenter.getCurrentMoveDataForPlayer(request.user.username),
@@ -2426,10 +2432,19 @@ def RNBdata(request, dataType=1):
         )
     # Check for update comparison, and update or do nothing
     if dataType == 3:
+        kickoutData = {
+            "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+            "kickoutRequired": presenter.kickoutRequired(),
+            "KickoutFlexiDataArray": [
+                [gp.player.username, gp.flexiSecondsUsed]
+                for gp in currentGame.players.select_related("player")
+                if gp.player and gp.flexiSecondsUsed
+            ],
+        }
         gameUpdate = int(jsonData["latestUpdate"])
         latestUpdate = int(currentGame.latestUpdate)
         if gameUpdate == latestUpdate:
-            return JsonResponse({"latest": True}, safe=False)
+            return JsonResponse({"latest": True, **kickoutData}, safe=False)
         # Else Send game data
         # 1. Get the raw binary (Gzip + MsgPack)
         # raw_blob = currentGame.gameDataBLOB or b""
@@ -2440,7 +2455,7 @@ def RNBdata(request, dataType=1):
             {
                 "latest": False,
                 "gameDataB64": gameDataB64,
-                "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+                **kickoutData,
                 "latestUpdate": currentGame.latestUpdate,
                 "currentMoveData": presenter.getCurrentMoveDataForPlayer(request.user.username),
                 "allMyMoveData": presenter.getAllMyMoveDataForPlayer(request.user.username),
