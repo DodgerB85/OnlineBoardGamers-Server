@@ -95,9 +95,7 @@ impl State {
                 }
                 4 => {
                     // failure from the loans ends the game at once, before the Expectations step
-                    if !self.failed_pending && self.balance < self.expectations() as i32 {
-                        self.set_standing(-1);
-                    }
+                    self.check_expectations();
                     if self.failed_pending {
                         self.end_game(true);
                         return false;
@@ -131,6 +129,12 @@ impl State {
                     return self.go(Phase::Events);
                 }
             }
+        }
+    }
+
+    pub(crate) fn check_expectations(&mut self) {
+        if !self.failed_pending && self.balance < self.expectations() as i32 {
+            self.set_standing(-1);
         }
     }
 

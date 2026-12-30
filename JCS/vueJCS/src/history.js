@@ -63,6 +63,8 @@ export function buildHistoryRows({ events = [], view = null, playerNames = [], g
 		rows.push({
 			key: `step-${event.step}`,
 			step: event.step,
+			turn: event.turn,
+			phase: event.phase,
 			event,
 			label,
 			boundary,
@@ -96,4 +98,35 @@ export function buildHistoryRows({ events = [], view = null, playerNames = [], g
 		});
 	}
 	return newestFirst ? [...rows].reverse() : rows;
+}
+
+const rowText = (row) => [row.player, row.label, ...(row.rolls ?? []).map((roll) => roll.text), ...(row.notes ?? []), row.auto].filter(Boolean).join(" ").toLowerCase();
+
+// Chronological rows -> [{ row }] for the cards outside the game and [{ turn, step, phases: [{ phase, rows }] }] for the moves,
+// keeping the rows that contain every word of `query`. A turn's `step` is the position before its first move.
+export function groupHistory(rows, query = "") {
+	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+	const groups = [];
+	let turn = null, part = null;
+	for (const row of rows) {
+		if (row.step == null) {
+			if (!words.length) groups.push({ key: row.key, row });
+			continue;
+		}
+		// system rows (rewind, resign) belong where they happened; a law's vote is part of Parliament
+		const number = row.turn ?? turn?.turn ?? 1;
+		const phase = row.phase == null ? part?.phase ?? "setup" : row.phase === "vote" && turn?.turn === number && part?.phase === "parliament" ? "parliament" : row.phase;
+		if (turn?.turn !== number) {
+			groups.push(turn = { key: `turn-${row.step}`, turn: number, step: Math.max(0, row.step - 1), phases: [] });
+			part = null;
+		}
+		if (part?.phase !== phase) turn.phases.push(part = { key: `phase-${row.step}`, phase, rows: [] });
+		const text = words.length ? rowText(row) : "";
+		if (words.every((word) => text.includes(word))) part.rows.push(row);
+	}
+	return groups.filter((group) => {
+		if (group.row) return true;
+		group.phases = group.phases.filter((entry) => entry.rows.length);
+		return group.phases.length > 0;
+	});
 }

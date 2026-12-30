@@ -152,6 +152,9 @@ impl State {
     pub(crate) fn advance(&mut self) {
         for _ in 0..100_000 {
             self.run_to_decision();
+            if self.answer_from_firm_plan() {
+                continue;
+            }
             let crown_to_answer = self.crown.is_some() && self.decision.seat == self.crown;
             if !crown_to_answer || !self.crown_decides() {
                 return;
@@ -258,6 +261,7 @@ impl State {
         self.stock_broker = None;
         self.stock_broker_denied.clear();
         self.bonus_log.clear();
+        self.firm_failed.clear();
         for s in self.immature.iter_mut() {
             *s = 0;
         }

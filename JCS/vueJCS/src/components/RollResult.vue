@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { rollText } from "../labels.js";
 import Dice from "./Dice.vue";
 import { t } from "../protocol.js";
@@ -10,6 +10,8 @@ const open = ref(false);
 const root = ref(null);
 const toggle = ref(null);
 const count = computed(() => (props.rolls?.length ?? 0) + (props.notes?.length ?? 0));
+// New dice show themselves beside the button that rolled them; a page load does not reopen old ones.
+watch(() => JSON.stringify(props.rolls ?? []), (rolls) => { open.value = rolls !== "[]"; });
 function close() {
 	open.value = false;
 	toggle.value?.focus();

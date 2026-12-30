@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import vpIcon from "../../../assets/icons/victory-point.webp?url";
 import shareIcon from "../../../assets/icons/company-share.webp?url";
 import powerIcon from "../../../assets/icons/power.webp?url";
+import bridge from "../../../engine/data/bridge_cards.json" with { type: "json" };
 import { failureCard, workshopCard } from "../cardArt.js";
 import { buildBgStatsUrl } from "../bgStats.js";
 import { finalScores } from "../finalScores.js";
@@ -26,8 +27,20 @@ const KINDS = computed(() => ({
 	soloFailure: { name: t("Solo failure adjustment"), icon: vpIcon },
 }));
 
+const FAILURES = bridge.filter((c) => c.kind === "failure"); // engine failure card order
+const failure = computed(() => (props.view.failure_card == null ? null : FAILURES[props.view.failure_card]));
+const effect = computed(() => failure.value?.text.split("\n(")[0]); // without the historical note
+
+// Power behind the Power award, by source (engine power_log; empty for games finished before it was recorded).
+const SOURCES = {
+	shipyards: t("Shipyards"), workshops: t("Workshops"), luxuries: t("Luxuries"), prestige: t("Prestige cards"), shares: t("Company shares"),
+	laws: t("Passed laws"), primeMinister: t("Prime Minister"), trophies: t("Trophies"), blackmail: t("Blackmail"), spouses: t("Spouses"), prestigePower: t("Power printed on prestige cards"),
+};
+const powerOf = (seat) => (props.view.power_log ?? []).filter(([s]) => s === seat).map(([, source, count, power]) => ({ source, name: SOURCES[source] ?? source, count, power }));
+
 const rows = computed(() => finalScores(props.view, { playerName: props.playerName, missing: props.missing }).map((row) => ({
 	...row,
+	power: powerOf(row.seat),
 	lines: row.lines.map((line) => ({ ...(KINDS.value[line.kind] ?? { name: line.kind, icon: vpIcon }), ...line })),
 })));
 // Every failure is the Company Standing falling to 0 (events, a failed law, expectations missed); otherwise the scenario's last turn ended.
@@ -59,10 +72,12 @@ const signed = (n) => (n > 0 ? "+" + n : String(n));
 	<section class="gameOverPanel" :aria-label="t('Game over')">
 		<h2>{{ t("Game over") }}</h2>
 		<p class="reason">
-			<img v-if="view.ending === 'failed' && view.failure_card != null" :src="failureCard(view.failure_card)" class="failureCard"
-				:alt="t('Company failure card')" :title="t('Company failure card')" />
 			{{ reason }} <span v-if="jointWinners">{{ t("Tied on VP: the engine ranks ties by window icons, then Prime Minister order.") }}</span></p>
 		<p class="winnerLine"><strong>{{ winnerLine }}</strong> <span v-if="winners.length && !crownWon">{{ t("Congratulations!") }}</span></p>
+		<div v-if="failure" class="failure">
+			<img :src="failureCard(view.failure_card)" class="failureCard" :alt="t('Company failure card') + ': ' + failure.name" />
+			<div><small>{{ t("Company failure card") }}</small><h3>{{ t(failure.name) }}</h3><p>{{ t(effect) }}</p></div>
+		</div>
 		<div class="standings">
 			<article v-for="r in rows" :key="r.seat" class="standing" :class="{ winner: r.place === 1, departed: r.left }" :style="{ borderTopColor: seatColours[r.seat] }">
 				<header>
@@ -74,6 +89,10 @@ const signed = (n) => (n > 0 ? "+" + n : String(n));
 					<li v-for="l in r.lines" :key="l.kind"><img :src="l.icon" alt="" :class="{ art: l.kind === 'workshops' || l.kind === 'failure' }" />
 						<span>{{ l.name }}</span><b>{{ l.kind === "play" ? l.vp : signed(l.vp) }}</b></li>
 				</ul>
+				<table v-if="r.power.length" class="power">
+					<caption><img :src="powerIcon" alt="" /> {{ t("Power") }} {{ r.power.reduce((sum, p) => sum + p.power, 0) }}</caption>
+					<tbody><tr v-for="p in r.power" :key="p.source"><th scope="row">{{ p.name }}<small v-if="p.count > 1"> × {{ p.count }}</small></th><td>{{ p.power }}</td></tr></tbody>
+				</table>
 			</article>
 		</div>
 		<div v-if="bgStatsUrl" class="bgStats">
@@ -90,7 +109,10 @@ const signed = (n) => (n > 0 ? "+" + n : String(n));
 .gameOverPanel { margin: 8px 0; padding: 8px 12px; background: #f4f0e4; border: 1px solid #9ab; border-radius: 4px; }
 h2 { margin: 0 0 2px; font-size: 1.2em; }
 .reason { margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
-.failureCard { height: 120px; border-radius: 6px; box-shadow: 0 1px 4px #0004; }
+.failure { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0 0 8px; }
+.failure > div { max-width: 520px; }
+.failure h3, .failure p { margin: 2px 0; }
+.failureCard { height: 150px; border-radius: 6px; box-shadow: 0 1px 4px #0004; }
 .standings { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
 .standing { background: #fff; border: 1px solid #bbb; border-top: 6px solid; border-radius: 4px; padding: 4px 8px; }
 .standing.winner { background: lightgreen; border-color: #4a4; }
@@ -105,6 +127,10 @@ img.art { height: 20px; border-radius: 2px; }
 ul { list-style: none; margin: 4px 0 0; padding: 0; }
 li { display: flex; align-items: center; gap: 4px; }
 li span { flex: 1; }
+.power { width: 100%; margin-top: 6px; border-top: 1px solid #0003; border-collapse: collapse; font-size: 13px; }
+.power caption { padding-top: 4px; font-weight: bold; text-align: left; }
+.power th { font-weight: normal; text-align: left; }
+.power td { text-align: right; }
 .rematch { margin: 6px 0 0; }
 .bgStats { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; }
 .bgStats .actionsLineButton, .rematch .actionsLineButton { display: inline-block; text-decoration: none; color: #171717; }

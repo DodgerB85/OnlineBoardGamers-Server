@@ -83,20 +83,42 @@ impl State {
                 if self.merger_plan_pending() {
                     return true;
                 }
+                if self.planning.is_some() {
+                    // a plan is made as if everyone will agree
+                    self.firm_ask.clear();
+                    self.firm_yes = SHARE_LIMIT as u32;
+                }
                 // consents in order; any "no" cancels, except in a takeover (do_firm_consent)
                 if let Some(&s) = self.firm_ask.first() {
                     self.decide(s, Kind::FirmConsent);
                     return true;
                 }
                 let (a, who) = self.firm_prop.take().unwrap();
-                if self.consents_enough(&a, who) {
+                let agreed = self.consents_enough(&a, who);
+                if agreed && self.still_possible(&a, who) {
                     self.exec_firm(who, &a);
+                    if self.rules_v20() && Some(who) != self.crown {
+                        self.agreed(&a, who);
+                    }
                     self.ctx.k = 0;
                     self.ctx.n += 1;
                 } else {
+                    if agreed {
+                        self.report_failed(who, a, None);
+                    }
                     // a takeover without a majority is dropped
                     self.ctx.k += 1;
                     self.ctx.i += 1;
+                }
+                continue;
+            }
+            if let Some(seat) = self.planning {
+                self.decide(seat, Kind::FirmsAct);
+                return true;
+            }
+            if self.firm_round.is_some() {
+                if self.firm_round_pending() {
+                    return true;
                 }
                 continue;
             }
@@ -121,6 +143,24 @@ impl State {
             }
             self.decide(seat, Kind::FirmsAct);
             return true;
+        }
+    }
+
+    /// v20: a share may be given away while its owner's proposal waits for consent.
+    fn still_possible(&mut self, a: &Action, who: u8) -> bool {
+        if !self.rules_v20() || Some(who) == self.crown {
+            return true;
+        }
+        let tried = std::mem::take(&mut self.ctx.tried);
+        let possible = self.legal_firms_act(who).contains(a);
+        self.ctx.tried = tried;
+        possible
+    }
+
+    /// v20: investments and ships may be repeated after a yes; a refused one stays refused.
+    fn agreed(&mut self, a: &Action, who: u8) {
+        if matches!(a, Action::Invest { .. } | Action::FirmShip { .. }) {
+            self.ctx.tried.retain(|(s, t)| *s != who || t != a);
         }
     }
 
@@ -209,6 +249,7 @@ impl State {
         // Allow repeats of investment/shipping consent actions; the manager consents each time.
         let repeatable = |a: &Action| {
             self.rules_v14()
+                && (!self.rules_v20() || Some(s) == self.crown)
                 && matches!(a, Action::Invest { .. } | Action::FirmShip { .. })
         };
         v.retain(|a| {
@@ -889,7 +930,7 @@ impl State {
 
     // ============================================================ Revenue: expenses and dividends
 
-    fn firm_expenses(&self, m: u8) -> u32 {
+    pub(crate) fn firm_expenses(&self, m: u8) -> u32 {
         let f = self.manager_of(m).unwrap();
         f.ships.len() as u32 + (f.shares.len() as u32).max(firm_expense(f.value))
     }

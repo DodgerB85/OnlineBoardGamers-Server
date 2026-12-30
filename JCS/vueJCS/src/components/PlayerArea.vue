@@ -6,12 +6,12 @@ import {
 } from "../cardArt.js";
 import { OFFICES } from "../boardGeometry.js";
 import FirmCharter from "./FirmCharter.vue";
-import { aiCardText, CLIMATES, londonCardName, readable, seatColours, targetName } from "../labels.js";
+import { decidingSeats, aiCardText, CLIMATES, londonCardName, readable, seatColours, targetName } from "../labels.js";
 import { t } from "../protocol.js";
 import vpIcon from "../../../assets/icons/victory-point.webp?url";
 import shareIcon from "../../../assets/icons/company-share.webp?url";
 
-const props = defineProps({ view: Object, playerName: Function, missing: Array, finished: Boolean, targets: Object, previewTargets: { type: Array, default: () => [] }, glow: { type: Array, default: () => [] }, you: { type: Number, default: -1 } });
+const props = defineProps({ view: Object, playerName: Function, missing: Array, finished: Boolean, targets: Object, previewTargets: { type: Array, default: () => [] }, glow: { type: Array, default: () => [] }, you: { type: Number, default: -1 }, unsetCards: { type: Array, default: () => [] } });
 const emit = defineEmits(["pick"]);
 
 const legal = (key) => props.targets?.has(key);
@@ -96,7 +96,7 @@ const groups = (seat) => {
 		[t("AI cards"), props.view.crown === seat && props.view.aiCard ? aiCards(props.view) : []],
 		[t("Offices"), heldOffices(seat).map((ix) => ({ key: `o${ix}`, target: `office:${ix}`, name: OFFICES[ix].name, art: officeCard(ix), fatigue: props.view.offices[ix].fatigue }))],
 		[t("London cards"), [
-			...london(seat).map((c) => ({ key: `l${c.id}`, target: `london:${c.id}`, name: londonCardName(c.id), art: londonCard(c.id), played: c.played })),
+			...london(seat).map((c) => ({ key: `l${c.id}`, target: `london:${c.id}`, name: londonCardName(c.id), art: londonCard(c.id), played: c.played, unset: !c.played && props.unsetCards.includes(c.id) })),
 			...Array.from({ length: hiddenBlackmail(seat) }, (_, n) => ({ key: `blk${n}`, attrs: labelled(t("Blackmail")), art: back("blackmail") })),
 		]],
 		[t("Promises"), promisesHeld(seat).map((p) => ({ key: `p${p.owner}-${p.kind}`, attrs: labelled(`${t("Promise")} ${props.playerName(p.owner)}`), art: promiseCard(p.owner, p.kind) }))],
@@ -125,14 +125,14 @@ const cardName = (kind, id) => `${kind} ${id + 1}`;
 			</div>
 		</div>
 		<article v-for="(player, seat) in view.players" :key="seat" class="playerCard" v-bind="hit(`seat:${seat}`, playerName(seat))"
-			:class="{ current: view.decision.seat === seat && !finished, mine: you === seat, gone: missing.includes(playerName(seat)) }"
+			:class="{ current: decidingSeats(view).includes(seat) && !finished, mine: you === seat, gone: missing.includes(playerName(seat)) }"
 			:style="{ '--seat': seatColours[seat] }">
 			<header>
 				<img :src="familyPiece(seat, 0)" alt="" class="portrait" />
 				<div class="who">
 					<span class="name">{{ playerName(seat) }}</span>
 					<span v-if="you === seat" class="tag you">{{ t("You") }}</span>
-					<span v-if="view.decision.seat === seat && !finished" class="tag acting">{{ t("To decide") }}</span>
+					<span v-if="decidingSeats(view).includes(seat) && !finished" class="tag acting">{{ view.firmPlanning ? t("Planning") : t("To decide") }}</span>
 					<span v-if="view.winner === seat" class="tag win">{{ t("Winner") }}</span>
 					<span v-if="view.button === seat" class="tag button" :title="t('Decides for the Crown when it must choose')">{{ t("Player Button") }}</span>
 				</div>
@@ -154,6 +154,7 @@ const cardName = (kind, id) => `${kind} ${id + 1}`;
 					<div v-for="(c, i) in g.cards" :key="c.key" class="miniCard" :class="{ played: c.played }" :style="g.fan ? { '--i': i, '--c': i % 3, '--r': Math.floor(i / 3) } : null" v-bind="cardHit(c)"
 						@mouseenter="peek = c" @mouseleave="peek = null" @focusin="peek = c" @focusout="peek = null">
 						<img :src="c.art" alt="" />
+						<span v-if="c.unset" class="noPause" :title="t('Play will not stop for this card. Set a pause under Blackmail, beside Deals.')">{{ t("No pause set") }}</span>
 						<span v-if="c.fatigue" class="fatigue" role="img" v-bind="labelled(`${t('fatigue')}: ${c.fatigue}`)"><i v-for="n in c.fatigue" :key="n"></i></span>
 					</div>
 				</div>
@@ -198,6 +199,7 @@ header { display: grid; grid-template-columns: 40px 1fr; grid-template-areas: "p
 .cards { display: flex; flex-wrap: wrap; gap: 4px; }
 .miniCard { position: relative; width: 72px; border-radius: 4px; }
 .miniCard.played { opacity: .6; }
+.noPause { position: absolute; left: 2px; right: 2px; bottom: 2px; padding: 1px 2px; border-radius: 3px; background: #fffdf2e8; color: #75530d; font-size: 10px; line-height: 13px; text-align: center; }
 /* Fatigue cubes on an office card, in the lower left of its portrait (the top half), clear of the card's text. */
 .fatigue { position: absolute; left: 4px; bottom: calc(50% + 3px); display: flex; flex-wrap: wrap; gap: 2px; }
 .fatigue i { width: 10px; height: 10px; background: #b2511d; border: 1px solid #fff; }

@@ -307,6 +307,14 @@ pub enum Action {
         trade: Trade,
         cubes: i8,
     },
+    /// An offer from `from` that `to` accepted: `give` goes to `to` and `take` comes back, all or
+    /// nothing. The server commits it for a stored offer only.
+    Deal {
+        from: u8,
+        to: u8,
+        give: Vec<Action>,
+        take: Vec<Action>,
+    },
     // --- generic answers ---
     /// 2 players: buy a Crown Handbook favor for `cubes` promise cubes.
     BuyFavor {
@@ -315,6 +323,8 @@ pub enum Action {
     },
     /// 2 players: buy no favor, and do not ask again this phase.
     SkipFavors,
+    /// v20: every sealed Firms plan of a round, logged by the server when the last one is in.
+    FirmPlans(Vec<(u8, Vec<Action>)>),
     Done,
     Yes,
     No,
@@ -524,6 +534,8 @@ pub enum Kind {
     // firms
     FirmsAct,
     FirmConsent,
+    /// v20: planned steps that cannot both happen: whose goes first (Seat).
+    FirmClash,
     FirmStrategy,
     FirmFill,
     /// Tied initiative: pick who fills orders next.

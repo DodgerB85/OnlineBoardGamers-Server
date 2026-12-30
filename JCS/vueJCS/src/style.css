@@ -4,6 +4,7 @@ body { margin: 0; font-family: Arial, sans-serif; color: #242424; background: #d
 button, summary { cursor: pointer; }
 button:disabled { cursor: default; opacity: .55; }
 button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid #16649a; outline-offset: 2px; }
+.chatBadge { display: inline-block; min-width: 18px; margin-left: 5px; padding: 1px 5px; border-radius: 9px; background: #c4161c; color: #fff; font: bold 12px/16px Arial, sans-serif; }
 .seatMarker { display: inline-block; vertical-align: middle; width: 12px; height: 12px; border: 1px solid #fff; border-radius: 50%; }
 .actionsLineButton {
 	margin: 10px; width: fit-content; border: 2px solid green; border-radius: 5px;
@@ -79,14 +80,17 @@ button.actionHint { border: 0; background: none; font-family: inherit; text-alig
 .abilityIcon { height: 28px; vertical-align: middle; margin-right: 6px; }
 .phaseIcon { height: 18px; vertical-align: -4px; margin-right: 4px; }
 .transferTools { display: flex; align-items: center; gap: 12px; }
-.actionArea .gameUtilities, .actionArea .transferTools { flex: none; order: 3; }
+.actionArea .gameUtilities, .actionArea .transferTools, .actionArea .blackmailPanel { flex: none; order: 3; }
 /* Give… and Resign are secondary: a divider after the decision buttons, and smaller, so they never sit next to Agree/Refuse. */
-.actionArea .transferTools, .actionArea .gameUtilities:not(.turnControls) { font-size: 13px; }
+.actionArea .transferTools, .actionArea .blackmailPanel, .actionArea .gameUtilities:not(.turnControls) { font-size: 13px; }
 .actionArea:has(.choiceList button) .transferTools, .actionArea:has(.choiceList button) .gameUtilities:not(.turnControls) { margin-left: 28px; padding-left: 16px; border-left: 2px solid #abc2d2; }
-.actionArea:has(.choiceList button) .transferTools + .gameUtilities { margin-left: 0; padding-left: 0; border-left: 0; }
+.actionArea:has(.choiceList button) .transferTools ~ .gameUtilities:not(.turnControls) { margin-left: 0; padding-left: 0; border-left: 0; }
 .actionArea .gameUtilities.turnControls { order: 2; }
 /* In flow above the board (never over it); the strip above it grows when the choices wrap. */
 .votePanel { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 14px; padding: 2px 8px; background: #edf5fc; border: 1px solid #abc2d2; font-size: 13px; }
+.votePanel.ballot > .voteForm { flex: 1 1 935px; }
+.votePanel.ballot .voteInfo { display: grid; gap: 4px; flex: 0 0 120px; }
+.votePanel.ballot > .dialBlock { flex: 0 0 112px; flex-direction: column; text-align: center; }
 .voteInfo { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; max-width: 340px; text-align: left; }
 .lawThumb, .lawCard, .lawCard button { padding: 0; border: 0; background: none; }
 .lawThumb { display: block; }
@@ -101,13 +105,6 @@ button.actionHint { border: 0; background: none; font-family: inherit; text-alig
 .dirToggle .actionsLineButton { margin: 0; border-radius: 0; }
 .dirToggle .actionsLineButton.on { background: green; color: #fff; }
 
-.transferRequests { flex: 1 1 100%; order: 1; display: grid; gap: 8px; margin: 8px 0; }
-.transferRequest { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; padding: 10px 12px; border: 1px solid #c5d4e0; border-radius: 6px; background: #f5f8fa; }
-.transferRequest.incoming { border-left: 4px solid #52718a; background: #edf4f9; }
-.transferRequestText { display: grid; gap: 3px; }
-.transferRequestText b { color: #334d62; font-size: 12px; }
-.transferRequestButtons { display: flex; flex-wrap: wrap; gap: 6px; }
-.transferRequests p { margin: 0; font-size: 12px; color: #4a5a66; }
 .kickoutArea, .resignConfirm { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 6px 10px; border: 1px solid #c5d4e0; border-radius: 6px; background: #f5f8fa; font-size: 14px; }
 .setupDraftCard { padding: 0; border: 2px solid #52718a; border-radius: 6px; background: #fff; cursor: pointer; box-shadow: 0 2px 5px #0003; }
 .setupDraftCard img { display: block; width: 120px; height: auto; border-radius: 4px; }

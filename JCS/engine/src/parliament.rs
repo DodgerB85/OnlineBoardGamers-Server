@@ -373,6 +373,7 @@ impl State {
                 0 => {
                     self.vote.against = vec![0; n as usize];
                     self.vote.for_votes = vec![false; n as usize];
+                    self.vote.for_cast = vec![0; n as usize];
                     self.vote.committed.clear();
                     self.vote.cast_any = false;
                     self.vote.cast_in_round = false;
@@ -527,6 +528,9 @@ impl State {
                 self.vote.support += votes as i32;
                 if let Some(f) = self.vote.for_votes.get_mut(s as usize) {
                     *f = true;
+                }
+                if let Some(n) = self.vote.for_cast.get_mut(s as usize) {
+                    *n += votes;
                 }
             }
             Dir::Against => {

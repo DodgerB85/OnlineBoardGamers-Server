@@ -1,4 +1,6 @@
+import { groupItems } from "./deal.js";
 import { t } from "./protocol.js";
+import { chinaDice } from "./odds.js";
 import board from "../../engine/data/board.json" with { type: "json" };
 import bridge from "../../engine/data/bridge_cards.json" with { type: "json" };
 import mini from "../../engine/data/mini_cards.json" with { type: "json" };
@@ -23,7 +25,7 @@ const TITLES = {
 	taxPay: "Pay the tax or give something up", warShips: "Lose ships to the war", warOfficers: "Lose officers to the war",
 	retire: "Retire to a prize", prestige: "Take or discard a London card", compliance: "Comply with the law", londonPromise: "Take the card in the guarantor's place?",
 	familyPick: "Pick a family action", familyBuy: "Choose where to put it", familyExtra: "Take an extra family action?",
-	firmsAct: "Firm action", firmConsent: "Agree to the firm deal?", firmStrategy: "Set the firm's strategy", firmFill: "Fill orders for your firm",
+	firmsAct: "Firm action", firmConsent: "Agree to the firm deal?", firmClash: "Two firm plans clash: who goes first?", firmStrategy: "Set the firm's strategy", firmFill: "Fill orders for your firm",
 	fillOrder: "Choose who fills orders next", firmEmergency: "Firm emergency", firmMerge: "Propose an emergency merger?", mergePrimary: "Choose the primary firm", takePiece: "Choose which prize box gives the piece",
 	defenceChoice: "Choose the Company's defence", firmDividend: "Firm dividend", firmDividendForgo: "Forgo shares on the firm dividend?", firmDividendConsent: "Allow shareholders to forgo shares?",
 	firmPayFrom: "Pay the firm's expenses", mergeDrop: "Plan the merger's share returns",
@@ -76,6 +78,7 @@ const DIAL = [[0, 1, 0], [2, 2, 0], [0, 0, 1], [2, 1, 0], [1, 3, 0], [2, 2, 0], 
 const CONSEQUENCES = ["Tax", "Bonus", "Power"];
 export const lawName = (i) => t(LAWS[i] ?? "");
 export const londonCardName = (i) => t(LONDON[i] ?? "London card");
+export const londonCardText = (i) => t(LONDON_CARDS[i].text);
 export const policyName = (i) => {
 	const [consequence, token, window] = DIAL[i];
 	return f("%s: %s", t(CONSEQUENCES[consequence]), t(TOKENS[token])) + (window ? t(" + window tax") : "");
@@ -102,12 +105,14 @@ const entry = (x) => (typeof x === "string" ? [x] : Object.entries(x)[0]);
 const officeBack = (o) => { const name = typeof o === "string" ? OFFICE_BY_NAME[o] : "president" in o ? `President of ${PRESIDENCIES[o.president]}` : `Governor of ${REGIONS[o.governor]}`;
 	return cards(["office"]).find((c) => c.name === name); };
 const office = (o) => (typeof o === "string" ? t(OFFICE_BY_NAME[o]) : "president" in o ? f("President of %s", PRESIDENCIES[o.president]) : f("Governor of %s", REGIONS[o.governor]));
-const ent = (e) => { const [k, i] = entry(e); return k === "shipyard" ? f("Shipyard %s", SHIPS[i]) : k === "prestige" ? LONDON[i] : t(readable(k)); };
+// The person in the office: "Hire the head of Military Affairs", "their Director of Trade", "as Chairman".
+const officer = (o) => (o === "military" ? t("head of Military Affairs") : office(o));
+export const ent = (e) => { const [k, i] = entry(e); return k === "shipyard" ? f("Shipyard %s", SHIPS[i]) : k === "prestige" ? LONDON[i] : t(readable(k)); };
 
 const LAW_IDS = cards(["law", "dilemma"]).map((c) => c.id);
 export const lawOn = (view, id) => !!view?.passed?.some((law) => LAW_IDS[law] === id);
 // Votes cost £2 each under Masses Demand Franchise (engine vote_price).
-const votePrice = (view) => (lawOn(view, "masses_demand_franchise") ? 2 : 1);
+export const votePrice = (view) => (lawOn(view, "masses_demand_franchise") ? 2 : 1);
 export const ALLY_ARMY = [1, 1, 2, 2, 2, 0, 0]; // data.rs local_alliances: army index (Bombay 0, Madras 1, Bengal 2) per ally
 // The presidency whose operation is running (engine: Operation step 4..6 is Bombay, Madras, Bengal).
 const operating = (view) => (view?.phase === "operation" && view.ctx.i >= 4 && view.ctx.i <= 6 ? PRESIDENCIES[view.ctx.i - 4] : null);
@@ -131,17 +136,23 @@ function extraAction(view) {
 // "writer in Bombay", "Governor of Bengal": the piece a hire proposes, without its owner.
 function pieceText({ from }) {
 	const [k, v] = entry(from);
-	return k === "office" ? office(v) : k === "writer" ? f("writer in %s", PRESIDENCIES[v]) : k === "officer" ? f("officer in the %s army", PRESIDENCIES[v])
+	return k === "office" ? officer(v) : k === "writer" ? f("writer in %s", PRESIDENCIES[v]) : k === "officer" ? f("officer in the %s army", PRESIDENCIES[v])
 		: k === "commander" ? f("Commander of the %s army", PRESIDENCIES[v]) : t(k === "training" ? "officer in training" : "share in the Court");
 }
 // A hire that needs the other candidates' consent (nepotism): who hires which of their own pieces as what, from ctx.cand.
-const nepotism = (view, who) => view?.ctx?.cand && view.ctx.office != null && { hirer: who(view.ctx.cand.owner), piece: pieceText(view.ctx.cand), as: office(view.ctx.office) };
+const nepotism = (view, who) => view?.ctx?.cand && view.ctx.office != null && { hirer: who(view.ctx.cand.owner), piece: pieceText(view.ctx.cand), as: officer(view.ctx.office) };
+// The seats that must act: every player still planning firm investments, else the deciding seat.
+export const decidingSeats = (view) => view?.firmPlanning?.waiting ?? (view?.decision?.seat == null ? [] : [view.decision.seat]);
+// A firm action as others read it: "Invest … in their firm".
+export function firmStep(action, seat, who, view, you = null) {
+	const text = describeOption(action, who, "firmsAct", { ...view, decision: { kind: "firmsAct", seat } });
+	return (seat === you ? text : text.replace(/\byour\b/g, t("their"))).replace(/ \([^)]*\)/g, "");
+}
 // The consent being asked for: who proposes what (firm proposals carry the proposer, the ally purchase the commander).
 function consent(view, who) {
 	if (view?.firm_prop) {
 		const [action, proposer] = view.firm_prop;
-		const text = describeOption(action, who, "firmsAct", { ...view, decision: { ...view.decision, seat: proposer } });
-		return { who: who(proposer), text: text.replace(/\byour\b/g, t("their")).replace(/ \(needs their OK\)/, "") };
+		return { who: who(proposer), text: firmStep(action, proposer, who, view) };
 	}
 	return null;
 }
@@ -170,7 +181,7 @@ function favorTitle(view, who) {
 	if (nep) return f("%s wants to hire their %s as %s. Buy the Crown's consent?", nep.hirer, nep.piece, nep.as);
 	if (ally) return f("%s wants to buy the ally %s for £%s. Buy the Crown's consent?", ally.commander, ally.name, ally.cost);
 	if (decision === "debtConsent") return t("The Chairman asks for one more Company Debt advance. Buy the Crown's consent?");
-	if (view?.ctx?.office != null) return f("Hiring the %s: buy a favor from the Crown?", office(view.ctx.office));
+	if (view?.ctx?.office != null) return f("Hiring the %s: buy a favor from the Crown?", officer(view.ctx.office));
 	if (["envoyMove", "militaryMove"].includes(decision)) return f("Buy a favor before the Crown makes transfer %s of 2", view.ctx.k + 1);
 	if (decision === "deployExhaust") return f("Buy a favor before the Crown rolls to deploy into %s", REGIONS[view.ctx.target]);
 	if (denyInvestmentOffer(view)) return t("The Crown is about to invest in your firm. Deny the investment?");
@@ -179,7 +190,7 @@ function favorTitle(view, who) {
 
 // The decision title naming the office, army or presidency it is for (engine ctx), or undefined.
 function contextTitle(kind, view, who) {
-	const hiring = view?.ctx?.office != null && office(view.ctx.office), nep = nepotism(view, who);
+	const hiring = view?.ctx?.office != null && officer(view.ctx.office), nep = nepotism(view, who);
 	const pres = operating(view);
 	const governor = pres && view.ctx.target != null ? REGIONS[view.ctx.target] : null;
 	const extra = kind === "familyExtra" && extraAction(view), asked = kind === "firmConsent" && consent(view, who), ally = kind === "allyApprove" && pres && allyAsk(view, who);
@@ -199,8 +210,8 @@ function contextTitle(kind, view, who) {
 		militaryAssign: view?.training?.length && f("Military Affairs: put %s's new officer into an army", who(view.training[0])),
 		newPm: view?.vote?.law != null && t("The law failed: the new Prime Minister moves the policy"),
 		crownFavor: kind === "crownFavor" && favorTitle(view, who),
-		hire: hiring && f("Hire the %s", hiring), hireConsent: nep ? f("%s wants to hire their %s as %s", nep.hirer, nep.piece, nep.as) : hiring && f("Agree to the hire of the %s?", hiring),
-		hirePromise: nep ? f("Use a promise to hire your %s as %s?", nep.piece, nep.as) : hiring && f("Use a promise for the %s hire?", hiring), hirePreference: hiring && f("Hiring Preference: make them hire your piece as the %s?", hiring),
+		hire: hiring && (view.ctx.office === "military" ? t("Appoint to Military Affairs") : f("Hire the %s", hiring)), hireConsent: nep ? f("%s wants to hire their %s as %s", nep.hirer, nep.piece, nep.as) : hiring && f("Agree to the hire of the %s?", hiring),
+		hirePromise: nep ? f("Use a promise to hire your %s as %s?", nep.piece, nep.as) : hiring && f("Use a promise to hire the %s?", hiring), hirePreference: hiring && f("Hiring Preference: make them hire your piece as the %s?", hiring),
 		defenceChoice: view?.defence_ask && (view.defence_ask.order ? t("Choose which region the Company defends first") : view.defence_ask.army != null ? f("%s defence: choose what to exhaust", PRESIDENCIES[view.defence_ask.army]) : t("Choose which allies the Commander exhausts")),
 		familyBuy: { share: t("Buy a Company share: choose a space on the Stock Exchange"), writer: t("Take a writer: choose a Presidency") }[view?.ctx?.a?.family],
 		presOrder: pres && f("%s Presidency: choose what to do", pres),
@@ -240,7 +251,7 @@ const YES_NO = {
 const PLAIN = { administer: "Administer", buildShip: "Build a ship", regiment: "Raise a regiment", dividend: "Pay a dividend", roll: "Roll the dice",
 	drawLaw: "Draw a law", skipFavors: "Buy no favors for the rest of this phase", takeDeckTop: "Take the top card of the deck", takeDebt: "Take one more Company debt step", payOne: "Pay one prize now" };
 
-const DONE = { envoy: "Spend nothing", envoyMove: "Finish transfers", governSpend: "Spend nothing", firmsAct: "Finish firm actions", hirePreference: "Do not play it", chairmanSupport: "Done supporting", mergeDrop: "Cancel merger", firmMerge: "Let the firm be dissolved",
+const DONE = { envoy: "Spend nothing", envoyMove: "Finish transfers", governSpend: "Spend nothing", firmsAct: "Finish firm actions", hirePreference: "Do not play it", chairmanSupport: "Done supporting", mergeDrop: "Cancel merger", firmMerge: "Let the firm be dissolved", firmEmergency: "Do not invest",
 	firmDividend: "Pay no dividend", crownFavor: "Buy nothing more" };
 
 // A power-marker swap (edge) or an elephant spot (region * 10 + head region + 1, 0 = centre); both arrive as a bare Amount.
@@ -251,7 +262,7 @@ function blackmailTarget(n) {
 	return f("Swap %s and %s", TOKENS[a], TOKENS[b]);
 }
 const AMOUNT = {
-	chairmanAllocate: (n, view) => view ? f("Allocate £%s to %s", n, officeName(allocationOffice(view))) : f("Allocate £%s", n),
+	chairmanAllocate: (n, view) => view ? f("Allocate £%s to %s", n, treasuryName(allocationOffice(view), view)) : f("Allocate £%s", n),
 	chairmanDebt: (n) => (n ? f("Raise Company debt by %s", n) : t("No new debt")),
 	tradeSpend: (n, view) => view ? f("Spend £%s on trade (%s)", n, dice(n - view.ctx.list.length)) : f("Spend £%s on trade", n),
 	envoy: (n) => f("Spend £%s on the envoy (%s)", n, dice(n)),
@@ -306,7 +317,7 @@ function buyFavor({ favor, cubes: n }, who, _kind, view) {
 		invest: () => t("Have the Crown invest in your firm"), bribe: () => t("Bribe the Crown to elect you Chairman"),
 		support: () => (n > 1 ? f("Have %s Crown shares support you as Chairman", n) : t("Have 1 Crown share support you as Chairman")),
 		hire: () => t("Make the Crown's hiring decision yourself"), moreDebt: () => t("Have the Crown raise 1 more Company debt"),
-		lessDebt: () => t("Have the Crown raise 1 less Company debt"), allocate: () => f("Have the Crown allocate £%s to the %s", item.amount, office(item.office)),
+		lessDebt: () => t("Have the Crown raise 1 less Company debt"), allocate: () => f("Have the Crown allocate £%s to the %s", item.amount, officer(item.office)),
 		moreDice: () => t("Have the Crown need 1 more die"), lessDice: () => t("Have the Crown need 1 less die"),
 		govern: () => f("Have the Crown choose %s for every Company region", t({ tax: "Tax", ships: "a Company ship", regiments: "a regiment" }[item])),
 		fit: () => t("Have the Crown fit one of your ships first"), leaveUnspent: () => t("Have the Crown leave £2 unspent"),
@@ -324,7 +335,7 @@ function buyFavor({ favor, cubes: n }, who, _kind, view) {
 const ACTIONS = {
 	giveCash: (v, who) => f("Give £%s to %s", v.amount, who(v.to)),
 	giveEnterprise: (v, who) => f("Give %s to %s", ent(v.item), who(v.to)),
-	giveBlackmail: (v, who) => f("Give %s to %s", LONDON[v.card], who(v.to)),
+	giveBlackmail: (v, who) => f("Give %s to %s", LONDON[v.card] ?? t("a facedown blackmail card"), who(v.to)),
 	giveShare: (v, who) => f("Give a Company share to %s", who(v.to)),
 	giveImmatureShare: (v, who) => f("Give a new Company share to %s (cannot invest this turn)", who(v.to)),
 	giveFirmShare: (v, who) => f("Give a share in %s's firm to %s", who(v.manager), who(v.to)),
@@ -338,12 +349,16 @@ const ACTIONS = {
 		chairmanSupport: () => f("Support %s for Chairman", who(v)), chairmanPick: () => f("Elect %s Chairman", who(v)),
 		mergeDrop: () => view?.merge_excess != null ? f("Remove %s's share from the firm", who(v)) : f("Propose returning one of %s's firm shares", who(v)),
 		mergePrimary: () => f("Make %s's firm the primary firm", who(v)),
+		firmClash: () => {
+			const step = view?.firm_round?.clash?.find(([seat]) => seat === v)?.[1];
+			return step ? f("%s first: %s", who(v), firmStep(step, v, who, view)) : f("%s first", who(v));
+		},
 		oversightAppoint: () => (view ? f("Appoint %s Commander of the %s army", who(v), PRESIDENCIES[view.ctx.target]) : f("Appoint %s Commander", who(v))),
 	}[kind]?.() ?? who(v)),
 	amount: (v, who, kind, view) => (AMOUNT[kind] ?? ((n) => f("Choose %s", n)))(v, view),
 	region: (v) => REGIONS[v],
 	order: (v) => f("Order %s", ORDERS[v]),
-	office: (v, who, kind) => (kind === "boardOfControl" ? f("Dismiss the %s", office(v)) : office(v)),
+	office: (v, who, kind) => (kind === "boardOfControl" ? f("Dismiss the %s", officer(v)) : office(v)),
 	zone: (v) => f("%s sea", ZONES[v]),
 	army: (v, who, kind) => f(kind === "warOfficers" ? "Lose a regiment from the %s army" : kind === "boardOfControl" ? "Dismiss the Commander of the %s army" : "%s army", PRESIDENCIES[v]),
 	law: (v) => LAWS[v],
@@ -362,8 +377,8 @@ const ACTIONS = {
 	writer: (v) => f("Send a writer to %s", PRESIDENCIES[v.presidency]),
 	shareSlot: (v) => f("Buy the share on the £%s space", EXCHANGE_PRICES[v]),
 	fromPrize: (v) => f("Take it from the £%s prize box", PRIZES[v]),
-	hire: (v, who, kind, view) => (view?.ctx.office != null ? f("Hire %s as %s", cand(v.from, who), office(view.ctx.office)) : f("Hire %s", cand(v.from, who))),
-	playHiringPreference: (v, who, kind, view) => (view?.ctx.office != null ? f("Play Hiring Preference: hire %s as %s", cand(v.from, who), office(view.ctx.office)) : f("Play Hiring Preference: hire %s", cand(v.from, who))),
+	hire: (v, who, kind, view) => (view?.ctx.office != null ? f("Hire %s as %s", cand(v.from, who), officer(view.ctx.office)) : f("Hire %s", cand(v.from, who))),
+	playHiringPreference: (v, who, kind, view) => (view?.ctx.office != null ? f("Play Hiring Preference: hire %s as %s", cand(v.from, who), officer(view.ctx.office)) : f("Play Hiring Preference: hire %s", cand(v.from, who))),
 	move: (v, who) => move(v, who),
 	act: (v) => { const [k, i] = entry(v); return k === "governor" ? f("Operate as Governor of %s", REGIONS[i]) : k === "trade" ? t("Operate Trade") : t("Operate as Commander"); },
 	fitShip: (v, who) => f("Fit out %s's ship in the %s sea", who(v.owner), ZONES[v.zone]),
@@ -381,7 +396,7 @@ const ACTIONS = {
 	coalition: (v, who, kind, view) => f("Back %s's votes against %s with %s", who(v.to), voted(view), cashText(v.cash, view)),
 	return: (v) => { const [k, i] = entry(v); return f("Give up %s", k === "ent" ? ent(i) : k === "prize" ? f("the piece on the £%s prize (lose %s VP)", PRIZES[i], PRIZE_VP[i]) : t(k === "share" ? "a Company share" : "the Chairman's share")); },
 	formFirm: (v) => f("Start your own firm: %s (it begins with £5)", source(v.with)),
-	invest: (v, who, kind, view) => f("Invest in %s's firm: %s, adds £5 and a firm share%s", who(v.manager), source(v.with), v.manager === view?.decision.seat ? "" : t(" (needs their OK)")),
+	invest: (v, who, kind, view) => f("Invest in %s's firm: %s, adds £5 and a firm share%s", who(v.manager), source(v.with), v.manager === view?.decision.seat || kind === "firmEmergency" ? "" : t(" (needs their OK)")),
 	firmShip: (v, who, kind, view) => f("Fit a ship from %s's shipyard for the firm, £%s from its London treasury%s", who(v.owner), lawOn(view, "ship_subsidy") ? 2 : 3, v.owner === v.manager ? "" : t(" (needs their OK)")),
 	buyback: (v, who, kind, view) => {
 		const fatigued = view?.ships?.[v.ship]?.fatigued;
@@ -414,7 +429,7 @@ function defenceChoice(n, view) {
 const source = (s) => t(s === "companyShare" ? "give up a Company share" : "flip one of your workshops");
 function cand({ owner, from }, who) {
 	const [k, v] = entry(from), o = who(owner);
-	if (k === "office") return f("%s's %s", o, office(v));
+	if (k === "office") return f("%s's %s", o, officer(v));
 	if (k === "writer") return f("%s's writer in %s", o, PRESIDENCIES[v]);
 	if (k === "officer") return f("%s's officer in the %s army", o, PRESIDENCIES[v]);
 	if (k === "commander") return f("%s, Commander of the %s army", o, PRESIDENCIES[v]);
@@ -498,7 +513,7 @@ export function optionTarget(option, view) {
 		return `office:${item.office === "trade" && view?.offices?.[7].in_play ? 7 : officeIndex(item.office)}`; // a Governor General uses the Director of Trade's treasury
 	}
 	if (kind === "formFirm") return `seat:${view.decision.seat}`; // your own player board
-	if (kind === "seat") return `seat:${value}`;
+	if (kind === "seat") return view?.decision?.kind === "firmClash" ? null : `seat:${value}`; // the clashing steps are spelled out on buttons
 	if (kind === "assign") return `army:${value.army}`;
 	if (kind === "writer") return `writers:${value.presidency}`; // the Writers box of the Presidency
 	if (["fitShip", "leaseShip", "buyCompanyShip"].includes(kind)) return `zone:${kind === "fitShip" ? value.zone : value}`;
@@ -532,6 +547,18 @@ const SPEND_OFFICE = { envoy: 1, governSpend: 7 };
 // The engine names the treasury being funded in ctx.office; the index fallback serves older views.
 const ALLOCATION_OFFICES = [1, 2, 4, 5, 6];
 const allocationOffice = (view) => (view?.ctx?.office != null ? officeIndex(view.ctx.office) : ALLOCATION_OFFICES[view?.ctx?.n ?? 0] ?? 6);
+// The Governor General spends the Director of Trade's treasury.
+export const treasuryName = (index, view) => officeName(index === 1 && view?.offices?.[7]?.in_play ? 7 : index);
+// Whether another Company Debt advance needs the shareholders (engine debt_consent).
+export function debtNote(view) {
+	const c = view?.debtConsent;
+	if (!c) return "";
+	const poll = !c.others ? t("You hold every Company share, so no one else has to agree.")
+		: c.own * 2 > c.total ? f("Your own %s of %s shares are enough: it passes whatever the others answer.", c.own, c.total)
+			: f("Shareholders must agree: it needs more than half of the %s shares and you hold %s.", c.total, c.own);
+	return c.free > 1 ? f("The next %s advances need no consent.", c.free) + " " + t("After that:") + " " + poll
+		: c.free ? t("The next advance needs no consent.") + " " + t("After that:") + " " + poll : poll;
+}
 export const CHIP_MAX = 6;
 export const optionAmount = (option) => option?.amount ?? option?.buyFavor?.favor.choose?.amount ?? option?.buyFavor?.favor.prevent?.amount;
 export function amountOffice(view) {
@@ -626,6 +653,10 @@ const SHORT = {
 	merge: () => ({ text: t("Merge") }),
 	mergeMany: (v, who) => ({ text: f("Merge with %s", nameList(v.with.map(who))) }),
 	dissolve: () => ({ text: t("Dissolve") }),
+	seat: (v, who, kind, view) => {
+		const step = kind === "firmClash" && view?.firm_round?.clash?.find(([seat]) => seat === v)?.[1];
+		return step ? { text: `${who(v)}: ${shortOption(step, who, "firmsAct", view).text}` } : undefined;
+	},
 	coalition: (v, who) => ({ seat: v.to, text: f("Back %s's votes", who(v.to)) }),
 	useVoter: (v) => ({ text: t(v[0] === "for" ? "For" : "Against") }),
 	retire: (v) => ({ text: (v.from === "firm" ? t("Firm's supply") : t("Pensioners")) + (v.letters ? t(" + Letters") : "") }),
@@ -663,7 +694,7 @@ export function pickQuestion(options, who, kind, view) {
 	const [[key, v]] = Object.entries(options[0]);
 	const name = (seat) => who(seat) ?? f("Seat %s", seat + 1);
 	const ofKey = { hire: "", playHiringPreference: t("Hiring Preference: ") }[key];
-	if (ofKey != null) { const as = view?.ctx?.office != null ? f(" as %s", office(view.ctx.office)) : ""; return ofKey + f("Hire whose %s%s?", t(PIECE_NOUN[entry(v.from.from)[0]] ?? "piece"), as); }
+	if (ofKey != null) { const as = view?.ctx?.office != null ? f(" as %s", officer(view.ctx.office)) : ""; return ofKey + f("Hire whose %s%s?", t(PIECE_NOUN[entry(v.from.from)[0]] ?? "piece"), as); }
 	if (key === "exhaust" && kind === "defenceChoice") return f("Exhaust what? %s strength still needed.", view.defence_ask.need);
 	if (v.favor?.govern) return t("Choose for every Company region.");
 	if (v.favor?.exchange) return t("Choose what the Crown exhausts instead.");
@@ -717,6 +748,20 @@ function answerText(row, who, view) {
 	if (row.kind === "bonusPromise" && view?.bonus_log?.[view.ctx.cur]) { const [ix, seat] = view.bonus_log[view.ctx.cur]; return f("%s (%s's bonus as %s)", t(text), who(seat), officeName(ix)); }
 	return t(text);
 }
+// What changes hands in a deal, without its players: "£3 and 2 Company shares".
+const ITEMS = {
+	giveCash: (v) => `£${v.amount}`,
+	giveEnterprise: (v) => ent(v.item),
+	giveBlackmail: (v) => LONDON[v.card] ?? t("a facedown blackmail card"),
+	giveShare: (v, who, n) => (n === 1 ? t("a Company share") : f("%s Company shares", n)),
+	giveImmatureShare: (v, who, n) => (n === 1 ? t("a new Company share") : f("%s new Company shares", n)),
+	giveFirmShare: (v, who, n) => (n === 1 ? f("a share in %s's firm", who(v.manager)) : f("%s shares in %s's firm", n, who(v.manager))),
+	givePromise: (v, who) => f("a promise from %s (%s)", who(v.guarantor), t(PROMISES[v.kind])),
+	giveCubes: (v) => cubes(v.amount),
+	giveButton: () => t("the Player Button"),
+};
+export const itemText = (item, who, n = 1) => { const [kind, v] = entry(item); return ITEMS[kind](v, who, n); };
+const itemsText = (items, who) => nameList(groupItems(items).map(({ item, n }) => itemText(item, who, n)));
 // One history row as a sentence: who did what to whom. `row.before` is the position the choice was made in (the replay data).
 
 // Board/card/player targets a history row points at; falls back to the acting player's board.
@@ -749,13 +794,23 @@ export function historyLabel(row, playerName = (seat) => String(seat), wholeView
 	if (row.kind === "rewind") return (row.seat === 255 ? t("An admin") : row.seat == null ? "" : who(row.seat)) + " " + t("rewound the game");
 	if (row.kind === "resign") return actor + t("resigned");
 	if (row.kind === "kickout") return actor + t("was kicked out");
+	if (row.choice?.firmPlans) {
+		// answers a merger asked its own proposer for (a seat, a prize piece) are part of that step
+		const steps = ([seat, plan]) => plan.filter((a) => a.seat == null && a.fromPrize == null).map((a) => firmStep(a, seat, who, before)).join(", ") || t("nothing");
+		return t("Firm investments revealed") + (row.choice.firmPlans.length ? ": " : "") + row.choice.firmPlans.map((entry) => f("%s: %s", who(entry[0]), steps(entry))).join(" · ");
+	}
 	if (row.choice === "giveBlackmail") return actor + t("gave a blackmail card");
+	if (row.choice?.deal) {
+		const { from, to, give, take } = row.choice.deal;
+		const sides = [[from, give], [to, take]].filter(([, items]) => items.length);
+		return [actor + f("accepted a deal with %s.", who(from)), ...sides.map(([seat, items]) => f("%s gave %s.", who(seat), itemsText(items, who)))].join(" ");
+	}
 	if (row.choice === "strategy") return actor + t("committed a sealed firm strategy");
 	if (row.choice === "setupDraft") return actor + t("chose a setup card privately");
 	if (row.choice == null) return actor + decisionTitle(row.kind, before, who);
 	if (row.choice === "yes" || row.choice === "no") return actor + answerText(row, who, before);
 	const hire = typeof row.choice === "object" && row.choice.hire;
-	const filling = before?.ctx?.office != null && office(before.ctx.office);
+	const filling = before?.ctx?.office != null && officer(before.ctx.office);
 	if (hire && filling) {
 		const [k] = entry(hire.from.from), piece = hire.from.owner === row.seat ? f("their %s", pieceText(hire.from)) : cand(hire.from, who);
 		return actor + (k === "office" ? f("promoted %s to %s", piece, filling) : f("hired %s as %s", piece, filling));
@@ -765,13 +820,13 @@ export function historyLabel(row, playerName = (seat) => String(seat), wholeView
 
 // Office index order of the engine's Office::ix.
 const OFFICES = ["Chairman", "Director of Trade", "Manager of Shipping", "Military Affairs",
-	"President of Bombay", "President of Madras", "President of Bengal", "Governor-General", "Superintendent of Trade in China"];
+	"President of Bombay", "President of Madras", "President of Bengal", "Governor General", "Superintendent of Trade in China"];
 export const officeName = (index) => (index >= OFFICES.length ? f("Governor of %s", REGIONS[index - OFFICES.length]) : t(OFFICES[index]));
 
 // One plain instruction per decision kind: what to do and where (rulebook wording). Kinds not listed fall back to placeHint.
 const HINTS = {
 	deregCall: "The Prime Minister may call a special session now to vote on Deregulation. {Y} opens that vote before the London Season; {N} goes straight on.",
-	vote: "Spend cash to vote For or Against the law (£1 = 1 vote), or click {D} to stop voting. Your enterprise cards on the player boards below can vote too.",
+	vote: "Vote For or Against in the ballot below with cash and enterprises, or pass.",
 	voteMore: "{Y}: another round where players may add cash votes (£1 = 1 vote). {N}: the votes are counted now.",
 	coalitionConsent: "Each player may cast votes on behalf of another player with that player's consent, if they voted against the law (or commit to) and count those votes toward the Opposition Leader. {Y} accepts; {N} refuses and the caster gets their cash back.",
 	hire: "Click the highlighted office, army or Writers box to hire there.",
@@ -783,7 +838,6 @@ const HINTS = {
 	bonusPromise: "You hold an officeholder's-bonus promise on the bonus just paid. {Y}: you collect the money from them and the promise is spent. {N}: they keep it and you keep the promise.",
 	setupDraft: "You drew 3 setup cards: keep 2 and give the third to the Crown. Choose the card to give away.",
 	crownFavor: "Click a highlight to buy a favor. Prices are in promise cubes.",
-	blackmailCancel: "Your Man on the Inside can stop this blackmail card. {Y}: the card is spent and the blackmail has no effect. {N}: it takes effect.",
 	firmPayFrom: "The firm's expenses are paid from its London and India treasuries. Choose how much comes from London; the rest comes from India.",
 	chinaTrade: "Roll one die per ship in China (a 1 or 2 succeeds, one attempt only). Success raises the Company balance by £4 per export icon in Company-controlled regions and pays you £1 per icon. {Y}: the roll is made. {N}: no roll this turn.",
 	allyApprove: "A Commander wants to buy a local ally from your Presidency's treasury. {Y}: the ally joins their army and you pay. {N}: no purchase.",
@@ -804,7 +858,9 @@ const HINTS = {
 	familyPick: "Pick this turn's family action with the buttons.",
 	familyBuy: "Click a highlighted place on the map or on your player board to put the new piece there.",
 	familyExtra: "{Y}: one more family action. {N}: your family phase ends.",
-	firmsAct: "Click a highlighted firm to invest in it, fit its ships, take it over, merge or dissolve it, or your own board to start a firm, as often as you like; when several other firms exist, the Merge with … buttons merge two or more firms with yours at once; then click {D}.",
+	blackmailCancel: "{Y} spends your Man on the Inside. {N}: the card takes effect.",
+	firmsAct: "Click a firm to act on it, or your own board to start one; then click {D}.",
+	firmClash: "The step you do not pick may fail.",
 	firmConsent: "This firm deal needs your consent: {Y} lets it go ahead, {N} blocks it.",
 	firmDividendForgo: "Each share not forgone pays £1 from the firm's India treasury (plus the manager's £1). Choose how many of your shares to forgo; each share forgone saves the firm £1.",
 	firmDividendConsent: "Shareholders may forgo firm shares to lower the dividend the firm pays from its India treasury. {Y}: the firm pays only the shares not forgone plus the manager's £1. {N}: the firm pays the full normal dividend, or no more dividends if it cannot afford it.",
@@ -812,13 +868,13 @@ const HINTS = {
 	firmStrategy: "Set the firm's strategy using the buttons.",
 	firmFill: "Click a highlighted order on the map to fill it for your firm.",
 	fillOrder: "Click the board of the player who fills orders next, or click the Company button.",
-	firmEmergency: "Click the highlighted firm to invest in it, or click {D}.",
+	firmEmergency: "The firm cannot pay its expenses. Invest to save it or decline; each choice says what follows.",
 	firmMerge: "{Y}: the firm merges with a partner if every shareholder agrees, which saves it. {N}: the firm is dissolved. In the Firms phase, the Merge with … buttons can merge two or more firms at once.",
 	takePiece: "Click a highlighted prize box on the board to take the family piece from it.",
 	defenceChoice: "Choose which allies a successful defence exhausts, using the buttons.",
 	firmDividend: "Choose whether to pay the firm's dividend or pay no dividend. If paid, each shareholder then chooses how many shares to forgo; if a non-manager shareholder forgoes any, you are asked to consent (or the firm pays the full dividend if you refuse).",
 	mergeDrop: "Click a highlighted player board to propose returning one of their shares. Every shareholder must agree before the merger takes effect.",
-	hirePreference: "Click a highlighted piece to play Hiring Preference and force that hire, or click {D} to pass.",
+	hirePreference: "Click a highlighted piece to force that hire, or click {D}.",
 	chairmanSupport: "Click a highlighted player board to ask that player to support you as Chairman, or use the buttons.",
 	chairmanPick: "Click a highlighted player board to pick that player.",
 	chairmanDebt: "Click a highlighted space on the Company Debt track (left of the map, under Company Standing) to raise it that many steps, each adding £5 to the balance, or click the pawn's own space for no new debt.",
@@ -890,8 +946,10 @@ export function decisionHint(kind, view, keys = [], who = String) {
 			if (firm?.india == null || !Array.isArray(firm.shares)) return null;
 			return f("India treasury £%s; the full dividend costs £%s (%s plus the manager's £1). Choose %s or %s; then each shareholder chooses how many shares to forgo and you may be asked to consent.", firm.india, firm.shares.length + 1, sharesText(firm.shares.length), t(PLAIN.dividend), t(DONE.firmDividend));
 		},
-		firmsAct: () => hasMergeMany(view) && t(HINTS.firmsAct),
-		chairmanAllocate: () => f("£%s left to allocate · click a chip beside %s to give it that much (the last office takes whatever remains), or click the next Company Debt space for £5 more", view.balance, officeName(allocationOffice(view))),
+		firmClash: () => {
+			const managers = new Set((view?.firm_round?.clash ?? []).map(([, step]) => Object.values(step)[0]?.manager));
+			return managers.size === 1 && !managers.has(undefined) && f("%s's firm: the step you do not pick may fail.", who([...managers][0]));
+		},
 		familyExtra: () => extra
 			? f("Granted by %s (only the latest such law counts): {Y} takes the extra action (%s). It does not move your opportunity marker; {N} ends your family phase.", extra.law, extra.what)
 			: view?.ctx?.j === 1 ? t("Four or more offices are vacant: {Y} places an additional writer this turn (choose a Presidency next); {N} continues without the extra writer.")
@@ -900,15 +958,11 @@ export function decisionHint(kind, view, keys = [], who = String) {
 		debtConsent: () => {
 			const proposing = view?.ctx != null && !view.ctx.flag && (view.ctx.list?.length ?? 0) === 0;
 			return proposing
-				? t("You have already raised three Company Debt steps this turn. {Y} asks the other shareholders to approve one more advance (+£5 to the Company balance); {N} stops raising debt and continues allocating.")
+				? t("You have already raised three Company Debt steps this turn. {Y} asks the other shareholders to approve one more advance (+£5 to the Company balance); {N} stops raising debt and continues allocating.") + (view.debtConsent ? " " + debtNote(view) : "")
 				: t("The Chairman wants to raise one more step of Company debt (+£5 to the Company balance). {Y} agrees; {N} blocks it.");
 		},
-		chairmanAllocate: () => {
-			const spend = keys.some((key) => key.startsWith("spend:"));
-			return spend
-				? f("£%s left to allocate · click the highlighted %s box, then choose how much to spend (the last office takes whatever remains), or click the next Company Debt space for £5 more", view.balance, officeName(allocationOffice(view)))
-				: f("£%s left to allocate · click a chip beside %s to give it that much (the last office takes whatever remains), or click the next Company Debt space for £5 more", view.balance, officeName(allocationOffice(view)));
-		},
+		chairmanAllocate: () => t("Share out the whole Company Balance between the offices, then confirm."),
+		chairmanDebt: () => view?.debtConsent && t(HINTS.chairmanDebt) + " " + debtNote(view),
 		blackmailWindow: () => view?.bm_card != null
 			? f("%s: choose the card's target — click a highlighted place or one of the buttons.", LONDON[view.bm_card])
 			: t("Click a highlighted blackmail card to play it, or click {D} to pass."),
@@ -921,7 +975,7 @@ export function decisionHint(kind, view, keys = [], who = String) {
 			return caster != null && f("%s wants to cast %s against the law on %s's behalf; these votes count toward %s's Opposition Leader tally. {Y} accepts; {N} refuses and %s gets the cash back.", who(caster), cashText(cash, view), who(to), who(to), who(caster));
 		},
 		firmMerge: () => {
-			const base = t("Click the highlighted partner firm to Propose the merger (every shareholder must agree), or click {D}.");
+			const base = t("The firm cannot pay its expenses. Propose the merger (every shareholder must agree) or choose {D}.");
 			return hasMergeMany(view) ? base + " " + t("To merge with two or more firms at once, use the Merge with … buttons.") : base;
 		},
 		vote: () => {
@@ -929,7 +983,7 @@ export function decisionHint(kind, view, keys = [], who = String) {
 			const price = votePrice(view);
 			const side = dirs.length === 1 ? (dirs[0] === "for" ? t("For") : t("Against")) : t("For or Against");
 			const restriction = view?.pm != null && view?.decision?.seat === view.pm && !dirs.includes("against") ? " " + t("The Prime Minister cannot vote against the law.") : "";
-			return f("Spend cash to vote %s %s (£%s = 1 vote), or click {D} to stop voting.%s Your enterprise cards on the player boards below can vote too.", side, voted(view), price, restriction);
+			return f("Vote %s %s in the ballot below with cash (£%s = 1 vote) and enterprises, or pass.%s", side, voted(view), price, restriction);
 		},
 		retire: () => t("Click a highlighted prize box at the left of the board; the label shows its cost, victory points and upkeep. Each spouse discount can be used once per London Season."),
 		upkeepPay: () => {
@@ -954,20 +1008,18 @@ export function decisionHint(kind, view, keys = [], who = String) {
 		hireConsent: () => nep && t("Nepotism: hiring their own family member needs every other candidate's agreement. {Y}: the hire stands. {N}: it is blocked, so they hire someone else."),
 		hirePromise: () => nep && f("Hiring your own %s as %s needs %s's consent. You hold their \"consent for nepotism\" promise: {Y}: the promise is spent and no one is asked. {N}: the guarantor is asked instead (you keep the promise).", nep.piece, nep.as, who(view.ctx?.list?.[0])),
 		hire: () => { const o = view.ctx?.office, back = o != null && officeBack(o);
-			return o != null && f("Click a highlighted office, army or Writers box: the piece there becomes the %s.", office(o)) + (back ? " " + f("Chosen by: %s · Candidates: %s", t(back.chosen_by.replace(/\.$/, "")), t(back.candidates)) : ""); },
+			return o != null && f("Click a highlighted office, army or Writers box: the piece there becomes the %s.", officer(o)) + (back ? " " + f("Chosen by: %s · Candidates: %s", t(back.chosen_by.replace(/\.$/, "")), t(back.candidates)) : ""); },
 		chinaTrade: () => { if (!view.ships) return null;
-			const ships = (view.company_ships[3] ?? 0) + (view.extra_ships[3] ?? 0) + view.ships.filter((s) => s.loc.zone === 3).length;
-			return f("Roll %s (one per ship in China, a 1 or 2 succeeds, one attempt only). Success raises the Company balance by £%s per export icon in Company-controlled regions and pays you £1 per icon. {Y}: the roll is made. {N}: no roll this turn.", dice(ships), lawOn(view, "envoy_to_china") ? 5 : 4); },
+			return f("Roll %s (one per ship in China, a 1 or 2 succeeds, one attempt only). Success raises the Company balance by £%s per export icon in Company-controlled regions and pays you £1 per icon. {Y}: the roll is made. {N}: no roll this turn.", dice(chinaDice(view)), lawOn(view, "envoy_to_china") ? 5 : 4); },
 		bonusPromise: () => { const [ix, seat, n] = view.bonus_log?.[view.ctx?.cur] ?? []; return n != null && f("%s (%s) just earned a bonus of £%s. You hold their \"officeholder's bonus\" promise: {Y}: you collect that £%s from them and the promise is spent. {N}: they keep it and you keep the promise.", who(seat), officeName(ix), n, n); },
 		londonPromise: () => f("%s promised you the London card they would take. {Y}: you spend the promise and the card is yours. {N}: they take it.", who(view.ctx?.list?.[view.ctx.i ?? 0])),
-		blackmailCancel: () => { const [card, player] = view.bm_attempt ?? []; return card != null && f("%s is playing %s: %s Your Man on the Inside can stop it. {Y}: the card is spent and the blackmail has no effect. {N}: it takes effect.", who(player), LONDON[card], LONDON_CARDS[card].text); },
 		firmPayFrom: () => { const firm = view.firms?.[view.decision?.seat]; return firm && f("The firm's expenses are paid from its two treasuries (London £%s, India £%s). Choose how much comes from London; the rest comes from India.", firm.london, firm.india); },
 	upkeepPay: () => view.players && f("You have £%s but cannot pay all upkeep (£1 on the £4 prize, £2 on the £8, £3 on the £14, £4 on the £20). Click a prize box: pay its upkeep to keep the piece, or give the piece up and lose its victory points.", view.players[view.decision.seat].cash),
 		tradeDeclare: () => { const left = view.options?.includes("yes"), n = view.ctx?.list.length, treasury = view.treasury?.[4 + PRESIDENCIES.indexOf(operating(view))]; return !n ? null
 			: left ? f("%s region(s) declared: click another to add it, or a green one to remove it. Then click {Y} to spend on dice (treasury £%s).", n, treasury)
 				: f("The treasury (£%s) cannot cover %s declared region(s) and still roll: click a green region to remove it.", treasury, n); },
 		envoy: () => f("Trade treasury £%s · each £1 spent rolls a die (a 1 or 2 succeeds). %s, or click {D}.", view.treasury[1], spendHow(keys)),
-		tradeSpend: () => f("Each declared region costs £1; every £ beyond that rolls a die (1s and 2s succeed). %s.", spendHow(keys)),
+		tradeSpend: () => f("Each declared region outside your home region costs £1; every £ beyond that rolls a die (1s and 2s succeed). %s.", spendHow(keys)),
 		governSpend: () => f("%s, or click {D}.", spendHow(keys)),
 		deployExhaust: () => view.deploy && (view.deploy.force > view.deploy.strength
 			? f("Your exhausted force is %s against the region's strength %s: Roll throws %s. Exhaust more units to add dice, or click {D}.", view.deploy.force, view.deploy.strength, dice(view.deploy.force - view.deploy.strength))
@@ -976,11 +1028,8 @@ export function decisionHint(kind, view, keys = [], who = String) {
 		firmStrategy: () => t("Pick the sea the firm trades in, then how much cash from its London treasury to spend on the trade (one attempt this turn, so allocate enough). Or choose Hobnob: the firm does not trade and pays no dividend this turn, but still pays its expenses and keeps its dividend marker."),
 	};
 	const raw = hints[kind]?.() || (HINTS[kind] ? t(HINTS[kind]) : placeHint(keys));
-	const [yes, no] = ["yes", "no"].map((option) => shortOption(option, who, kind, view).text), done = t(DONE[kind] ?? "Done");
-	const text = raw.replace(/\{Y\}/g, yes).replace(/\{N\}/g, no).replace(/\{D\}/g, kind === "blackmailWindow" && view?.bm_card != null ? t("Cancel blackmail") : done);
-	const belowFold = keys.some((key) => ["seat", "ent", "firm"].includes(key.split(":")[0]))
-		|| (kind === "blackmailWindow" && keys.some((key) => key.startsWith("london:")));
-	return belowFold && !/player boards? below/.test(text) ? text + " " + t("(The highlighted cards are on the player boards below.)") : text;
+	const [yes, no] = ["yes", "no"].map((option) => shortOption(option, who, kind, view).text), done = t(kind === "firmsAct" && view?.firmPlanning ? "End turn" : DONE[kind] ?? "Done");
+	return raw.replace(/\{Y\}/g, yes).replace(/\{N\}/g, no).replace(/\{D\}/g, kind === "blackmailWindow" && view?.bm_card != null ? t("Cancel blackmail") : done);
 }
 
 // Keep the first of several options that read the same.
@@ -1006,6 +1055,7 @@ function rollCause(roll, prev, card) {
 // withDice: spell the faces out where no dice are drawn (history).
 export function rollText(roll, withDice = false, prev = null, card = null) {
 	const result = roll.result.toLowerCase();
+	if (roll.what === "fraud") return f("Company Fraud: £%s from the Company Balance (twice the highest die)", roll.amount);
 	const cause = rollCause(roll, prev, card), head = cause ? cause + ": " : "";
 	if (!roll.dice.length) return head + t("no dice to roll") + " — " + t(RESULTS[result] ?? result);
 	const faces = withDice ? `${t("rolled")} ${roll.dice.join(", ")} — ` : "";
@@ -1035,8 +1085,16 @@ export const aiCardText = ({ presidencies, regions, clockwise, splay }) => [
 ].join("\n");
 
 // An outcome the engine recorded with an action (law vote result, loot taken, a favor's cubes, the Crown's own transfer).
+// A planned firm action that did not happen, and why.
+export function failedStepText({ seat, action, winner }, playerName, view, you = null) {
+	const step = firmStep(action, seat, playerName, view, you);
+	if (seat === you) return winner == null ? f("Did not happen: %s", step) : f("Did not happen: %s (%s went first)", step, playerName(winner));
+	return winner == null ? f("%s could not: %s (no longer possible)", playerName(seat), step) : f("%s could not: %s (%s went first)", playerName(seat), step, playerName(winner));
+}
 export function noteText(note, playerName = (seat) => String(seat)) {
 	if (!note || typeof note !== "object") return "";
+	if (note.note === "firmStep") return f("Revealed · %s: %s", playerName(note.seat), firmStep(note.action, note.seat, playerName));
+	if (note.note === "firmStepFailed") return failedStepText(note, playerName);
 	if (note.note === "transfer") return f("The Crown chose: %s", describeOption(note.choice, playerName));
 	if (note.note === "favor") {
 		const why = t(FAVORS[note.favor] ?? readable(note.favor ?? "favor"));

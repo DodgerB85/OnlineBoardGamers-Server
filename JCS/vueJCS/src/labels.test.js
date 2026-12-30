@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { aiCardText, chipsFor, exchangeName, prizeName, optionTarget, decisionHint, decisionTitle, describeOption, pickQuestion, shortOption, historyLabel, lawName, noteText, rollText, autoText, policyName, targetName, uniqueBy } from "./labels.js";
+import { aiCardText, chipsFor, exchangeName, prizeName, optionTarget, decisionHint, failedStepText, decisionTitle, describeOption, pickQuestion, shortOption, historyLabel, lawName, noteText, rollText, autoText, policyName, targetName, uniqueBy } from "./labels.js";
 
 const names = ["Ann", "Bob", "Cy"];
 const who = (seat) => names[seat];
@@ -12,6 +12,20 @@ test("share transfers distinguish firm shares and new Company shares", () => {
 	assert.equal(label({ giveImmatureShare: { from: 0, to: 1 } }), "Give a new Company share to Bob (cannot invest this turn)");
 	assert.equal(label({ giveFirmShare: { from: 0, to: 1, manager: 2 } }), "Give a share in Cy's firm to Bob");
 	assert.equal(label({ crownTrade: { seat: 0, trade: "takeImmatureShare", cubes: -2 } }), "Take a new Company share from the Crown for 2 promise cubes (cannot invest this turn)");
+});
+
+test("revealed firm plans, their clash and a failed step read as sentences", () => {
+	const form = { formFirm: { with: { workshop: 2 } } }, takeover = { takeover: { manager: 0 } };
+	const row = historyLabel({ kind: "firmsAct", seat: 0, choice: { firmPlans: [[0, []], [1, [takeover, { seat: 1 }]], [2, [form]]] }, before: {} }, who);
+	assert.match(row, /^Firm investments revealed: Ann: nothing · Bob: .*Ann.* · Cy: /);
+	assert.doesNotMatch(row, /object|undefined|formFirm/);
+	const view = { ctx: {}, decision: { kind: "firmClash", seat: 0 }, firm_round: { clash: [[1, takeover], [2, takeover]] } };
+	assert.match(describeOption({ seat: 2 }, who, "firmClash", view), /^Cy first: .*Ann/);
+	assert.equal(shortOption({ seat: 2 }, who, "firmClash", view).text, "Cy: Hostile takeover");
+	assert.match(decisionHint("firmClash", view, [], who), /^Ann's firm: /);
+	assert.equal(optionTarget({ seat: 2 }, view), null);
+	assert.equal(failedStepText({ seat: 0, action: form, winner: null }, who, {}, 0).split(":")[1], " Start your own firm");
+	assert.match(noteText({ note: "firmStepFailed", seat: 1, action: takeover, winner: 2 }, who), /^Bob could not: .*Ann.* \(Cy went first\)$/);
 });
 
 test("another manager's sealed strategy history does not invent a zone or bid", () => {
@@ -162,8 +176,8 @@ test("amounts, firm actions and policies name what they do", () => {
 
 test("hints, duplicates and target names", () => {
 	assert.equal(decisionHint("shipping", { treasury: [0, 0, 7] }), "Click a highlighted sea zone to fit, lease or buy a ship there · treasury £7, spend until £2 or less remains");
-	assert.match(decisionHint("vote", {}), /^Spend cash to vote For or Against/);
-	assert.match(decisionHint("chairmanPick", {}, ["seat:1"]), /player boards below/);
+	assert.match(decisionHint("vote", {}), /^Vote For or Against/);
+	assert.match(decisionHint("chairmanPick", {}, ["seat:1"]), /highlighted player board/);
 	assert.match(decisionHint("unknownKind", {}, ["region:1"]), /highlighted place on the map/);
 	assert.deepEqual(uniqueBy(["a", "b", "a"], (x) => x), ["a", "b"]);
 	assert.equal(targetName("Bengal", ["Bengal"]), "Bengal");
@@ -183,6 +197,9 @@ test("decisions name the office, army or presidency they are for", () => {
 	assert.equal(decisionTitle("hire", hiring), "Hire the Superintendent of Trade in China");
 	assert.equal(describeOption({ hire: { from: { owner: 1, from: { office: { president: 0 } } } } }, who, "hire", hiring),
 		"Hire Bob's President of Bombay as Superintendent of Trade in China");
+	const military = { ctx: { office: "military", i: 0 }, phase: "hiring" };
+	assert.equal(decisionTitle("hire", military), "Appoint to Military Affairs");
+	assert.equal(describeOption({ hire: { from: { owner: 1, from: { writer: 0 } } } }, who, "hire", military), "Hire Bob's writer in Bombay as head of Military Affairs");
 	assert.match(decisionHint("hire", hiring), /Chosen by: Chairman · Candidates: Consider writers\.$/);
 	assert.match(decisionHint("hire", { ctx: { office: { governor: 1 } } }), /Chosen by: Its President · Candidates: Consider writers and officers in this Presidency\.$/);
 	const deploy = { phase: "operation", ctx: { i: 5, office: null } };
@@ -299,11 +316,11 @@ test("connection and war rolls are named by what they reroll or are", () => {
 test("hints explain what each choice does instead of repeating the button", () => {
 	const who = (seat) => "P" + seat;
 	const view = { decision: { seat: 0 }, pm: 1, ctx: { list: [1] }, bm_attempt: [7, 2, 0], card_loc: [], firms: [{ london: 3, india: 2 }] };
-	for (const kind of ["blackmailCancel", "bonusPromise", "hirePromise", "londonPromise", "taxCollectors", "taxCollectorsConsent", "chinaTrade", "firmPayFrom", "retire", "hireConsent", "deregCall", "voteMore"]) {
+	for (const kind of ["bonusPromise", "hirePromise", "londonPromise", "taxCollectors", "taxCollectorsConsent", "chinaTrade", "firmPayFrom", "retire", "hireConsent", "deregCall", "voteMore"]) {
 		const hint = decisionHint(kind, view, [], who);
 		assert.ok(!/\b(Cancel it|Let it stand|Use the promise|Ask the guarantor|Take the card|Decline|Play Tax Collectors|Do not play it|Trade in China|Skip China|Claim the bonus) (cancels|lets|spends|asks|takes|leaves|plays|keeps|trades|skips|claims)/.test(hint), hint);
 	}
-	assert.match(decisionHint("blackmailCancel", view, [], who), /P2 is playing Mercantile Connection/);
+	assert.equal(rollText({ what: "fraud", dice: [3, 5], result: "fraud", amount: 10 }), "Company Fraud: £10 from the Company Balance (twice the highest die)");
 	assert.match(decisionHint("firmPayFrom", view, [], who), /London £3, India £2/);
 	const china = { ships: [], company_ships: [0, 0, 0, 1], extra_ships: [0, 0, 0, 0], passed: [1] }; // Envoy to China: £5 an icon
 	assert.match(decisionHint("chinaTrade", china), /£5 per export icon/);
@@ -359,7 +376,7 @@ test("coalition consent names the caster and cash, and firmMerge's Done reads li
 	const hint = decisionHint("coalitionConsent", view, [], who);
 	assert.match(hint, /Bob wants to cast £1 against the law on Ann's behalf/);
 	assert.ok(hint.includes("Agree") && hint.includes("Refuse"));
-	assert.equal(decisionHint("firmMerge", { decision: { kind: "firmMerge" } }, [], who), "Click the highlighted partner firm to Propose the merger (every shareholder must agree), or click Let the firm be dissolved.");
+	assert.equal(decisionHint("firmMerge", { decision: { kind: "firmMerge" } }, [], who), "The firm cannot pay its expenses. Propose the merger (every shareholder must agree) or choose Let the firm be dissolved.");
 });
 
 test("v16 firm dividend forgoes, manager consent and optional dividends read from the position", () => {
@@ -427,12 +444,12 @@ test("v16 multi-firm mergers read clearly and live in the buttons", () => {
 	assert.equal(pickQuestion([mergeMany], who, "firmsAct", {}), "Merge with Bob and Cy?");
 	assert.equal(historyLabel({ kind: "firmsAct", seat: 0, choice: mergeMany }, who), "Ann chose: Merge with Bob and Cy (every shareholder must agree)");
 	const firmsAct = { decision: { kind: "firmsAct", seat: 0 }, options: [mergeMany, { merge: { with: 1 } }, "done"] };
-	assert.match(decisionHint("firmsAct", firmsAct, [], who), /Merge with … buttons merge two or more firms/);
+	assert.match(decisionHint("firmsAct", firmsAct, [], who), /then click Finish firm actions\.$/);
 	const firmMerge = { decision: { kind: "firmMerge", seat: 0 }, options: [mergeMany] };
 	assert.match(decisionHint("firmMerge", firmMerge, [], who), /To merge with two or more firms at once, use the Merge with … buttons/);
 	const proposal = { decision: { kind: "firmConsent", seat: 0 }, firm_prop: [mergeMany, 0], merge_returns: [2],
 		firms: [{ shares: [0, 0, 0, 2, 2, 2] }, { shares: [1, 1, 1, 2, 2, 2] }, { shares: [2, 2, 2, 2, 2, 2] }] };
-	assert.match(decisionTitle("firmConsent", proposal, who), /Ann proposes: Merge with Bob and Cy \(every shareholder must agree\)\. Agree\?/);
+	assert.match(decisionTitle("firmConsent", proposal, who), /Ann proposes: Merge with Bob and Cy\. Agree\?/);
 	assert.match(decisionHint("firmConsent", proposal, [], who), /Shares to return: Cy: 1/);
 	assert.match(decisionHint("mergeDrop", { ...proposal, decision: { kind: "mergeDrop", seat: 0 } }, [], who), /next share \(7 left\)/);
 });

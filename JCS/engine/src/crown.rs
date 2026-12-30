@@ -295,6 +295,7 @@ impl State {
             (_, Action::FitShip { owner: s, .. } | Action::Place { owner: s, .. }) => *s,
             (_, Action::Invest { manager: s, .. } | Action::Appoint { seat: s, .. }) => *s,
             (_, Action::Hire { from }) => from.owner,
+            (FirmClash, Action::Seat(s)) => *s,
             (_, Action::Exhaust(Unit::Officer(s))) => *s,
             (_, Action::Move { piece: Piece::Writer(s) | Piece::Officer(s), .. }) => *s,
             (_, Action::Move { piece: Piece::Ship(i), .. }) | (WarShips, Action::Card(i)) => {

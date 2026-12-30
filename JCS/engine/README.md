@@ -6,8 +6,8 @@ never mutates; only the deciding seat, or the `from` of a transfer, may act), `v
 RNG seed, deck orders and facedown blackmail: others' hands show as `bm_counts`, a facedown display
 card is `OPAQUE + slot` and `apply` accepts that id), optional `wasm` feature. Every Python view also
 carries `publicOptions`: the deciding seat's legal actions redacted for read-only off-turn target
-highlighting (facedown display cards as `OPAQUE + slot`, no setup-draft cards, no `Play` of a hidden
-blackmail hand card); `options` stays deciding-seat only. The wasm API is
+highlighting (facedown display cards as `OPAQUE + slot`, no setup-draft cards, nothing during a
+blackmail pause, whose seat is hidden too); `options` stays deciding-seat only. The wasm API is
 stateless over views: `legalActions(viewJson)`, `legalTransfers(viewJson, seat)`; the server applies
 actions to the full state. Seeded splitmix64 RNG; the engine rolls dice and shuffles.
 
@@ -34,6 +34,9 @@ merger dividend timing and DebtConsent share polling. Older saves keep their pre
 Version 19 makes Crown order placement follow its highest-value complete route and gives the
 Player Button holder the Crown Commander's Crisis exhaustion choices on the army's pieces.
 Older saves keep their previous placement and defence behavior.
+`batch` also passes for every seat asked about blackmail without an armed pause (its `pauses` argument)
+and returns those answers in `entries`; `history`/`replay` fold them into the row before
+(`docs/JCS_ASYNC_REQUESTS.md`). `src/python.rs` tests need `cargo test --features python --lib`.
 A batch ends at a die roll, shuffle or draw (the RNG moved), a handoff, or the end of the game.
 
 Scenarios: 1710, 1758, 1813, Long 1710. Binding transfers are explicit actions any seat may take.

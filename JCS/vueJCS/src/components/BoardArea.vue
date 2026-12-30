@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import AmountPicker from "./AmountPicker.vue";
 import { boardURL } from "../art.js";
 import { back, dome, elephant, familyPiece, flag, londonCard, officeCard, pawn, token, tokenBack, towerLevel, upsideDown, vpMarker } from "../cardArt.js";
@@ -90,11 +90,6 @@ const spendAmounts = computed(() => (spendKey.value ? props.targets.get(spendKey
 const spendChoice = (n) => props.targets.get(spendKey.value).find((c) => optionAmount(c.option) === n);
 const section = ref(null), svg = ref(null), pop = ref(null), popEl = ref(null);
 let spendOpener = null;
-// Whatever stacks above the board (strip, roll result, Parliament) shrinks it, so the whole board always fits the window.
-let sizeWatch;
-const fitBoard = () => { const top = section.value.getBoundingClientRect().top + window.scrollY; section.value.style.setProperty("--board-max", Math.max(320, window.innerHeight - top - 8) + "px"); };
-onMounted(() => { fitBoard(); sizeWatch = new ResizeObserver(fitBoard); sizeWatch.observe(document.body); window.addEventListener("resize", fitBoard); });
-onBeforeUnmount(() => { sizeWatch?.disconnect(); window.removeEventListener("resize", fitBoard); });
 watch(spendKey, () => closeSpend(false));
 watch(pop, async (value) => {
 	if (!value) return;
@@ -363,13 +358,13 @@ const hits = computed(() => {
 
 <style scoped>
 .boardSection { position: relative; }
-.mapScroll { overflow: auto; max-height: var(--board-max, calc(100dvh - 150px)); padding-top: 30px; } /* room for buildings and flags drawn past the top edge */
+.mapScroll { overflow: auto; --board-max: max(320px, calc(100dvh - var(--menu-height, 66px) - 8px)); max-height: var(--board-max); padding-top: 30px; } /* room for buildings and flags drawn past the top edge */
 .board { overflow: visible; }
 .mapScroll.zoomed { cursor: grab; }
 .mapScroll.panning { cursor: grabbing; user-select: none; }
 .board { display: block; max-width: none; height: auto; margin: 0 auto; }
-/* Fit: width 100% but never taller than the scroll box, so the whole board shows (letterboxed, centred); zoomed in, it scrolls. */
-.board.fit { max-height: calc(var(--board-max, calc(100dvh - 150px)) - 30px); } /* scroll box height minus its 30px top padding */
+/* Fit: width 100% but never taller than the window; what stacks above pushes the board down and never shrinks it, so the whole board shows (letterboxed, centred); zoomed in, it scrolls. */
+.board.fit { max-height: calc(var(--board-max) - 30px); } /* scroll box height minus its 30px top padding */
 .china rect { fill: #9db8c0; fill-opacity: .28; stroke: #5f8794; stroke-width: 5; }
 .china text { fill: #4a6f7d; font: bold 30px Georgia, serif; letter-spacing: 6px; text-anchor: middle; text-transform: uppercase; }
 .cube { stroke: #fff; stroke-width: 4; }
