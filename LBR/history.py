@@ -257,11 +257,6 @@ def decode_entry(entry):
                 row["h"] = hands
     elif action == "refresh":
         row["s"] = -1
-        if isinstance(params, list) and len(params) >= 4:
-            row["d"] = [
-                _bag_dict(params[index:index + 4])
-                for index in range(0, len(params) - 3, 4)
-            ]
     elif action in ("tile", "leader"):
         values = params if isinstance(params, list) else []
         row["c"] = _colour_name(values[0] if values else 0)
@@ -377,52 +372,6 @@ def replay_steps(history):
             continue
         steps.append({"seat": seat, "action": payload})
     return steps
-
-
-def hydrate_from_replay(history, replay):
-    """Fill compact rows from a legacy action log, returning compact rows."""
-    if not isinstance(replay, list) or not replay:
-        return history
-    rows = [
-        dict(row) if isinstance(row, dict) else row
-        for row in decode_history(history)
-    ]
-    step_index = 0
-    for row in rows:
-        if not isinstance(row, dict) or row.get("a") not in DECISION_EVENTS:
-            continue
-        if step_index >= len(replay):
-            return history
-        step = replay[step_index]
-        step_index += 1
-        action = step.get("action") if isinstance(step, dict) else None
-        if not isinstance(action, dict):
-            continue
-        kind = action.get("type", "")
-        event = row.get("a")
-        if event in ("tile", "leader") and kind in ("placeTile", "placeLeader"):
-            row["c"] = action.get("colour", row.get("c", "R"))
-            row["p"] = action.get("pos", row.get("p", -1))
-        elif event == "withdraw" and kind == "withdrawLeader":
-            row["c"] = action.get("colour", row.get("c", "R"))
-        elif event == "cat" and kind == "catastrophe":
-            row["p"] = action.get("pos", row.get("p", -1))
-        elif event == "swap" and kind == "swap" and isinstance(action.get("tiles"), dict):
-            row["t"] = {colour: int(action["tiles"].get(colour, 0) or 0) for colour in COLOURS}
-        elif event == "treasure" and kind == "treasure":
-            row["keep"] = action.get("keep", row.get("keep", -1))
-        elif event == "warOrder" and kind == "warOrder":
-            row["c"] = action.get("colour", row.get("c", "R"))
-        elif event == "support" and kind == "support":
-            row["n"] = action.get("count", row.get("n", 0))
-        elif event == "monument" and kind == "monument":
-            build = action.get("build")
-            if isinstance(build, dict):
-                row["p"] = build.get("at", row.get("p", -1))
-                row["t"] = build.get("type", row.get("t", ""))
-    if step_index != len(replay):
-        return history
-    return encode_history(rows)
 
 
 def derive_turns(history, num_seats):

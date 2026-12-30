@@ -187,7 +187,8 @@ compact history row shape and a bounded, deterministic storage format
 compression, not compaction (LBR's first pass stored fixed 176-cell arrays, a
 duplicate replay log and hidden refresh draws inside the gzip and copied all of
 it into every rewind point). Drop derived fields, sparse fixed arrays, keep
-readers for old shapes, and measure stored DB chars, decoded stored payload,
+readers for published shapes (an unreleased game like LBR has none — reset its
+test saves instead), and measure stored DB chars, decoded stored payload,
 runtime state, transfer payload and replay response separately — never only
 `len(stored) < len(plain_json)`.
 

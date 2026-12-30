@@ -209,12 +209,6 @@ export function decodeEntry(entry) {
 			break;
 		case "refresh":
 			row.s = -1;
-			if (Array.isArray(params) && params.length >= 4) {
-				row.d = [];
-				for (let index = 0; index + 3 < params.length; index += 4) {
-					row.d.push(bagDict(params.slice(index, index + 4)));
-				}
-			}
 			break;
 		case "tile":
 		case "leader": {

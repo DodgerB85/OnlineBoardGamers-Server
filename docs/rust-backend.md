@@ -35,11 +35,11 @@ viewer, so these client-owned rules from
   projections. FCM and RNB are the released references for the compact
   positional save shape and flat compressed rewind points. LBR (unreleased) is
   the server-engine example: it encodes its persisted position as a gzip+base64
-  versioned positional tuple at the storage boundary (legacy plain JSON and
-  legacy gzip+base64 full JSON both load), and stores rewind points as a flat
-  array of those compressed strings. The engine's in-memory JSON view is
-  expanded from / packed to that tuple by `LBR/rules_engine.py`; it is never the
-  persisted shape. Its first pass was broken — see the persistence lesson below.
+  versioned positional tuple at the storage boundary, and stores rewind points
+  as a flat array of those compressed strings. The engine's in-memory JSON view
+  is expanded from / packed to that tuple by `LBR/rules_engine.py`; it is never
+  the persisted shape. LBR has no legacy readers because it is unreleased (reset
+  old test games). Its first pass was broken — see the persistence lesson below.
 
 - **Replay data** (client rebuild from history, `RNBreplay.js`): the browser
   has neither the engine nor the hidden state, so the engine rebuilds instead.
@@ -97,7 +97,7 @@ readable; put the compact codec at the storage boundary (`rules_engine.dump` /
 `load`), and measure four things separately: stored DB chars, decoded stored
 payload chars, runtime expanded state, and transfer/replay response bytes.
 
-**Server-engine shape** (`STORAGE_VERSION = 1`, 31 positional slots; see
+**Server-engine shape** (`STORAGE_VERSION = 1`, 30 positional slots; see
 `_pack`/`_unpack` in `LBR/rules_engine.py` for the exact codec):
 
 ```python
@@ -105,7 +105,7 @@ payload chars, runtime expanded state, and transfer/replay response bytes.
 #  tiles_sparse, leaders_sparse, treasures_idx, catastrophes_idx, unification,
 #  monuments, availableMonuments, players_compact, bag, bagCount, activeSeat,
 #  actionsUsed, turnNumber, pending, followUp, war, revolt, gameOver, standings,
-#  history, displayNames, lastActionID, seed, rng, startPlayer, replay_fallback]
+#  history, displayNames, lastActionID, seed, rng, startPlayer]
 #
 # sparse board (176 defaults rebuilt on load):
 #   tiles:       [[143, 1], [144, 2]]          # only non-zero cells
@@ -130,11 +130,11 @@ payload chars, runtime expanded state, and transfer/replay response bytes.
   base64, gzip, JSON and malformed-tuple failures all reach the same
   `EngineError` path instead of escaping as `zlib.error`/HTTP 500. Test corrupt
   compressed input and an unknown tuple version.
-- **Legacy readers:** `load` accepts plain JSON full-state dicts, the old
-  gzip+base64 full-state dict, and the new compact tuple. `_pack` also accepts
-  legacy full state containing a `replay` log: it hydrates missing compact
-  history fields (e.g. `warOrder` colour) from that log. Keep a fallback replay
-  slot only when history cannot reproduce the legacy log exactly.
+- **No legacy readers (unreleased):** `load` accepts only the current compact
+  tuple and rejects anything else, including unknown tuple versions. Reset or
+  delete old test games when the shape changes instead of carrying readers.
+  Released games keep readers for their published saves; do not copy an
+  unreleased game's reader burden into LBR.
 - **State:** `Game.gameData` is gzip+base64 of the compact tuple, not the
   engine view. Every server path that reads or edits it goes through
   `dump`/`load` (history append, commit/departure saves, rewind load,
@@ -155,9 +155,8 @@ payload chars, runtime expanded state, and transfer/replay response bytes.
   stay because the engine's replay consumes them. Server-appended rows decode
   the state, append, and re-encode; never `json.dumps` a recently dumped payload.
 - **Rewind:** `Game.rewindData` is a flat JSON array of compressed state
-  strings, capped at 20. `rewindTempData` is one JSON-encoded point. Readers
-  accept the legacy nested `[[json]]` wrapper and legacy plain-JSON points.
-  Rewind still refuses to cross a hidden draw; do not keep older points there.
+  strings, capped at 20. `rewindTempData` is one JSON-encoded point. Rewind
+  still refuses to cross a hidden draw; do not keep older points there.
   In LBR every end-of-turn hand refresh can draw from the bag, so normal games
   often clear the stack each round; state that in any rewind UX or measurement.
 - **Transfer and replay:** decorate `showLBRgame`, `processLBRturn`, `LBRdata`
@@ -180,10 +179,9 @@ payload chars, runtime expanded state, and transfer/replay response bytes.
 | replay response (31 frames) | 164,776 bytes | 2,316 gzip bytes |
 
 `tests/test_lbr_setup.py` pins the format with compressed-state, deterministic
-dump, corrupt-payload, compact-tuple round-trip, legacy plain-JSON and legacy
-gzip-full-JSON loads, replay-log reconstruction, hidden refresh-draw removal,
-flat-rewind/legacy shapes and gzip-transfer tests. `tests.test_lbr_parity`
-proves the native and Wasm engines still agree.
+dump, corrupt-payload, compact-tuple round-trip, replay-log reconstruction,
+hidden refresh-draw removal, flat-rewind and gzip-transfer tests.
+`tests.test_lbr_parity` proves the native and Wasm engines still agree.
 
 Dev tool: [`tools/playtest/rust_game_fixture.py`](../tools/playtest/README.md) saves a game's `gameData` as a fixture and loads it as a new game, and PPF's `find_decision` example finds positions with a given pending decision.
 

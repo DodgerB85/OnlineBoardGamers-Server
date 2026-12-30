@@ -80,32 +80,26 @@ def shadow_display_names(game):
 
 
 def decode_rewind(raw):
-    """Read flat compressed rewind points, plus the legacy [[json]] wrapper."""
+    """Read the flat array of compressed rewind points."""
     if not raw:
         return []
     try:
         entries = json.loads(raw)
     except (TypeError, ValueError):
         return []
-    points = []
-    for entry in entries if isinstance(entries, list) else []:
-        if isinstance(entry, list):
-            entry = entry[0] if entry else ""
-        if isinstance(entry, str) and entry:
-            points.append(entry)
-    return points
+    if not isinstance(entries, list):
+        return []
+    return [entry for entry in entries if isinstance(entry, str) and entry]
 
 
 def decode_rewind_point(raw):
-    """Read rewindTempData, which may be one point or a legacy [point] array."""
+    """Read rewindTempData, one JSON-encoded compressed point."""
     if not raw:
         return None
     try:
         entry = json.loads(raw)
     except (TypeError, ValueError):
         return None
-    if isinstance(entry, list):
-        entry = entry[0] if entry else None
     return entry if isinstance(entry, str) and entry else None
 
 

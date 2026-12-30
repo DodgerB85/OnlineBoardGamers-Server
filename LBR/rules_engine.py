@@ -62,12 +62,6 @@ def _pack(state):
         history = []
     elif any(isinstance(row, dict) for row in history):
         history = lbr_history.encode_history(history)
-    replay = state.get("replay")
-    fallback_replay = None
-    if replay:
-        history = lbr_history.hydrate_from_replay(history, replay)
-        if lbr_history.replay_steps(history) != replay:
-            fallback_replay = replay
 
     def sparse_tiles(values):
         if not isinstance(values, list):
@@ -133,19 +127,18 @@ def _pack(state):
         state.get("seed"),
         state.get("rng"),
         state.get("startPlayer"),
-        fallback_replay,
     ]
 
 
 def _unpack(packed):
-    if not isinstance(packed, list) or len(packed) != 31 or packed[0] != STORAGE_VERSION:
+    if not isinstance(packed, list) or len(packed) != 30 or packed[0] != STORAGE_VERSION:
         raise EngineError("The saved position has an unsupported format.")
     (
         _, version, num_seats, map_name, finish_round, tiles, leaders, treasures,
         catastrophes, unification, monuments, available_monuments, players, bag,
         bag_count, active_seat, actions_used, turn_number, pending, follow_up, war,
         revolt, game_over, standings, history, display_names, last_action_id, seed,
-        rng, start_player, fallback_replay,
+        rng, start_player,
     ) = packed
     state = {
         "v": version,
@@ -209,8 +202,6 @@ def _unpack(packed):
         state["rng"] = rng
     if start_player is not None:
         state["startPlayer"] = start_player
-    if fallback_replay:
-        state["replay"] = fallback_replay
     return state
 
 
@@ -220,29 +211,26 @@ def dump(state):
     return base64.b64encode(gzip.compress(raw, compresslevel=9, mtime=0)).decode("ascii")
 
 
-def load(state_json):
+def load(stored):
+    if not isinstance(stored, str):
+        raise EngineError("The saved position is not valid.")
     try:
-        if isinstance(state_json, str):
-            text = state_json.lstrip()
-            if text.startswith("{"):
-                state = json.loads(text)
-            elif text.startswith("["):
-                state = _unpack(json.loads(text))
-            else:
-                raw = safe_gzip_decompress(bytearray(base64.b64decode(text))).decode("utf-8")
-                value = json.loads(raw)
-                state = _unpack(value) if isinstance(value, list) else value
-        elif isinstance(state_json, list):
-            state = _unpack(state_json)
-        else:
-            state = state_json
+        raw = safe_gzip_decompress(bytearray(base64.b64decode(stored))).decode("utf-8")
+        return _unpack(json.loads(raw))
     except EngineError:
         raise
-    except (TypeError, ValueError, UnicodeDecodeError, IndexError, KeyError) as error:
-        raise EngineError("The saved position is not valid JSON.") from error
-    if not isinstance(state, dict):
-        raise EngineError("The saved position is not a position.")
-    return state
+    except (TypeError, ValueError, UnicodeDecodeError, IndexError, KeyError, AttributeError) as error:
+        raise EngineError("The saved position is not valid.") from error
+
+
+def _engine_result(raw):
+    try:
+        result = json.loads(raw)
+    except (TypeError, ValueError) as error:
+        raise EngineError("The rules engine returned an invalid response.") from error
+    if not isinstance(result, dict):
+        raise EngineError("The rules engine returned an invalid response.")
+    return result
 
 
 def _engine_state(state):
@@ -271,7 +259,7 @@ def new_state(num_seats, map_name, finish_round, display_names=None):
         secrets.randbits(63),
         "",
     )
-    state = load(raw)
+    state = _engine_result(raw)
     if "error" in state:
         raise EngineError(state["error"])
     _compact_state(state)
@@ -281,10 +269,13 @@ def new_state(num_seats, map_name, finish_round, display_names=None):
 
 
 def apply_actions(state, seat, actions):
-    result = load(_extension().apply_actions(json.dumps(_engine_state(state)), int(seat), json.dumps(actions)))
+    result = _engine_result(_extension().apply_actions(json.dumps(_engine_state(state)), int(seat), json.dumps(actions)))
     if "error" in result:
         raise EngineError(result["error"])
-    return _compact_state(result["state"])
+    new_state = result.get("state")
+    if not isinstance(new_state, dict):
+        raise EngineError("The rules engine returned an invalid position.")
+    return _compact_state(new_state)
 
 
 def visible_seats(pov, ai_seats, can_play_ai):
@@ -299,7 +290,7 @@ def visible_seats(pov, ai_seats, can_play_ai):
 def project(state, pov, ai_seats=(), can_play_ai=False, reveal_scores=False):
     seats = visible_seats(pov, ai_seats, can_play_ai)
     raw = _extension().project(json.dumps(_engine_state(state)), int(pov), json.dumps(seats), bool(reveal_scores))
-    projected = load(raw)
+    projected = _engine_result(raw)
     if "error" in projected:
         raise EngineError(projected["error"])
     return _compact_state(projected)
@@ -307,7 +298,7 @@ def project(state, pov, ai_seats=(), can_play_ai=False, reveal_scores=False):
 
 def replay(state, pov, ai_seats=(), can_play_ai=False, reveal_scores=False):
     seats = visible_seats(pov, ai_seats, can_play_ai)
-    raw = load(_extension().replay(json.dumps(_engine_state(state)), int(pov), json.dumps(seats), bool(reveal_scores)))
+    raw = _engine_result(_extension().replay(json.dumps(_engine_state(state)), int(pov), json.dumps(seats), bool(reveal_scores)))
     if "error" in raw:
         raise EngineError(raw["error"])
     _compact_state(raw)
@@ -317,14 +308,14 @@ def replay(state, pov, ai_seats=(), can_play_ai=False, reveal_scores=False):
 
 
 def finish(state, reason="lastPlayer"):
-    finished = load(_extension().finish(json.dumps(_engine_state(state)), reason))
+    finished = _engine_result(_extension().finish(json.dumps(_engine_state(state)), reason))
     if "error" in finished:
         raise EngineError(finished["error"])
     return _compact_state(finished)
 
 
 def standings(state):
-    result = load(_extension().standings(json.dumps(state)))
+    result = _engine_result(_extension().standings(json.dumps(state)))
     if "error" in result:
         raise EngineError(result["error"])
     return result
