@@ -10,7 +10,7 @@ rule and original reproduction, followed by the implemented behavior. This is a
 focused review, not verification of every rule or Crown Handbook decision. Initial
 blackmail turn notices and Chairman family-action order already had fixes; this
 change adds regression coverage. The async request interface is documented in
-[JCS transfer requests](JCS_ASYNC_REQUESTS.md).
+[JCS deals](JCS_ASYNC_REQUESTS.md).
 
 ## Fixed defects
 

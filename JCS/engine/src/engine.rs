@@ -72,6 +72,7 @@ impl State {
             DeregCall | TaxCollectors | TaxCollectorsConsent => vec![Action::Yes, Action::No],
             FirmsAct => self.legal_firms_act(self.actor()),
             FirmConsent => self.legal_firm_consent(),
+            FirmClash => self.legal_firm_clash(),
             FirmStrategy => self.legal_firm_strategy(),
             FirmFill => self.legal_firm_fill(),
             FillOrder => self.legal_fill_order(),
@@ -103,7 +104,7 @@ impl State {
         }
     }
 
-    fn is_transfer(a: &Action) -> bool {
+    pub(crate) fn is_transfer(a: &Action) -> bool {
         matches!(
             a,
             Action::GiveCash { .. }
@@ -117,6 +118,7 @@ impl State {
                 | Action::GiveCubes { .. }
                 | Action::GiveButton { .. }
                 | Action::CrownTrade { .. }
+                | Action::Deal { .. }
         )
     }
 
@@ -139,6 +141,7 @@ impl State {
                 | Action::GiveCubes { from, .. }
                 | Action::GiveButton { from, .. }
                 | Action::CrownTrade { seat: from, .. } => Some(from),
+                Action::Deal { to, .. } => Some(to), // whoever accepts it
                 // the promise holder is whoever calls it, at any time
                 _ => Some(seat),
             };
@@ -153,8 +156,20 @@ impl State {
             if s.decision.seat.is_some() && s.legal_actions().is_empty() {
                 return Err(Illegal("finish the current decision first"));
             }
+            // v20: a gift can change who has something to plan
+            if s.firm_planners().is_some() {
+                (s.ctx.i, s.ctx.k) = (0, 0);
+                s.advance();
+            }
             s.applied += 1;
             s.legacy_skip = s.config.skips_madras_and_china(s.applied);
+            return Ok(s);
+        }
+        if let Action::FirmPlans(plans) = a {
+            s.reveal_firm_plans(plans)?;
+            s.log_mark = s.log.len();
+            s.advance();
+            s.applied += 1;
             return Ok(s);
         }
         if self.decision.seat != Some(seat) {
@@ -164,7 +179,10 @@ impl State {
         if !self.legal_actions().contains(&a) {
             return Err(Illegal("illegal action"));
         }
-        s.log_mark = s.log.len();
+        // a pass is not shown to anyone: the dice before it stay the latest result
+        if !self.is_pass(&a) {
+            s.log_mark = s.log.len();
+        }
         // the Button passes after its holder broke the Crown's tie, not after a bought decision
         let tie_broken = s.decision.proxy.is_some() && !s.crown_tie.is_empty();
         s.step(a);
@@ -258,6 +276,7 @@ impl State {
             TaxCollectorsConsent => self.do_tax_collectors_consent(a),
             FirmsAct => self.do_firms_act(a),
             FirmConsent => self.do_firm_consent(a),
+            FirmClash => self.do_firm_clash(a),
             FirmStrategy => self.do_firm_strategy(a),
             FirmFill => self.do_firm_fill(a),
             FillOrder => self.do_fill_order(a),
@@ -344,6 +363,27 @@ impl State {
         if self.decision.seat != seat {
             v.bm_card = None;
         }
+        if !self.is_over() {
+            v.power_log.clear();
+        }
+        // A blackmail pause does not say who is asked, nor (by its window and cursors) for which card.
+        let blackmail = matches!(self.decision.kind, Kind::BlackmailWindow | Kind::BlackmailCancel | Kind::HirePreference);
+        if !blackmail || self.decision.seat != seat {
+            v.bm_win = None;
+            v.bm_cursor = 0;
+            v.bm_cancel = 0;
+            v.bm_seen.clear();
+            if blackmail {
+                v.decision.seat = None;
+                v.decision.proxy = None;
+            }
+        }
+        // the seats holding Hiring Preference, still listed when the hirer chooses
+        if matches!(self.decision.kind, Kind::HirePreference | Kind::Hire) {
+            v.ctx.list.clear();
+            v.ctx.i = 0;
+        }
+        v.log_mark = 0; // where hidden passes would shift it
         v.bm_counts = vec![0; self.players.len()];
         for i in 0..10 {
             if let CardLoc::Hand(o) = v.card_loc[i] {

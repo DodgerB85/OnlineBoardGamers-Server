@@ -34,6 +34,7 @@ urlpatterns = [
     path("bugReports/<uuid:report_id>/snapshot/", bugReports.report_snapshot, name="bugReportSnapshot"),
     path("messages/", directMessages.inbox, name="inbox"),
     path("messages/<str:username>/", directMessages.conversation, name="conversation"),
+    path("messages/<str:username>/data/", directMessages.conversation_data, name="conversationData"),
     path("", views.index, name="index"),
     path("index/<str:listType>/", views.indexListType, name="indexListType"),
     path("indexSpecialRedirect/", views.indexSpecialRedirect, name="indexSpecialRedirect"),

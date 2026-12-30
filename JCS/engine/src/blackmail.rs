@@ -79,6 +79,95 @@ impl State {
             .collect()
     }
 
+    /// Declining to play (or to cancel) a blackmail card.
+    pub(crate) fn is_pass(&self, a: &Action) -> bool {
+        match self.decision.kind {
+            Kind::BlackmailWindow | Kind::HirePreference => *a == Action::Done,
+            Kind::BlackmailCancel => *a == Action::No,
+            _ => false,
+        }
+    }
+
+    /// The pending blackmail question: the cards it may be answered with, and its moment
+    /// (see `pause_moments`; "display" for a scandal just taken).
+    #[cfg(feature = "python")]
+    pub(crate) fn pause_now(&self) -> (Vec<u8>, String) {
+        if self.decision.kind == Kind::BlackmailCancel {
+            return (vec![data().card_ix("man_on_the_inside") as u8], "cancel".into());
+        }
+        let window = self.window_now();
+        let moment = if window == BmWindow::Display {
+            "display".into()
+        } else if let Some(check) = &self.pending_roll {
+            if check.roll.kind == Chk::Success { "success" } else { "failure" }.into()
+        } else {
+            serde_json::json!(self.phase).as_str().unwrap().into()
+        };
+        (self.playable(self.actor(), window), moment)
+    }
+
+    /// The moments of a turn when `card` can be played in this game: a phase, "success" or "failure"
+    /// (after a Trade or Deploy check) or "cancel" (another blackmail card is played). None for a card
+    /// played within a decision its holder makes anyway.
+    #[cfg(feature = "python")]
+    pub(crate) fn pause_moments(&self, card: u8) -> Vec<&'static str> {
+        let v16 = self.rules_v16();
+        let call = matches!(self.config.scenario, Scenario::S1758 | Scenario::Long1710);
+        let before_family = |envoy: bool| {
+            [
+                ("turnStart", true),
+                ("vote", v16 && call), // the Deregulation vote
+                ("londonAttrition", v16),
+                ("retire", true),
+                ("prestige", v16),
+                ("family", !v16 || envoy),
+            ]
+        };
+        let firms = v16 && self.config.scenario != Scenario::S1710;
+        let mut moments = match data().london[card as usize].id.as_str() {
+            "man_on_the_inside" => return vec!["cancel"],
+            "mercantile_connection" | "diplomatic_connection" => return vec!["success", "failure"],
+            "company_fraud" => return vec!["revenue"],
+            "the_prime_ministers_ear" => before_family(false).to_vec(),
+            "envoy_to_the_mughals" => before_family(true).to_vec(),
+            "scandal_on_leadenhall_street" | "scandal_in_india" => {
+                return if v16 {
+                    vec!["revenue", "events", "parliament", "vote", "upkeep"]
+                } else {
+                    vec!["revenue"]
+                };
+            }
+            _ => return vec![],
+        };
+        if data().london[card as usize].id == "envoy_to_the_mughals" {
+            moments.extend([
+                ("newShares", v16),
+                ("firms", firms),
+                ("firmStrategy", firms),
+                ("hiring", true),
+                ("operation", true),
+                ("bonuses", v16),
+                ("revenue", true),
+                ("events", true),
+            ]);
+        }
+        moments.into_iter().filter(|m| m.1).map(|m| m.0).collect()
+    }
+
+    /// The moment `card` stops the table at until its holder chooses: one that suits most
+    /// players, at most once a turn except for cards that answer what another player does.
+    #[cfg(feature = "python")]
+    pub(crate) fn pause_default(card: u8) -> &'static str {
+        match data().london[card as usize].id.as_str() {
+            "man_on_the_inside" => "cancel",
+            "mercantile_connection" | "diplomatic_connection" => "success",
+            "the_prime_ministers_ear" => "turnStart",
+            "envoy_to_the_mughals" => "events", // the last chance of the turn
+            "company_fraud" | "scandal_on_leadenhall_street" | "scandal_in_india" => "revenue",
+            _ => "",
+        }
+    }
+
     /// The "any time" blackmail window offered in `self.phase` under v16, if any.
     pub(crate) fn v16_phase_window(&self) -> Option<BmWindow> {
         use Phase::*;
@@ -173,7 +262,7 @@ impl State {
         v
     }
 
-    fn needs_target(id: &str) -> bool {
+    pub(crate) fn needs_target(id: &str) -> bool {
         matches!(
             id,
             "the_prime_ministers_ear"
@@ -299,13 +388,14 @@ impl State {
             }
             "company_fraud" => {
                 let held = Office::all().filter(|&o| self.holder(o) == Some(s)).count();
-                let high = (0..held).map(|_| self.die()).max().unwrap_or(0);
-                let amt = (2 * high).min(self.balance.max(0) as u32);
+                let dice: Vec<u32> = (0..held).map(|_| self.die()).collect();
+                let amt = (2 * dice.iter().max().unwrap_or(&0)).min(self.balance.max(0) as u32);
+                self.note(serde_json::json!({"dice": dice, "what": "fraud", "result": "fraud", "amount": amt}));
                 self.balance -= amt as i32;
                 self.gain(s, amt);
             }
             "scandal_on_leadenhall_street" | "scandal_in_india" => {
-                self.vacate(Office::from_ix(target as usize))
+                self.dismiss(Office::from_ix(target as usize))
             }
             "mercantile_connection" | "diplomatic_connection" => {
                 // half as many dice, rounding down; none left is a failure
@@ -443,6 +533,32 @@ impl State {
                     return Err(Illegal("that Crown favor is not available for those cubes"));
                 }
                 self.crown_trade(seat, trade, cubes)?;
+            }
+            // `apply` works on a copy, so a refused item undoes the ones before it
+            Action::Deal { from, to, ref give, ref take } => {
+                if give.is_empty() && take.is_empty() {
+                    return Err(Illegal("empty deal"));
+                }
+                for (side, giver, receiver) in [(give, from, to), (take, to, from)] {
+                    for item in side {
+                        let parties = match *item {
+                            Action::GiveCash { from, to, .. }
+                            | Action::GiveEnterprise { from, to, .. }
+                            | Action::GiveBlackmail { from, to, .. }
+                            | Action::GiveShare { from, to }
+                            | Action::GiveImmatureShare { from, to }
+                            | Action::GiveFirmShare { from, to, .. }
+                            | Action::GivePromise { from, to, .. }
+                            | Action::GiveCubes { from, to, .. }
+                            | Action::GiveButton { from, to } => (from, to),
+                            _ => return Err(Illegal("not something to trade")),
+                        };
+                        if parties != (giver, receiver) {
+                            return Err(Illegal("not between the two players of the deal"));
+                        }
+                        self.transfer(item)?;
+                    }
+                }
             }
             _ => return Err(Illegal("not a transfer")),
         }
@@ -858,6 +974,42 @@ mod tests {
     }
 
     #[test]
+    fn a_deal_is_all_or_nothing_between_its_two_players() {
+        let mut s = game();
+        s.players[0].cash = 4;
+        s.players[1].cash = 2;
+        s.card_loc[3] = CardLoc::Hand(1);
+        let cash = |from, to, amount| Action::GiveCash { from, to, amount };
+        let card = Action::GiveBlackmail { from: 1, to: 0, card: 3 };
+        let promise = |from, to| Action::GivePromise { from, to, guarantor: from, kind: 1 };
+        let deal = |give: Vec<Action>, take: Vec<Action>| Action::Deal { from: 0, to: 1, give, take };
+
+        let good = deal(vec![cash(0, 1, 3), promise(0, 1)], vec![card.clone(), promise(1, 0)]);
+        assert!(s.apply(0, &good).is_err(), "only the other player accepts");
+        let done = s.apply(1, &good).unwrap();
+        assert_eq!((done.players[0].cash, done.players[1].cash), (1, 5));
+        assert_eq!(done.card_loc[3], CardLoc::Hand(0));
+        assert_eq!((done.promises[0][1], done.promises[1][1]), (1, 0));
+
+        for bad in [
+            deal(vec![], vec![]),
+            deal(vec![cash(0, 1, 3)], vec![cash(1, 0, 99)]),
+            deal(vec![cash(0, 1, 5)], vec![card.clone()]),
+            deal(vec![cash(0, 1, 3), cash(0, 1, 3)], vec![]),
+            deal(vec![cash(1, 0, 1)], vec![]),
+            deal(vec![cash(0, 2, 1)], vec![]),
+            deal(vec![cash(0, 1, 1)], vec![cash(2, 0, 1)]),
+            deal(vec![cash(0, 1, 1)], vec![Action::GiveBlackmail { from: 1, to: 0, card: 4 }]),
+            deal(vec![cash(0, 1, 1)], vec![Action::CallPromise { guarantor: 0, kind: 2 }]),
+            deal(vec![cash(0, 1, 1)], vec![deal(vec![cash(0, 1, 1)], vec![])]),
+            deal(vec![cash(0, 1, 1)], vec![Action::Done]),
+        ] {
+            assert!(s.apply(1, &bad).is_err(), "{bad:?}");
+        }
+        assert_eq!((s.players[0].cash, s.players[1].cash), (4, 2));
+    }
+
+    #[test]
     fn blackmail_transfer_respects_esther_and_view_hides_it() {
         let mut s = game();
         let card = 0u8;
@@ -1097,6 +1249,8 @@ mod tests {
         s.bm_effect(c, seat, 0);
         let moved = s.players[seat as usize].cash - cash;
         assert!(moved >= 2 && moved.is_multiple_of(2) && s.balance == 50 - moved as i32);
+        let roll: serde_json::Value = serde_json::from_str(s.log.last().unwrap()).unwrap();
+        assert_eq!((&roll["what"], &roll["amount"]), (&serde_json::json!("fraud"), &serde_json::json!(moved)));
         assert_eq!(s.card_loc[c as usize], CardLoc::Played(seat));
     }
 

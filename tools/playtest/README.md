@@ -17,6 +17,8 @@ No dependencies beyond Node 22 and `google-chrome`.
 
        GAME=<id> MOVES=150 UNTIL=over .venv/bin/python manage.py shell < tools/playtest/advance_jcs_game.py
 
+   `UNTIL=firms` stops at the round where every player plans firm investments at once.
+
 4. Drive the page. Each call opens a fresh tab as that user, waits, runs the JS, takes a screenshot, and prints console errors:
 
        node tools/playtest/cdp.mjs 9301 <sessionid> http://localhost:8000/JCS/<id>/show/ --wait 7000 \

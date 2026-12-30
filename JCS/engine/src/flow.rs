@@ -43,6 +43,11 @@ impl State {
 
     /// Success check (rulebook "Success Checks"): lowest die decides.
     pub(crate) fn roll_check(&mut self, dice: u32, what: &str) -> Roll {
+        self.roll_check_for(dice, what, None)
+    }
+
+    /// `by`: whose check it is, an office index (an army for "deploy", a firm's manager for "firmTrade").
+    pub(crate) fn roll_check_for(&mut self, dice: u32, what: &str, by: Option<usize>) -> Roll {
         let mut min = 7;
         let mut successes = 0;
         let mut faces = vec![];
@@ -58,13 +63,37 @@ impl State {
             _ => Chk::Catastrophe,
         };
         // dice are public: python.rs shows them in views and history
-        self.log.push(serde_json::json!({"dice": faces, "result": kind, "what": what}).to_string());
+        let mut line = serde_json::json!({"dice": faces, "result": kind, "what": what});
+        if let Some(by) = by {
+            line["by"] = by.into();
+        }
+        self.note(line);
         Roll { kind, successes }
     }
 
     /// A public outcome line (law passed or failed, loot taken...) for views and history.
     pub(crate) fn note(&mut self, line: serde_json::Value) {
         self.log.push(line.to_string());
+    }
+
+    /// What each family won or lost since `before`, for the results and history.
+    pub(crate) fn note_cash(&mut self, why: &str, before: &[u32]) {
+        let cash: Vec<i64> = self.players.iter().zip(before).map(|(p, &b)| i64::from(p.cash) - i64::from(b)).collect();
+        if cash.iter().any(|&n| n != 0) {
+            self.note(serde_json::json!({"note": "cash", "why": why, "cash": cash}));
+        }
+    }
+
+    pub(crate) fn cash_now(&self) -> Vec<u32> {
+        self.players.iter().map(|p| p.cash).collect()
+    }
+
+    /// An officeholder removed by a check, a card, a law or an attack, with a public note.
+    pub(crate) fn dismiss(&mut self, o: Office) {
+        if let Some(seat) = self.holder(o) {
+            self.note(serde_json::json!({"note": "dismissed", "office": o.ix(), "seat": seat}));
+        }
+        self.vacate(o);
     }
 
     pub(crate) fn vacate(&mut self, o: Office) {
@@ -88,6 +117,9 @@ impl State {
 
     pub(crate) fn set_standing(&mut self, delta: i32) {
         let v = (self.standing as i32 + delta).clamp(0, 7);
+        if v != self.standing as i32 {
+            self.note(serde_json::json!({"note": "standing", "delta": v - self.standing as i32, "expected": EXPECT[v as usize], "failed": v == 0}));
+        }
         self.standing = v as u8;
         if v == 0 {
             self.failed_pending = true;
@@ -152,6 +184,9 @@ impl State {
     pub(crate) fn advance(&mut self) {
         for _ in 0..100_000 {
             self.run_to_decision();
+            if self.answer_from_firm_plan() {
+                continue;
+            }
             let crown_to_answer = self.crown.is_some() && self.decision.seat == self.crown;
             if !crown_to_answer || !self.crown_decides() {
                 return;
@@ -227,6 +262,7 @@ impl State {
         }
         self.phase = p;
         self.ctx = Ctx::default();
+        self.note(serde_json::json!({"note": "phase", "phase": p}));
         false
     }
 
@@ -258,6 +294,7 @@ impl State {
         self.stock_broker = None;
         self.stock_broker_denied.clear();
         self.bonus_log.clear();
+        self.firm_failed.clear();
         for s in self.immature.iter_mut() {
             *s = 0;
         }
@@ -324,20 +361,30 @@ impl State {
     /// Every officeholder rolls for attrition (rulebook "Attrition").
     pub(crate) fn roll_attrition(&mut self) {
         let tenure = self.law_on("tenure_limits");
+        let mut rolled = vec![];
         for o in Office::all() {
-            let Some(_h) = self.holder(o) else { continue };
+            let Some(h) = self.holder(o) else { continue };
             if o == Office::Chairman && tenure {
+                rolled.push(serde_json::json!({"office": o.ix(), "seat": h, "result": "retired"}));
                 self.retire_office(o);
                 continue;
             }
-            let r =
-                self.die() + self.offices[o.ix()].fatigue as u32 + (o == Office::Chairman) as u32;
-            match r {
-                0..=2 => {}
-                3 | 4 => self.offices[o.ix()].fatigue += 1,
-                _ => self.retire_office(o),
-            }
+            let die = self.die();
+            let plus = self.offices[o.ix()].fatigue as u32 + (o == Office::Chairman) as u32;
+            let result = match die + plus {
+                0..=2 => "stays",
+                3 | 4 => {
+                    self.offices[o.ix()].fatigue += 1;
+                    "tired"
+                }
+                _ => {
+                    self.retire_office(o);
+                    "retired"
+                }
+            };
+            rolled.push(serde_json::json!({"office": o.ix(), "seat": h, "die": die, "plus": plus, "result": result}));
         }
+        self.note(serde_json::json!({"note": "attrition", "offices": rolled}));
     }
 
     pub(crate) fn prepare_retirements(&mut self) {
@@ -611,7 +658,10 @@ impl State {
             }
         }
         self.refill_display();
-        self.pensioners.clear();
+        let unplaced = std::mem::take(&mut self.pensioners);
+        if !unplaced.is_empty() {
+            self.note(serde_json::json!({"note": "unretired", "seats": unplaced}));
+        }
         self.go(Phase::Family)
     }
 

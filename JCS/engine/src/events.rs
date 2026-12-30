@@ -61,7 +61,9 @@ impl State {
             let Some(t) = self.tile_stack.pop() else {
                 break;
             };
+            let region = self.tile_stack.last().map(|&next| data().tile_region[next as usize]);
             self.event_tile(t);
+            self.note_event(t, region, &backup);
             if let Some(q) = self.defence_ask.take() {
                 *self = *backup;
                 self.defence_ask = Some(q);
@@ -90,7 +92,29 @@ impl State {
         FACES[i]
     }
 
+    /// What an event tile changed on the board and in the families' cash.
+    fn note_event(&mut self, tile: u8, region: Option<u8>, before: &State) {
+        let orders = |closed: bool| -> Vec<usize> {
+            (0..ORDERS).filter(|&o| self.orders[o].closed == closed && before.orders[o].closed != closed).collect()
+        };
+        let regions = |changed: &dyn Fn(&RegionS, &RegionS) -> bool| -> Vec<usize> {
+            (0..REGIONS).filter(|&r| changed(&before.regions[r], &self.regions[r])).collect()
+        };
+        let event = data().tiles[tile as usize].event.as_str();
+        let line = serde_json::json!({
+            "note": "event", "event": event,
+            // the tile below names the region only for these two events
+            "region": region.filter(|_| ["turmoil", "windfall", "leader"].contains(&event)),
+            "closed": orders(true), "opened": orders(false),
+            "lost": regions(&|a, b| a.ctrl.is_some() && b.ctrl.is_none()),
+            "towers": regions(&|a, b| b.tower > a.tower),
+        });
+        self.note(line);
+        self.note_cash("event", &before.cash_now());
+    }
+
     fn storms(&mut self, zones: &[u8]) {
+        let (mut tired, mut sunk) = (vec![], vec![]);
         for &z in zones {
             for i in 0..SHIPYARDS {
                 let ship_zone = match self.ships[i].loc {
@@ -110,10 +134,19 @@ impl State {
                 }
                 match self.die() {
                     1 | 2 => {}
-                    3 | 4 if !self.ships[i].fatigued => self.ships[i].fatigued = true,
-                    _ => self.sink(i),
+                    3 | 4 if !self.ships[i].fatigued => {
+                        self.ships[i].fatigued = true;
+                        tired.push(i);
+                    }
+                    _ => {
+                        self.sink(i);
+                        sunk.push(i);
+                    }
                 }
             }
+        }
+        if !zones.is_empty() {
+            self.note(serde_json::json!({"note": "ships", "tired": tired, "sunk": sunk}));
         }
     }
 
@@ -797,7 +830,7 @@ impl State {
         if let Some(h) = self.holder(g) {
             self.lost_governors.push(h);
         }
-        self.vacate(g);
+        self.dismiss(g);
         self.offices[g.ix()].in_play = false;
         // 4. restore local authority
         let flag = atk.attacker.and_then(|a| self.attacker_flag(a));

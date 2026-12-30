@@ -3,7 +3,7 @@ use crate::crown::Offer;
 use crate::data::*;
 use serde::{Deserialize, Serialize};
 
-pub const RULES_VERSION: u32 = 19;
+pub const RULES_VERSION: u32 = 20;
 pub const FAMILY: u32 = 18;
 /// The Crown has the family members of two players.
 pub const CROWN_FAMILY: u32 = 36;
@@ -424,6 +424,9 @@ pub struct VoteS {
     pub against: Vec<u32>,
     /// Voted for at least once.
     pub for_votes: Vec<bool>,
+    /// Votes cast for by each seat this vote (shown only).
+    #[serde(default)]
+    pub for_cast: Vec<u32>,
     pub cast_in_round: bool,
     pub turn: usize,
     pub rounds: u32,
@@ -595,6 +598,15 @@ pub struct State {
     pub firm_prop: Option<(Action, u8)>,
     pub firm_ask: Vec<u8>,
     pub firm_yes: u32,
+    /// v20: revealed Firms plans being played (firm_plans.rs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) firm_round: Option<crate::firm_plans::FirmRound>,
+    /// v20: planned steps that did not happen in the latest round.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) firm_failed: Vec<crate::firm_plans::FailedStep>,
+    /// v20: the seat whose plan is tried out on this copy (`plan_firms`).
+    #[serde(skip)]
+    pub(crate) planning: Option<u8>,
     /// A merged firm (by manager seat) that still has more than ten shares.
     #[serde(default)]
     pub merge_excess: Option<u8>,
@@ -618,6 +630,9 @@ pub struct State {
     /// Final scoring itemised: (seat, kind, VP). "play" is the total before final scoring; retirement is the remainder.
     #[serde(default)]
     pub score_log: Vec<(u8, String, i32)>,
+    /// Power at the Power Award: (seat, source, how many, power). It counts facedown blackmail, so views show it only once the game is over.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub power_log: Vec<(u8, String, u32, i32)>,
     pub retired_cost: Vec<u32>,
     pub retired_count: Vec<u8>,
     pub letters_active: Vec<bool>,
@@ -691,9 +706,14 @@ impl State {
         self.config.version.is_some_and(|v| v >= 18)
     }
 
-    /// Rules fixes from RULES_VERSION 19, kept off for replaying older saved games.
+    /// Rules changes from RULES_VERSION 19, kept off for replaying older saved games.
     pub(crate) fn rules_v19(&self) -> bool {
         self.config.version.is_some_and(|v| v >= 19)
+    }
+
+    /// Rules changes from RULES_VERSION 20, kept off for replaying older saved games.
+    pub(crate) fn rules_v20(&self) -> bool {
+        self.config.version.is_some_and(|v| v >= 20)
     }
 
     /// Solo game: one human against the Crown (Crown seat 1).

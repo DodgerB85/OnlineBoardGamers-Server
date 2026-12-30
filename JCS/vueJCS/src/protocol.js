@@ -35,10 +35,12 @@ export async function sendJSON(url, body, method = "POST") {
 		},
 		body: JSON.stringify(body),
 	});
-	const data = await response.json();
-	if (response.status < 500 && !response.ok && !data.error && !data.errorMessage) {
+	// An error page (HTML) or a lost connection to the app is not JSON.
+	const data = await response.json().catch(() => null);
+	if (response.status >= 500 || (response.ok && !data)) throw new Error(t("The server could not complete the request."));
+	if (!data) throw new Error(t("The server rejected the request."));
+	if (!response.ok && !data.error && !data.errorMessage) {
 		throw new Error(t("The server rejected the request."));
 	}
-	if (response.status >= 500) throw new Error(t("The server could not complete the request."));
 	return data;
 }

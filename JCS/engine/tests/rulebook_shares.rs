@@ -72,13 +72,15 @@ fn mixed_company_shares_offer_a_choice_of_maturity() {
     let immature = Action::GiveImmatureShare { from: 0, to: 1 };
     assert!(s.legal_transfers(0).contains(&mature));
     assert!(s.legal_transfers(0).contains(&immature));
-    let t = s.apply(0, &mature).unwrap();
+    let mut t = s.apply(0, &mature).unwrap();
     assert_eq!(t.immature, vec![1, 0, 0]);
+    t.decide(1, Kind::FirmsAct);
     assert!(t.legal_actions().contains(&Action::FormFirm {
         with: Source::CompanyShare
     }));
-    let t = s.apply(0, &immature).unwrap();
+    let mut t = s.apply(0, &immature).unwrap();
     assert_eq!(t.immature, vec![0, 1, 0]);
+    t.decide(1, Kind::FirmsAct);
     assert!(!t.legal_actions().contains(&Action::FormFirm {
         with: Source::CompanyShare
     }));
