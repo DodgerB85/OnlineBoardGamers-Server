@@ -195,6 +195,7 @@ services:
       - ./JCS/vueJCS/src:/app/src
       - ./JCS/static/JCS:/static/JCS
       - ./JCS/assets:/assets:ro
+      - ./JCS/engine/data:/engine/data:ro
       - "./JCS/John Company Rules.pdf:/John Company Rules.pdf:ro"
       - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
       - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
