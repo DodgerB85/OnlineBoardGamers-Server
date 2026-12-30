@@ -53,6 +53,8 @@ fn giver(state: &State, action: &Action) -> Option<u8> {
         | Action::GiveEnterprise { from, .. }
         | Action::GiveBlackmail { from, .. }
         | Action::GiveShare { from, .. }
+        | Action::GiveImmatureShare { from, .. }
+        | Action::GiveFirmShare { from, .. }
         | Action::GivePromise { from, .. }
         | Action::GiveCubes { from, .. }
         | Action::GiveButton { from, .. }
@@ -82,15 +84,24 @@ fn transition(state: &mut State, seat: u8, action: &Action) -> Result<(bool, boo
     Ok((before != after, state.decision.seat != Some(seat)))
 }
 
-fn replay_with(
+fn set_legacy_rules(state: &mut State, historical: bool, mergers: bool, shares: bool) {
+    state.config.legacy_mergers = historical && mergers;
+    state.config.legacy_share_transfers = historical && shares;
+}
+
+fn replay_rules_with(
     config_json: &str,
     log: &[(u8, Action)],
     legacy_setup: bool,
     legacy_treasury: bool,
+    mergers: bool,
+    shares: bool,
 ) -> Result<(State, usize, usize), Value> {
     let mut state = opening_with(config_json, legacy_setup, legacy_treasury)?;
     let (mut last_reveal, mut last_handoff) = (0, 0);
     for (index, (seat, action)) in log.iter().enumerate() {
+        let historical = state.config.legacy_rules_before.is_none_or(|before| index < before);
+        set_legacy_rules(&mut state, historical, mergers, shares);
         let (revealed, handoff) = transition(&mut state, *seat, action)?;
         if revealed {
             last_reveal = index + 1;
@@ -99,6 +110,7 @@ fn replay_with(
             last_handoff = index + 1;
         }
     }
+    set_legacy_rules(&mut state, false, false, false);
     Ok((state, last_reveal, last_handoff))
 }
 
@@ -110,11 +122,13 @@ fn replay(config_json: &str, log_json: &str) -> Result<(State, usize, usize), Va
         serde_json::from_str(log_json).map_err(|e| json!({"error": format!("log: {e}")}))?;
     let mut first_error = None;
     for (legacy_setup, legacy_treasury) in LEGACY_MODES {
-        match replay_with(config_json, &log, legacy_setup, legacy_treasury) {
-            Ok(result) => return Ok(result),
-            Err(error) => {
-                if first_error.is_none() {
-                    first_error = Some(error);
+        for (mergers, shares) in LEGACY_MODES {
+            match replay_rules_with(config_json, &log, legacy_setup, legacy_treasury, mergers, shares) {
+                Ok(result) => return Ok(result),
+                Err(error) => {
+                    if first_error.is_none() {
+                        first_error = Some(error);
+                    }
                 }
             }
         }
@@ -123,8 +137,34 @@ fn replay(config_json: &str, log_json: &str) -> Result<(State, usize, usize), Va
 }
 
 /// The choice a departed seat makes: Done, else No, else the first option.
+/// Hidden-card decisions are encoded as opaque slots so this published field leaks nothing.
 fn passive(state: &State) -> Option<Action> {
     let legal = state.legal_actions();
+    if state.decision.kind == crate::action::Kind::Prestige {
+        if let Some(action) = legal.first() {
+            match *action {
+                Action::TakeCard(c) | Action::DiscardCard(c) => {
+                    if let Some(slot) = state.display.iter().position(|&x| x == c) {
+                        return Some(if matches!(*action, Action::TakeCard(_)) {
+                            Action::TakeCard(crate::state::OPAQUE + slot as u8)
+                        } else {
+                            Action::DiscardCard(crate::state::OPAQUE + slot as u8)
+                        });
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    if state.decision.kind == crate::action::Kind::SetupDraft {
+        if let Some(draft) = state.draft.as_ref() {
+            if let Some(&card) = draft.drawn.first() {
+                if let Some(slot) = draft.drawn.iter().position(|&x| x == card) {
+                    return Some(Action::Card(crate::state::OPAQUE + slot as u8));
+                }
+            }
+        }
+    }
     [Action::Done, Action::No]
         .into_iter()
         .find(|a| legal.contains(a))
@@ -133,12 +173,72 @@ fn passive(state: &State) -> Option<Action> {
 
 /// The view for one seat, with its options: decision answers while it decides,
 /// and the binding transfers it may make at any time.
+/// The deciding seat's legal actions, with hidden information replaced by public placeholders.
+fn redact_public_options(state: &State) -> Vec<Action> {
+    use crate::action::Kind;
+    if state.decision.kind == Kind::SetupDraft {
+        return vec![];
+    }
+    state
+        .legal_actions()
+        .into_iter()
+        .filter_map(|action| match action {
+            Action::TakeCard(c) | Action::DiscardCard(c) => {
+                let card = if c < 10 || c >= crate::state::OPAQUE {
+                    // A facedown display card is shown as OPAQUE + its slot, as in view.display.
+                    let slot = if c >= crate::state::OPAQUE {
+                        (c - crate::state::OPAQUE) as usize
+                    } else {
+                        state.display.iter().position(|&x| x == c)?
+                    };
+                    crate::state::OPAQUE + slot as u8
+                } else {
+                    c
+                };
+                Some(if matches!(action, Action::TakeCard(_)) {
+                    Action::TakeCard(card)
+                } else {
+                    Action::DiscardCard(card)
+                })
+            }
+            // which cards the player holds, or the targets of the one it is about to play
+            Action::Done => Some(Action::Done),
+            _ if state.decision.kind == Kind::BlackmailWindow => None,
+            Action::Retire { letters: true, .. } => None,
+            other => Some(other),
+        })
+        .collect()
+}
+
 fn seat_view(state: &State, seat: u8) -> Value {
     let mut view = json!(state.view(Some(seat)));
     let deciding = state.decision.seat == Some(seat);
     let seated = usize::from(seat) < state.players.len() && !state.is_over();
     view["options"] = json!(if deciding { state.legal_actions() } else { vec![] });
+    view["publicOptions"] = json!(if state.decision.seat.is_some() {
+        redact_public_options(state)
+    } else {
+        vec![]
+    });
     view["transfers"] = json!(if seated { state.legal_transfers(seat) } else { vec![] });
+    // Only public holdings may be requested; another family's blackmail stays hidden.
+    let requests: Vec<Action> = if seated {
+        (0..state.players.len() as u8)
+            .filter(|&other| other != seat)
+            .flat_map(|other| state.legal_transfers(other))
+            .filter(|action| matches!(action,
+                Action::GiveCash { to, .. }
+                | Action::GiveEnterprise { to, .. }
+                | Action::GiveShare { to, .. }
+                | Action::GiveImmatureShare { to, .. }
+                | Action::GiveFirmShare { to, .. }
+                | Action::GivePromise { to, .. }
+                | Action::GiveCubes { to, .. }
+                | Action::GiveButton { to, .. } if *to == seat))
+            .collect()
+    } else { vec![] };
+    view["requestOptions"] = json!(requests);
+    view["strategyBidsRevealed"] = json!(state.firms.iter().flatten().all(|f| f.strategy.is_some()));
     view["over"] = json!(state.is_over());
     view["lastRolls"] = json!(rolls_since(state, state.log_mark.min(state.log.len())));
     // the top tile's region side is public (it picks where events happen); its event side and the order stay hidden
@@ -334,8 +434,28 @@ enum Entry {
 fn decision_row(state: &State, seat: u8, action: &Action, viewer: u8, time: Option<u64>) -> Value {
     // Blackmail cards change hands facedown: only the two parties see which.
     let private = matches!(action, Action::GiveBlackmail { from, to, .. } if viewer != *from && viewer != *to);
-    let choice = if private {
+    // Facedown London display cards and private setup-draft cards stay hidden from others.
+    let hidden_card = viewer != seat
+        && match action {
+            Action::TakeCard(c) | Action::DiscardCard(c) => {
+                *c < 10 || *c >= crate::state::OPAQUE
+            }
+            _ => false,
+        };
+    let hidden_setup = viewer != seat
+        && state.decision.kind == crate::action::Kind::SetupDraft
+        && matches!(action, Action::Card(_));
+    let choice = if matches!(action, Action::Strategy { .. }) && viewer != seat {
+        json!("strategy")
+    } else if private {
         json!("giveBlackmail")
+    } else if hidden_setup {
+        json!("setupDraft")
+    } else if hidden_card {
+        match action {
+            Action::TakeCard(_) => json!("takeCard"),
+            _ => json!("discardCard"),
+        }
     } else {
         json!(action)
     };
@@ -345,6 +465,11 @@ fn decision_row(state: &State, seat: u8, action: &Action, viewer: u8, time: Opti
     let mut before = json!({"ctx": seen["ctx"].take(), "dial": seen["dial"].take(), "vote": seen["vote"].take(), "decision": seen["decision"].take()});
     if state.decision.kind == crate::action::Kind::DeployExhaust {
         before["deploy"] = json!({"force": state.ctx.cur, "strength": state.empire_strength(state.ctx.target)});
+    }
+    if matches!(state.decision.kind, crate::action::Kind::MergeDrop | crate::action::Kind::FirmConsent) {
+        for field in ["firm_prop", "merge_returns", "merge_excess"] {
+            before[field] = seen[field].take();
+        }
     }
     json!({"seat": seat, "time": time, "kind": state.decision.kind, "choice": choice, "before": before})
 }
@@ -362,6 +487,7 @@ fn step_view(state: &State, viewer: i32, finish: &Option<(Option<u8>, &String)>)
         view["over"] = json!(true);
         view["winner"] = json!(winner);
         view["endReason"] = json!(reason);
+        view["publicOptions"] = json!([]);
     }
     view
 }
@@ -376,11 +502,13 @@ fn timeline(
 ) -> Result<Value, Value> {
     let mut first_error = None;
     for (legacy_setup, legacy_treasury) in LEGACY_MODES {
-        match timeline_with(config, entries, viewer, admin, all, legacy_setup, legacy_treasury) {
-            Ok(value) => return Ok(value),
-            Err(error) => {
-                if first_error.is_none() {
-                    first_error = Some(error);
+        for (mergers, shares) in LEGACY_MODES {
+            match timeline_with(config, entries, viewer, admin, all, legacy_setup, legacy_treasury, mergers, shares) {
+                Ok(value) => return Ok(value),
+                Err(error) => {
+                    if first_error.is_none() {
+                        first_error = Some(error);
+                    }
                 }
             }
         }
@@ -396,10 +524,13 @@ fn timeline_with(
     all: bool,
     legacy_setup: bool,
     legacy_treasury: bool,
+    mergers: bool,
+    shares: bool,
 ) -> Result<Value, Value> {
     let initial = opening_with(config, legacy_setup, legacy_treasury)?;
     let mut state = initial.clone();
     let mut log: Vec<(u8, Action)> = Vec::new();
+    let mut log_indices = Vec::new();
     let mut rows = vec![json!({"kind": "start", "step": 0})];
     let mut departed = Vec::new();
     let mut finish = None;
@@ -412,6 +543,8 @@ fn timeline_with(
         let step = index + 1;
         let mut row = match entry {
             Entry::Decision(seat, action, time) => {
+                let historical = state.config.legacy_rules_timeline_before.is_none_or(|before| index < before);
+                set_legacy_rules(&mut state, historical, mergers, shares);
                 let pov = if viewer == HOTSEAT {
                     *seat
                 } else {
@@ -432,6 +565,7 @@ fn timeline_with(
                     row["auto"] = note;
                 }
                 log.push((*seat, action.clone()));
+                log_indices.push(index);
                 if state.is_over() {
                     row["winner"] = json!(state.winner);
                     row["finished"] = json!(true);
@@ -448,8 +582,11 @@ fn timeline_with(
             } => {
                 if let Some(length) = to {
                     log.truncate(*length);
+                    log_indices.truncate(*length);
                     state = initial.clone();
-                    for (seat, action) in &log {
+                    for (&index, (seat, action)) in log_indices.iter().zip(&log) {
+                        let historical = state.config.legacy_rules_timeline_before.is_none_or(|before| index < before);
+                        set_legacy_rules(&mut state, historical, mergers, shares);
                         apply(&mut state, *seat, action)?;
                     }
                 } else {
@@ -464,6 +601,7 @@ fn timeline_with(
                 json!({"kind": kind, "seat": seat, "time": time, "finished": finished, "winner": winner})
             }
         };
+        set_legacy_rules(&mut state, false, false, false);
         row["step"] = json!(step);
         rows.push(row);
         if all {
@@ -644,6 +782,134 @@ mod tests {
     }
 
     #[test]
+    fn request_options_are_public_transfers_to_the_viewer_only() {
+        let state = opening(CONFIG).unwrap();
+        let view = seat_view(&state, 0);
+        let options: Vec<Action> = serde_json::from_value(view["requestOptions"].clone()).unwrap();
+        assert!(!options.is_empty());
+        assert!(options.iter().all(|action| matches!(action,
+            Action::GiveCash { from, to: 0, .. }
+            | Action::GiveEnterprise { from, to: 0, .. }
+            | Action::GiveShare { from, to: 0 }
+            | Action::GiveImmatureShare { from, to: 0 }
+            | Action::GiveFirmShare { from, to: 0, .. }
+            | Action::GivePromise { from, to: 0, .. }
+            | Action::GiveCubes { from, to: 0, .. }
+            | Action::GiveButton { from, to: 0 } if *from != 0)));
+        assert!(seat_view(&state, SPECTATOR)["requestOptions"].as_array().unwrap().is_empty());
+    }
+
+    fn firm_strategy_fixture() -> (String, Vec<Entry>) {
+        // Two firms with fitted ships, reached entirely through legal first-turn actions.
+        let config = r#"{"players":6,"scenario":"1813","seed":1,"version":12,"legacyRulesBefore":0,"legacyRulesTimelineBefore":0}"#.to_owned();
+        let actions: Value = serde_json::from_str(include_str!("../tests/fixtures/firm_investments.json")).unwrap();
+        let entries = actions.as_array().unwrap().iter()
+            .map(|pair| serde_json::from_value(json!([pair[0], pair[1], null])).unwrap())
+            .collect();
+        (config, entries)
+    }
+
+    #[test]
+    fn firm_strategy_bids_and_cards_have_distinct_reveal_times() {
+        let (config, mut entries) = firm_strategy_fixture();
+        let ready = timeline(&config, &entries, -1, false, false).unwrap();
+        assert_eq!(ready["view"]["decision"]["kind"], "firmStrategy");
+        assert_eq!(ready["view"]["decision"]["seat"], 0);
+        entries.push(Entry::Decision(0, Action::Strategy { zone: Some(0), cash: 2 }, None));
+        let first = entries.len();
+        for viewer in [1, -1] {
+            let result = timeline(&config, &entries, viewer, false, false).unwrap();
+            let strategy = &result["view"]["firms"][0]["strategy"];
+            assert_eq!(strategy["zone"], 255);
+            assert_eq!(strategy["cash"], 0);
+            assert_eq!(result["view"]["strategyBidsRevealed"], false);
+            assert_eq!(result["rows"][first]["choice"], "strategy");
+        }
+        let owner = timeline(&config, &entries, 0, false, false).unwrap();
+        assert_eq!(owner["view"]["firms"][0]["strategy"]["zone"], 0);
+        assert_eq!(owner["view"]["firms"][0]["strategy"]["cash"], 2);
+        assert_eq!(owner["rows"][first]["choice"]["strategy"]["cash"], 2);
+        entries.push(Entry::Decision(1, Action::Strategy { zone: Some(2), cash: 3 }, None));
+        let committed = timeline(&config, &entries, -1, false, false).unwrap();
+        assert_eq!(committed["view"]["strategyBidsRevealed"], true);
+        assert_eq!(committed["view"]["firms"][0]["strategy"]["cash"], 2);
+        assert_eq!(committed["view"]["firms"][1]["strategy"]["cash"], 3);
+        assert_eq!(committed["view"]["firms"][0]["strategy"]["zone"], 255);
+        let log: Vec<(u8, Action)> = entries.iter().filter_map(|entry| match entry {
+            Entry::Decision(seat, action, _) => Some((*seat, action.clone())),
+            _ => None,
+        }).collect();
+        let (mut state, _, _) = replay(&config, &json!(log).to_string()).unwrap();
+        for _ in 0..200 {
+            if state.firms[0].as_ref().unwrap().strategy.unwrap().revealed {
+                break;
+            }
+            let action = passive(&state).expect("game reaches the firms' Presidency");
+            let seat = state.decision.seat.unwrap();
+            apply(&mut state, seat, &action).unwrap();
+            entries.push(Entry::Decision(seat, action, None));
+        }
+        assert!(state.firms[0].as_ref().unwrap().strategy.unwrap().revealed);
+        let full = timeline(&config, &entries, -1, false, true).unwrap();
+        assert_eq!(full["view"]["firms"][0]["strategy"]["zone"], 0);
+        assert_eq!(full["rows"][first]["choice"], "strategy");
+        assert_eq!(full["views"][first]["firms"][0]["strategy"]["cash"], 0);
+        assert_eq!(full["views"][first]["firms"][0]["strategy"]["zone"], 255);
+        assert_eq!(full["views"][first + 1]["firms"][0]["strategy"]["cash"], 2);
+        for prefix in [first, first + 1, entries.len()] {
+            let one = timeline(&config, &entries[..prefix], -1, false, false).unwrap();
+            assert_eq!(full["views"][prefix], one["view"]);
+        }
+    }
+
+    #[test]
+    fn legacy_merger_replay_stops_at_upgrade_and_survives_rewind() {
+        let (config, mut entries) = firm_strategy_fixture();
+        entries.truncate(entries.len() - 4);
+        let before_merge = entries.len();
+        entries.push(Entry::Decision(0, Action::Merge { with: 1 }, None));
+        for owner in 1..=4 {
+            entries.push(Entry::Decision(owner, Action::Yes, None));
+        }
+        entries.push(Entry::Decision(0, Action::Seat(3), None));
+        entries.push(Entry::Decision(0, Action::Seat(3), None));
+        let historical = entries.len();
+        let mut config: Value = serde_json::from_str(&config).unwrap();
+        config["legacyRulesBefore"] = json!(historical);
+        config["legacyRulesTimelineBefore"] = json!(historical);
+        let old_log: Vec<(u8, Action)> = entries.iter().filter_map(|entry| match entry {
+            Entry::Decision(seat, action, _) => Some((*seat, action.clone())),
+            _ => None,
+        }).collect();
+        let (state, _, _) = replay(&config.to_string(), &json!(old_log).to_string()).unwrap();
+        assert_eq!(state.firms[0].as_ref().unwrap().shares.len(), 10);
+        assert!(!state.config.legacy_mergers);
+        assert!(!state.config.legacy_share_transfers);
+        entries.push(Entry::System {
+            kind: "rewind".into(), seat: 0, time: 1, to: Some(before_merge),
+            finished: false, winner: None,
+        });
+        entries.push(Entry::Decision(0, Action::Merge { with: 1 }, None));
+        entries.push(Entry::Decision(0, Action::Seat(3), None));
+        entries.push(Entry::Decision(0, Action::Seat(3), None));
+        for owner in 1..=4 {
+            entries.push(Entry::Decision(owner, Action::Yes, None));
+        }
+        config["legacyRulesBefore"] = json!(before_merge);
+        let fixed = timeline(&config.to_string(), &entries, -1, false, true).unwrap();
+        assert_eq!(fixed["view"]["firms"][0]["shares"].as_array().unwrap().len(), 10);
+        assert_eq!(fixed["views"][historical + 2]["decision"]["kind"], "mergeDrop");
+        let mut canonical = old_log[..before_merge].to_vec();
+        for entry in &entries[historical + 1..] {
+            if let Entry::Decision(seat, action, _) = entry {
+                canonical.push((*seat, action.clone()));
+            }
+        }
+        let (state, _, _) = replay(&config.to_string(), &json!(canonical).to_string()).unwrap();
+        assert_eq!(step_view(&state, -1, &None), fixed["view"]);
+    }
+
+    #[test]
     fn replay_positions_equal_history_of_every_prefix() {
         let mut state = opening(CONFIG).unwrap();
         let mut entries = play(&mut state, 60);
@@ -739,5 +1005,217 @@ mod tests {
         let view = seat_view(&state, seat);
         assert!(view["lastRolls"].as_array().unwrap().is_empty());
         assert!(view["lastNotes"].as_array().unwrap().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod hidden_tests {
+    use super::{decision_row, passive};
+    use serde_json::{Value, json};
+    use crate::action::*;
+    use crate::state::*;
+
+    fn state_for(players: u8) -> State {
+        State::new(Config {
+            players,
+            scenario: Scenario::S1710,
+            seed: 7,
+            ..Config::default()
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn passive_encodes_hidden_cards_as_opaque_slots() {
+        let mut s = state_for(3);
+        let c = 3u8;
+        s.card_loc[c as usize] = CardLoc::Display;
+        s.display = vec![c];
+        s.phase = Phase::Prestige;
+        s.decision = Decision {
+            seat: Some(0),
+            kind: Kind::Prestige,
+            proxy: None,
+        };
+        s.ctx = Ctx::default();
+        let a = passive(&s).unwrap();
+        assert_eq!(a, Action::TakeCard(OPAQUE));
+        let next = s.apply(0, &a).unwrap();
+        assert_eq!(next.card_loc[c as usize], CardLoc::Hand(0));
+
+        let s = state_for(2);
+        assert_eq!(s.decision.kind, Kind::SetupDraft);
+        let seat = s.decision.seat.unwrap();
+        let a = passive(&s).unwrap();
+        assert_eq!(a, Action::Card(OPAQUE));
+        let first = s.draft.as_ref().unwrap().drawn[0];
+        let next = s.apply(seat, &a).unwrap();
+        assert!(next
+            .draft
+            .as_ref()
+            .is_some_and(|d| d.dealt.iter().any(|&(_, card)| card == first)));
+    }
+
+    #[test]
+    fn public_options_redact_hidden_cards_and_setup_drafts() {
+        use super::{redact_public_options, seat_view, SPECTATOR};
+        use crate::action::*;
+        use crate::state::*;
+
+        let mut s = state_for(3);
+        let c = 3u8;
+        s.display = vec![c, 22u8];
+        s.card_loc[c as usize] = CardLoc::Display;
+        s.card_loc[22] = CardLoc::Display;
+        s.phase = Phase::Prestige;
+        s.decision = Decision { seat: Some(0), kind: Kind::Prestige, proxy: None };
+        s.ctx = Ctx::default();
+        let actor = seat_view(&s, 0);
+        let actor_options: Vec<Action> =
+            serde_json::from_value(actor["options"].clone()).unwrap();
+        assert!(actor_options.contains(&Action::TakeCard(c)), "actor options unchanged");
+        assert!(!actor["options"].as_array().unwrap().is_empty());
+        let other = seat_view(&s, 1);
+        assert!(other["options"].as_array().unwrap().is_empty());
+        let public: Vec<Action> =
+            serde_json::from_value(other["publicOptions"].clone()).unwrap();
+        assert!(public.contains(&Action::TakeCard(OPAQUE)), "{public:?}");
+        assert!(public.contains(&Action::DiscardCard(OPAQUE)), "{public:?}");
+        assert!(!public.iter().any(|a| matches!(a, Action::TakeCard(3) | Action::DiscardCard(3))));
+        assert!(public.contains(&Action::TakeCard(22)), "faceup cards stay public");
+        assert_eq!(other["display"][0], serde_json::json!(OPAQUE));
+        for viewer in [1, SPECTATOR] {
+            assert!(!seat_view(&s, viewer)["publicOptions"].as_array().unwrap().is_empty());
+        }
+
+        // Setup draft cards are hidden from everyone.
+        let draft = state_for(2);
+        assert_eq!(draft.decision.kind, Kind::SetupDraft);
+        let seat = draft.decision.seat.unwrap();
+        assert!(redact_public_options(&draft).is_empty());
+        for viewer in [seat, 1 - seat, SPECTATOR] {
+            assert!(seat_view(&draft, viewer)["publicOptions"].as_array().unwrap().is_empty());
+        }
+
+        // Hand blackmail cards are omitted while choosing whether to play one.
+        let mut bm = state_for(3);
+        let ear = crate::data::data().card_ix("the_prime_ministers_ear") as u8;
+        bm.card_loc[ear as usize] = CardLoc::Hand(0);
+        bm.phase = Phase::TurnStart;
+        bm.bm_seen.clear();
+        bm.bm_win = None;
+        bm.decision = Decision { seat: Some(0), kind: Kind::BlackmailWindow, proxy: None };
+        bm.ctx = Ctx::default();
+        let actor = seat_view(&bm, 0);
+        let actor_options: Vec<Action> =
+            serde_json::from_value(actor["options"].clone()).unwrap();
+        assert!(actor_options.contains(&Action::Play(ear)));
+        let public: Vec<Action> =
+            serde_json::from_value(seat_view(&bm, 1)["publicOptions"].clone()).unwrap();
+        assert_eq!(public, vec![Action::Done], "hand blackmail card is not leaked");
+        // nor once it is chosen: its targets would tell, and Done still takes it back
+        bm.bm_card = Some(ear);
+        assert_eq!(seat_view(&bm, 0)["bm_card"], json!(ear));
+        let other = seat_view(&bm, 1);
+        assert_eq!((&other["bm_card"], &other["publicOptions"]), (&Value::Null, &json!(["done"])));
+
+        // nor by the prizes only Letters of Introduction makes affordable
+        let card = |id| crate::data::data().card_ix(id);
+        let mut retire = state_for(3);
+        retire.phase = Phase::Retire;
+        retire.ctx = Ctx::default();
+        retire.pensioners = vec![0];
+        retire.players[0].cash = 10;
+        retire.card_loc[card("letters_of_introduction")] = CardLoc::Hand(0);
+        retire.card_loc[card("mr_rochester")] = CardLoc::Hand(1);
+        retire.decision = Decision { seat: Some(0), kind: Kind::Retire, proxy: None };
+        assert!(seat_view(&retire, 0)["options"].to_string().contains("\"letters\":true"));
+        assert!(!seat_view(&retire, 1)["publicOptions"].to_string().contains("\"letters\":true"));
+    }
+
+    #[test]
+    fn history_hides_blackmail_takes_and_private_setup_drafts() {
+        let mut s = state_for(3);
+        let c = 3u8;
+        s.display = vec![c];
+        s.phase = Phase::Prestige;
+        s.decision = Decision {
+            seat: Some(0),
+            kind: Kind::Prestige,
+            proxy: None,
+        };
+        s.ctx = Ctx::default();
+        assert_eq!(
+            decision_row(&s, 0, &Action::TakeCard(c), 0, None)["choice"],
+            serde_json::json!({"takeCard": c})
+        );
+        for viewer in [1, 2, 255] {
+            assert_eq!(
+                decision_row(&s, 0, &Action::TakeCard(c), viewer, None)["choice"],
+                serde_json::json!("takeCard")
+            );
+            assert_eq!(
+                decision_row(&s, 0, &Action::DiscardCard(c), viewer, None)["choice"],
+                serde_json::json!("discardCard")
+            );
+        }
+
+        let s = state_for(2);
+        let seat = s.decision.seat.unwrap();
+        let first = s.draft.as_ref().unwrap().drawn[0] as u8;
+        assert_eq!(
+            decision_row(&s, seat, &Action::Card(first), seat, None)["choice"],
+            serde_json::json!({"card": first})
+        );
+        assert_eq!(
+            decision_row(&s, seat, &Action::Card(first), 1 - seat, None)["choice"],
+            serde_json::json!("setupDraft")
+        );
+    }
+}
+
+
+#[cfg(test)]
+mod v18_tests {
+    use super::*;
+
+    #[test]
+    fn history_rows_surface_automatic_crown_decisions_in_notes() {
+        let config = r#"{"players":2,"scenario":"1710","seed":7,"version":18}"#;
+        let mut state = opening(config).unwrap();
+        let mut entries: Vec<Value> = vec![];
+        let mut found_at = None;
+        for _ in 0..4000 {
+            if state.is_over() {
+                break;
+            }
+            let Some(action) = passive(&state) else { break };
+            let seat = state.decision.seat.unwrap();
+            let before = state.log.len();
+            let next = state.apply(seat, &action).unwrap();
+            let notes = notes_since(&next, before);
+            if notes
+                .iter()
+                .any(|n| n.get("note").and_then(|v| v.as_str()) == Some("crownDecision"))
+            {
+                found_at = Some(entries.len() + 1);
+            }
+            entries.push(json!([seat, action, 1]));
+            state = next;
+            if found_at.is_some() {
+                break;
+            }
+        }
+        let step = found_at.expect("an automatic Crown decision was logged");
+        let parsed: Vec<Entry> = serde_json::from_value(Value::Array(entries)).unwrap();
+        let result = timeline(config, &parsed, -1, false, false).unwrap();
+        let row = &result["rows"][step];
+        let notes = row["notes"].as_array().expect("history row notes");
+        assert!(
+            notes
+                .iter()
+                .any(|n| n.get("note").and_then(|v| v.as_str()) == Some("crownDecision")),
+            "row {step} notes: {notes:?}"
+        );
     }
 }

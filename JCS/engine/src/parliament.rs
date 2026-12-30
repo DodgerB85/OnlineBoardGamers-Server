@@ -326,6 +326,16 @@ impl State {
         }
     }
 
+    /// Whether a vote icon item has already been rotated this vote. From v14 the item itself is
+    /// spent for the vote even if ownership changed.
+    pub(crate) fn vote_item_used(&self, owner: u8, e: Ent) -> bool {
+        if self.rules_v14() {
+            self.vote.used.iter().any(|(_, used)| *used == e)
+        } else {
+            self.vote.used.contains(&(owner, e))
+        }
+    }
+
     /// (owner, enterprise) a seat may vote with: its own (none under Lady Newcome) and those of a
     /// guarantor whose "Vote with my enterprises" promise it holds (void under Lady Newcome).
     pub(crate) fn voting_items(&self, s: u8) -> Vec<(u8, Ent)> {
@@ -413,6 +423,9 @@ impl State {
                     if self.ph_law_effect() {
                         return true;
                     }
+                    if self.phase != Phase::Vote {
+                        return false;
+                    }
                 }
                 _ => {
                     self.vote.used.clear();
@@ -465,7 +478,7 @@ impl State {
                 if d == Dir::For && owner != s {
                     continue; // "Vote with my enterprises" opposes the law
                 }
-                if self.item_votes(e) > 0 && !self.vote.used.contains(&(owner, e)) {
+                if self.item_votes(e) > 0 && !self.vote_item_used(owner, e) {
                     v.push(Action::UseVoter(d, VoteItem::Ent(e)));
                 }
             }
@@ -484,8 +497,10 @@ impl State {
             Action::Coalition { to, cash } => {
                 self.players[s as usize].cash -= cash * self.vote_price();
                 self.vote.coalition = Some((s, to, cash));
-                self.vote.cast_in_round = true;
-                self.vote.cast_any = true;
+                if !self.rules_v14() {
+                    self.vote.cast_in_round = true;
+                    self.vote.cast_any = true;
+                }
                 return;
             }
             Action::UseVoter(dir, VoteItem::Ent(e)) => {
@@ -528,6 +543,10 @@ impl State {
             self.vote.support -= cash as i32;
             self.vote.against[to as usize] += cash;
             self.vote.committed.push(to);
+            if self.rules_v14() {
+                self.vote.cast_in_round = true;
+                self.vote.cast_any = true;
+            }
             self.update_opposition();
         } else {
             self.players[caster as usize].cash += cash * self.vote_price();
@@ -599,6 +618,10 @@ impl State {
         }
         self.law_discard.push(l);
         self.fail_effect(id);
+        if self.rules_v18() {
+            // Tax Collectors' extra window tax attached to the proposed policy, not the new PM's
+            self.vote.window_extra = false;
+        }
         if let Some(o) = self.opp_leader.take() {
             self.pm = o;
         }
@@ -717,6 +740,46 @@ impl State {
         }
     }
 
+    /// Number of separate window-tax passes a policy imposes.
+    fn policy_window_passes(&self, cons: u8, window: bool) -> u32 {
+        if !self.rules_v14() {
+            return if cons == 0
+                && ((window && !self.law_on("window_tax_repeal")) || self.vote.window_extra)
+            {
+                1
+            } else {
+                0
+            };
+        }
+        let current_repeal = self
+            .vote
+            .law
+            .is_some_and(|l| data().laws[l as usize].id == "window_tax_repeal");
+        let printed =
+            if cons == 0 && window && (!self.law_on("window_tax_repeal") || current_repeal) {
+                1
+            } else {
+                0
+            };
+        printed + self.vote.window_extra as u32
+    }
+
+    /// Pay or return one window-tax pass for `s`. True while a TaxPay decision is pending.
+    fn window_tax_pay(&mut self, s: u8) -> bool {
+        if self.crown == Some(s) {
+            self.royal_privilege(self.windows_of(s));
+        }
+        if self.players[s as usize].cash >= self.windows_of(s) {
+            let w = self.windows_of(s);
+            self.players[s as usize].cash -= w;
+            self.ctx.pool += 1;
+            false
+        } else {
+            self.decide(s, Kind::TaxPay);
+            true
+        }
+    }
+
     /// Enact the selected policy consequence (twice after Indian Famine).
     fn ph_policy(&mut self) -> bool {
         let Some(p) = self.vote.policy else {
@@ -725,63 +788,146 @@ impl State {
         };
         let (cons, tok, window) = DIAL[p];
         let n = self.n() as usize;
-        match cons {
-            0 => {
-                // ctx.n: seat cursor, ctx.k: 0 target tax, 1 window tax
-                while self.ctx.n < n as u32 {
-                    let s = self.cw(self.pm, self.ctx.n as u8);
-                    if self.ctx.k == 0 {
-                        let items = self.tax_items(s, tok);
-                        if self.crown == Some(s) {
-                            self.royal_privilege(items.len() as u32);
-                        }
-                        let pay = (items.len() as u32).min(self.players[s as usize].cash);
-                        self.players[s as usize].cash -= pay;
-                        let owed = items.len() - pay as usize;
-                        self.ctx.cur = owed as u32;
-                        self.ctx.k = 2;
-                    }
-                    if self.ctx.k == 2 {
-                        let items = self.tax_items(s, tok);
-                        if self.ctx.cur as usize >= items.len() {
-                            for it in items {
-                                self.take_back(s, it);
-                            }
-                            self.ctx.cur = 0;
-                        }
-                        if self.ctx.cur > 0 {
-                            self.decide(s, Kind::TaxPay);
-                            return true;
-                        }
-                        self.ctx.k = 1;
-                    }
-                    if self.ctx.k == 1 {
-                        if (window && !self.law_on("window_tax_repeal")) || self.vote.window_extra {
+        if self.rules_v14() {
+            let passes = self.policy_window_passes(cons, window);
+            match cons {
+                0 => {
+                    // ctx.n: seat cursor, ctx.k: 0 target tax, 1 window tax, 2 return targets
+                    while self.ctx.n < n as u32 {
+                        let s = self.cw(self.pm, self.ctx.n as u8);
+                        if self.ctx.k == 0 {
+                            let items = self.tax_items(s, tok);
                             if self.crown == Some(s) {
-                                self.royal_privilege(self.windows_of(s));
+                                self.royal_privilege(items.len() as u32);
                             }
-                            if self.players[s as usize].cash >= self.windows_of(s) {
-                                let w = self.windows_of(s);
-                                self.players[s as usize].cash -= w;
-                            } else {
+                            let pay = (items.len() as u32).min(self.players[s as usize].cash);
+                            self.players[s as usize].cash -= pay;
+                            let owed = items.len() - pay as usize;
+                            self.ctx.cur = owed as u32;
+                            self.ctx.pool = 0;
+                            self.ctx.k = 2;
+                        }
+                        if self.ctx.k == 2 {
+                            let items = self.tax_items(s, tok);
+                            if self.ctx.cur as usize >= items.len() {
+                                for it in items {
+                                    self.take_back(s, it);
+                                }
+                                self.ctx.cur = 0;
+                            }
+                            if self.ctx.cur > 0 {
                                 self.decide(s, Kind::TaxPay);
                                 return true;
                             }
+                            self.ctx.k = 1;
                         }
-                        self.ctx.k = 0;
-                        self.ctx.n += 1;
+                        if self.ctx.k == 1 {
+                            while self.ctx.pool < passes {
+                                if self.window_tax_pay(s) {
+                                    return true;
+                                }
+                            }
+                            self.ctx.pool = 0;
+                            self.ctx.k = 0;
+                            self.ctx.n += 1;
+                        }
+                    }
+                }
+                1 => {
+                    if !self.ctx.flag2 {
+                        for s in 0..n as u8 {
+                            let c = self.tax_items(s, tok).len() as u32;
+                            self.gain(s, c);
+                        }
+                        self.ctx.flag2 = true;
+                        self.ctx.n = 0;
+                        self.ctx.pool = 0;
+                    }
+                }
+                _ => {
+                    if !self.ctx.flag2 {
+                        if self.swap_power(tok) {
+                            return true;
+                        }
+                        self.ctx.flag2 = true;
+                        self.ctx.n = 0;
+                        self.ctx.pool = 0;
                     }
                 }
             }
-            1 => {
-                for s in 0..n as u8 {
-                    let c = self.tax_items(s, tok).len() as u32;
-                    self.gain(s, c);
+            if cons != 0 && passes > 0 {
+                while self.ctx.n < n as u32 {
+                    let s = self.cw(self.pm, self.ctx.n as u8);
+                    while self.ctx.pool < passes {
+                        if self.window_tax_pay(s) {
+                            return true;
+                        }
+                    }
+                    self.ctx.pool = 0;
+                    self.ctx.n += 1;
                 }
             }
-            _ => {
-                if self.swap_power(tok) {
-                    return true;
+        } else {
+            match cons {
+                0 => {
+                    // ctx.n: seat cursor, ctx.k: 0 target tax, 1 window tax
+                    while self.ctx.n < n as u32 {
+                        let s = self.cw(self.pm, self.ctx.n as u8);
+                        if self.ctx.k == 0 {
+                            let items = self.tax_items(s, tok);
+                            if self.crown == Some(s) {
+                                self.royal_privilege(items.len() as u32);
+                            }
+                            let pay = (items.len() as u32).min(self.players[s as usize].cash);
+                            self.players[s as usize].cash -= pay;
+                            let owed = items.len() - pay as usize;
+                            self.ctx.cur = owed as u32;
+                            self.ctx.k = 2;
+                        }
+                        if self.ctx.k == 2 {
+                            let items = self.tax_items(s, tok);
+                            if self.ctx.cur as usize >= items.len() {
+                                for it in items {
+                                    self.take_back(s, it);
+                                }
+                                self.ctx.cur = 0;
+                            }
+                            if self.ctx.cur > 0 {
+                                self.decide(s, Kind::TaxPay);
+                                return true;
+                            }
+                            self.ctx.k = 1;
+                        }
+                        if self.ctx.k == 1 {
+                            if (window && !self.law_on("window_tax_repeal"))
+                                || self.vote.window_extra
+                            {
+                                if self.crown == Some(s) {
+                                    self.royal_privilege(self.windows_of(s));
+                                }
+                                if self.players[s as usize].cash >= self.windows_of(s) {
+                                    let w = self.windows_of(s);
+                                    self.players[s as usize].cash -= w;
+                                } else {
+                                    self.decide(s, Kind::TaxPay);
+                                    return true;
+                                }
+                            }
+                            self.ctx.k = 0;
+                            self.ctx.n += 1;
+                        }
+                    }
+                }
+                1 => {
+                    for s in 0..n as u8 {
+                        let c = self.tax_items(s, tok).len() as u32;
+                        self.gain(s, c);
+                    }
+                }
+                _ => {
+                    if self.swap_power(tok) {
+                        return true;
+                    }
                 }
             }
         }
@@ -794,6 +940,11 @@ impl State {
             self.vote.twice = true;
             self.ctx.n = 0;
             self.ctx.k = 0;
+            if self.rules_v14() {
+                self.ctx.flag = false;
+                self.ctx.flag2 = false;
+                self.ctx.pool = 0;
+            }
             return false;
         }
         self.dial = p;
@@ -878,12 +1029,32 @@ impl State {
                     self.gain(s, 2 * c as u32);
                 }
             }
-            "envoy_to_china" => self.offices[Office::China.ix()].in_play = true,
+            "envoy_to_china" => {
+                let created = !self.offices[Office::China.ix()].in_play;
+                self.offices[Office::China.ix()].in_play = true;
+                self.ctx.j = 99;
+                if self.rules_v13()
+                    && created
+                    && self.holder(Office::China).is_none()
+                    && !self.pool(Office::China).is_empty()
+                    && self.chairman().is_some()
+                {
+                    self.push(Phase::Hiring);
+                    self.ctx.only = Some(Office::China);
+                    self.ctx.n = Office::China.rank() - 1;
+                }
+                return false;
+            }
             "army_spending" => {
                 for a in 0..3 {
                     let out = self.regiments_in_play();
                     let add = (REGIMENTS as u32 - out).min(2);
                     self.armies[a].regiments += add as u8;
+                    if self.rules_v13() {
+                        for _ in 0..add {
+                            self.foundry_bonus();
+                        }
+                    }
                 }
             }
             "debt_restructure" => self.debt = 0,
@@ -914,10 +1085,15 @@ impl State {
     /// The Director of Trade becomes Governor General; Governors become pensioners.
     fn governor_general(&mut self) {
         let t = self.holder(Office::Trade);
+        let fatigue = self.offices[Office::Trade.ix()].fatigue;
         self.offices[Office::Trade.ix()].in_play = false;
         self.offices[Office::Trade.ix()].holder = None;
         self.offices[Office::GovernorGeneral.ix()].in_play = true;
         self.offices[Office::GovernorGeneral.ix()].holder = t;
+        if self.rules_v13() {
+            self.offices[Office::Trade.ix()].fatigue = 0;
+            self.offices[Office::GovernorGeneral.ix()].fatigue = fatigue;
+        }
         for r in 0..REGIONS as u8 {
             let g = Office::Governor(r);
             if let Some(h) = self.holder(g) {
@@ -1130,6 +1306,7 @@ mod tests {
         s.stack = vec![(Phase::Upkeep, Ctx::default())];
         s.phase = Phase::Vote;
         s.ctx = Ctx::default();
+        s.bm_seen.push(Phase::Vote);
         s.vote.law = Some(data().law_ix("army_spending") as u8);
         s.vote.policy = Some(0);
         s.decide(1, Kind::NewPm);
@@ -1180,6 +1357,7 @@ mod tests {
             s.stack = vec![(Phase::Upkeep, Ctx::default())];
             s.phase = Phase::Vote;
             s.ctx = Ctx::default();
+            s.bm_seen.push(Phase::Vote);
             s.ctx.j = 1;
             s.ctx.i = 1;
             s.decide(1, Kind::Vote);
@@ -1262,5 +1440,246 @@ mod tests {
         assert!(!s.legal_vote().contains(&w));
         s.vote.proxied.push(1); // unless the promise was already played
         assert!(s.legal_vote().contains(&w));
+    }
+
+    #[test]
+    fn tax_collectors_proposed_window_extra_does_not_carry_to_a_new_pm_policy() {
+        for (version, keeps) in [(Some(17u32), true), (Some(18), false)] {
+            let mut s = game();
+            s.config.version = version;
+            s.pm = 0;
+            s.opp_leader = Some(1);
+            s.vote.law = Some(data().law_ix("army_spending") as u8);
+            s.vote.policy = Some(0);
+            s.vote.support = -1;
+            s.vote.window_extra = true;
+            s.ctx = Ctx::default();
+            s.resolve_vote();
+            assert_eq!(s.pm, 1);
+            assert_eq!(s.ctx.j, 10);
+            assert_eq!(s.vote.window_extra, keeps, "version {version:?}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod audit_tests {
+    use super::*;
+
+    #[test]
+    fn envoy_to_china_law_creates_and_immediately_hires_china() {
+        let mut s = State::new(Config {
+            players: 3,
+            scenario: Scenario::S1710,
+            seed: 3,
+            ..Config::default()
+        })
+        .unwrap();
+        s.offices[Office::Chairman.ix()].holder = Some(0);
+        s.offices[Office::China.ix()].in_play = false;
+        s.offices[Office::China.ix()].holder = None;
+        s.writers = Default::default();
+        s.writers[0].push(1);
+        s.vote = VoteS {
+            law: Some(data().law_ix("envoy_to_china") as u8),
+            ..VoteS::default()
+        };
+        s.phase = Phase::Vote;
+        s.ctx = Ctx::default();
+        s.ctx.j = 30;
+        let waiting = s.ph_law_effect();
+        assert!(!waiting);
+        assert!(s.in_play(Office::China), "the law creates the office");
+        assert_eq!(s.phase, Phase::Hiring, "it is hired immediately");
+        assert_eq!(s.ctx.only, Some(Office::China));
+        assert_eq!(s.ctx.n, Office::China.rank() - 1);
+        assert!(s.ph_hiring());
+        assert_eq!((s.decision.kind, s.decision.seat), (Kind::Hire, Some(0)));
+    }
+
+    #[test]
+    fn governor_general_law_moves_director_of_trade_fatigue() {
+        let mut s = State::new(Config {
+            players: 3,
+            scenario: Scenario::S1710,
+            seed: 3,
+            ..Config::default()
+        })
+        .unwrap();
+        s.offices[Office::Trade.ix()].holder = Some(0);
+        s.offices[Office::Trade.ix()].fatigue = 2;
+        s.governor_general();
+        assert_eq!(s.holder(Office::GovernorGeneral), Some(0));
+        assert_eq!(s.offices[Office::GovernorGeneral.ix()].fatigue, 2);
+        assert_eq!(s.offices[Office::Trade.ix()].fatigue, 0);
+        assert!(!s.in_play(Office::Trade));
+    }
+
+    #[test]
+    fn army_spending_adds_regiments_and_pays_foundry() {
+        let mut s = State::new(Config {
+            players: 3,
+            scenario: Scenario::S1710,
+            seed: 3,
+            ..Config::default()
+        })
+        .unwrap();
+        s.card_loc[data().card_ix("foundry")] = CardLoc::Hand(1);
+        let before = s.players[1].cash;
+        let regiments = s.regiments_in_play();
+        s.vote = VoteS {
+            law: Some(data().law_ix("army_spending") as u8),
+            ..VoteS::default()
+        };
+        s.ctx = Ctx::default();
+        s.ph_law_effect();
+        let added = s.regiments_in_play() - regiments;
+        assert_eq!(added, 6);
+        assert_eq!(s.players[1].cash - before, added as u32);
+    }
+}
+
+#[cfg(test)]
+mod v14_audit_tests {
+    use super::*;
+
+    fn game3() -> State {
+        State::new(Config {
+            players: 3,
+            scenario: Scenario::S1813,
+            seed: 1,
+            ..Config::default()
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn refused_coalition_is_not_counted_as_votes_cast() {
+        let mut s = game3();
+        s.vote = VoteS {
+            law: Some(0),
+            against: vec![0; 3],
+            for_votes: vec![false; 3],
+            ..VoteS::default()
+        };
+        s.players[0].cash = 2;
+        s.decide(0, Kind::Vote);
+        s.do_vote(Action::Coalition { to: 1, cash: 1 });
+        s.decide(1, Kind::CoalitionConsent);
+        s.do_coalition_consent(Action::No);
+        assert_eq!(s.players[0].cash, 2);
+        assert!(!s.vote.cast_in_round);
+        assert!(!s.vote.cast_any);
+        s.decide(0, Kind::Vote);
+        s.do_vote(Action::Coalition { to: 1, cash: 1 });
+        s.decide(1, Kind::CoalitionConsent);
+        s.do_coalition_consent(Action::Yes);
+        assert!(s.vote.cast_in_round);
+        assert!(s.vote.cast_any);
+    }
+
+    #[test]
+    fn transferred_enterprise_cannot_vote_again() {
+        let mut s = game3();
+        s.pm = 0;
+        s.vote = VoteS {
+            law: Some(0),
+            against: vec![0; 3],
+            for_votes: vec![false; 3],
+            ..VoteS::default()
+        };
+        s.ws_owner[0] = Some(0);
+        s.decide(0, Kind::Vote);
+        s.do_vote(Action::UseVoter(
+            Dir::For,
+            VoteItem::Ent(Ent::Workshop(0)),
+        ));
+        s.ws_owner[0] = Some(1);
+        s.decide(1, Kind::Vote);
+        assert!(!s.legal_vote().contains(&Action::UseVoter(
+            Dir::For,
+            VoteItem::Ent(Ent::Workshop(0))
+        )));
+    }
+
+    #[test]
+    fn window_tax_repeal_still_pays_the_window_tax_it_passes_on() {
+        let mut s = game3();
+        s.ws_owner = [None; WORKSHOPS];
+        s.sy_owner = [None; SHIPYARDS];
+        s.lux_owner = [None; LUXURIES];
+        s.lux_owner[0] = Some(0);
+        s.players[0].cash = 10;
+        let window_space = DIAL
+            .iter()
+            .position(|&(c, t, w)| c == 0 && t == TOK_SOCIAL && w)
+            .unwrap();
+        s.vote = VoteS {
+            law: Some(data().law_ix("window_tax_repeal") as u8),
+            policy: Some(window_space),
+            ..VoteS::default()
+        };
+        s.passed.push(data().law_ix("window_tax_repeal") as u8);
+        s.ctx = Ctx::default();
+        s.ph_policy();
+        assert_eq!(s.players[0].cash, 8);
+    }
+
+    #[test]
+    fn tax_collectors_window_tax_applies_on_bonus_and_power_policies() {
+        for cons in [1u8, 2u8] {
+            let mut s = game3();
+            s.ws_owner = [None; WORKSHOPS];
+            s.sy_owner = [None; SHIPYARDS];
+            s.lux_owner = [None; LUXURIES];
+            s.lux_owner[0] = Some(0);
+            s.players[0].cash = 10;
+            s.power_pos = [0, 1, 2, 3];
+            let space = DIAL
+                .iter()
+                .position(|&(c, t, _)| c == cons && (c != 2 || t != TOK_SOCIAL))
+                .unwrap();
+            s.vote = VoteS {
+                law: Some(data().law_ix("army_spending") as u8),
+                policy: Some(space),
+                window_extra: true,
+                ..VoteS::default()
+            };
+            s.ctx = Ctx::default();
+            s.ph_policy();
+            let bonus = if cons == 1 {
+                s.tax_items(0, DIAL[space].1).len() as u32
+            } else {
+                0
+            };
+            assert_eq!(s.players[0].cash, 10 + bonus - 1, "cons {cons}");
+        }
+    }
+
+    #[test]
+    fn tax_collectors_extra_window_is_additive_on_a_window_tax_space() {
+        let mut s = game3();
+        s.ws_owner = [None; WORKSHOPS];
+        s.sy_owner = [None; SHIPYARDS];
+        s.lux_owner = [None; LUXURIES];
+        s.lux_owner[0] = Some(0);
+        s.lux_owner[1] = Some(0);
+        s.players[0].cash = 10;
+        s.players[1].cash = 100;
+        s.players[2].cash = 100;
+        let window_space = DIAL
+            .iter()
+            .position(|&(c, t, w)| c == 0 && t == TOK_SOCIAL && w)
+            .unwrap();
+        s.vote = VoteS {
+            law: Some(data().law_ix("army_spending") as u8),
+            policy: Some(window_space),
+            window_extra: true,
+            ..VoteS::default()
+        };
+        s.ctx = Ctx::default();
+        s.ph_policy();
+        // two £1 target taxes plus two separate £2 window-tax passes
+        assert_eq!(s.players[0].cash, 4);
     }
 }

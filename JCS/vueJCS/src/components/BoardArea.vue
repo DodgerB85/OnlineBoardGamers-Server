@@ -1,13 +1,13 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AmountPicker from "./AmountPicker.vue";
 import { boardURL } from "../art.js";
-import { dome, elephant, familyPiece, flag, londonCard, officeCard, pawn, token, tokenBack, towerLevel, upsideDown, vpMarker } from "../cardArt.js";
+import { back, dome, elephant, familyPiece, flag, londonCard, officeCard, pawn, token, tokenBack, towerLevel, upsideDown, vpMarker } from "../cardArt.js";
 import {
 	ARMIES, BALANCE, CHINA_PANEL, DEBT, DISPLAY_SLOTS, COURT, EXCHANGE, OFFICES, ORDERS, PENSIONERS, PHASE_RIBBON, POWER, PRIZES, REGIONS, RIBBON, STANDING,
 	TURN, VACANT_OFFICES, VIEWBOX, VOTE, VP, VP_NEGATIVE, ZONES,
 } from "../boardGeometry.js";
-import { ALLY_ARMY, amountOffice, exchangeName, officeName, prizeName, seatColours, targetName } from "../labels.js";
+import { ALLY_ARMY, amountOffice, optionAmount, shortOption, exchangeName, londonCardName, officeName, prizeName, seatColours, targetName } from "../labels.js";
 import { t } from "../protocol.js";
 
 // No printed art for these: small squares. Change the colours here.
@@ -17,7 +17,7 @@ const FIRM_ORDER_COLOUR = "#6a5acd";
 const PRES_REGION = [3, 7, 2]; // presidency -> its home region (control token = that region's governor overlay)
 const POWER_TOKENS = ["power-social", "power-shares", "power-shipping", "power-manufacturing"];
 
-const props = defineProps({ view: Object, zoom: Number, playerName: Function, disabled: Boolean, targets: { type: Map, default: () => new Map() }, glow: { type: Array, default: () => [] } });
+const props = defineProps({ view: Object, zoom: Number, playerName: Function, disabled: Boolean, targets: { type: Map, default: () => new Map() }, previewTargets: { type: Array, default: () => [] }, glow: { type: Array, default: () => [] } });
 const emit = defineEmits(["pick", "choose"]);
 const peek = ref(null); // a London card on the board shown large on hover/focus, like the player-board cards
 
@@ -52,29 +52,33 @@ function panEnd() {
 // Regions already toggled into the list the engine is building (Trade declare).
 const selected = computed(() => new Set(props.view.decision.kind === "tradeDeclare" ? (props.view.ctx?.list ?? []).map((r) => `region:${r}`) : []));
 const isTarget = (key) => props.targets.has(key);
+const isPreview = (key) => !isTarget(key) && props.previewTargets.includes(key);
 const isGlow = (key) => props.glow.includes(key);
-const pick = (key) => isTarget(key) && (key.startsWith("spend:") ? openSpend() : emit("pick", key));
-const hit = (key, name) => ({
-	class: { hit: true, legalTarget: isTarget(key), selected: selected.value.has(key), historyGlow: isGlow(key) },
-	role: isTarget(key) ? "button" : undefined,
-	tabindex: isTarget(key) ? 0 : undefined,
-	"aria-label": isTarget(key) ? targetName(name, props.targets.get(key).map((c) => c.label)) : undefined,
-	onClick: () => pick(key),
-	onKeydown: (e) => { if (["Enter", " "].includes(e.key)) { e.preventDefault(); pick(key); } },
-});
+const pick = (key, opener = null) => isTarget(key) && (key.startsWith("spend:") ? openSpend(opener) : emit("pick", key));
+const hit = (key, name, inspect = false) => {
+	const target = isTarget(key);
+	return {
+		class: { hit: true, legalTarget: target, previewTarget: !target && isPreview(key), selected: selected.value.has(key), historyGlow: isGlow(key), peekable: inspect },
+		role: target ? "button" : undefined,
+		tabindex: target || inspect ? 0 : undefined,
+		"aria-label": target ? targetName(name, props.targets.get(key).map((c) => c.label)) : inspect ? name : undefined,
+		onClick: target ? (event) => pick(key, event.currentTarget) : undefined,
+		onKeydown: target ? (event) => { if (["Enter", " "].includes(event.key)) { event.preventDefault(); pick(key, event.currentTarget); } } : undefined,
+	};
+};
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 // Amount choices on the board. Chips: a fan above the office box being funded. Debt: the next spaces of the Company Debt track.
 // Spend: a popover with the amount stepper, opened by clicking the highlighted office box (too many amounts for chips).
-const keysWith = (prefix) => [...new Set([...props.targets.keys(), ...props.glow])].filter((key) => key.startsWith(prefix));
+const keysWith = (prefix) => [...new Set([...props.targets.keys(), ...props.previewTargets, ...props.glow])].filter((key) => key.startsWith(prefix));
 const targetKeysWith = (prefix) => [...props.targets.keys()].filter((key) => key.startsWith(prefix));
 const CHIP_STEP = 112;
 const chips = computed(() => {
 	const keys = keysWith("chip:"), office = amountOffice(props.view);
 	if (!keys.length || office == null) return [];
 	const [bx, by, bw] = OFFICES[office].box, mid = (keys.length - 1) / 2;
-	return keys.map((key, i) => ({ key, n: Number(key.slice(5)), label: props.targets.get(key)?.[0]?.label ?? "", x: bx + bw / 2 + (i - mid) * CHIP_STEP, y: by - 85 + (i - mid) ** 2 * 8 }));
+	return keys.map((key, i) => ({ key, n: Number(key.slice(5)), label: props.targets.get(key)?.[0]?.label ?? t("Amount"), x: bx + bw / 2 + (i - mid) * CHIP_STEP, y: by - 85 + (i - mid) ** 2 * 8 }));
 });
 const fundBox = computed(() => (chips.value.length ? OFFICES[amountOffice(props.view)].box : null));
 const debtSteps = computed(() => keysWith("debt:").map((key) => Number(key.slice(5))));
@@ -82,22 +86,34 @@ const debtAt = (n) => DEBT[clamp(props.view.debt + n, 0, DEBT.length - 1)];
 const debtHover = ref(null); // steps being hovered (0 = no new debt)
 const debtText = (n) => n === 0 ? t("No new debt") : `${n} ${t(n === 1 ? "step" : "steps")} · +£${5 * n}`; // each step adds £5 to the balance
 const spendKey = computed(() => targetKeysWith("spend:")[0]);
-const spendAmounts = computed(() => (spendKey.value ? props.targets.get(spendKey.value).map((c) => c.option.amount).sort((a, b) => a - b) : []));
-const spendChoice = (n) => props.targets.get(spendKey.value).find((c) => c.option.amount === n);
-const section = ref(null), svg = ref(null), pop = ref(null);
+const spendAmounts = computed(() => (spendKey.value ? props.targets.get(spendKey.value).map((c) => optionAmount(c.option)).sort((a, b) => a - b) : []));
+const spendChoice = (n) => props.targets.get(spendKey.value).find((c) => optionAmount(c.option) === n);
+const section = ref(null), svg = ref(null), pop = ref(null), popEl = ref(null);
+let spendOpener = null;
 // Whatever stacks above the board (strip, roll result, Parliament) shrinks it, so the whole board always fits the window.
 let sizeWatch;
 const fitBoard = () => { const top = section.value.getBoundingClientRect().top + window.scrollY; section.value.style.setProperty("--board-max", Math.max(320, window.innerHeight - top - 8) + "px"); };
 onMounted(() => { fitBoard(); sizeWatch = new ResizeObserver(fitBoard); sizeWatch.observe(document.body); window.addEventListener("resize", fitBoard); });
 onBeforeUnmount(() => { sizeWatch?.disconnect(); window.removeEventListener("resize", fitBoard); });
-watch(spendKey, () => { pop.value = null; });
+watch(spendKey, () => closeSpend(false));
+watch(pop, async (value) => {
+	if (!value) return;
+	await nextTick();
+	popEl.value?.querySelector("input, button:not([disabled]), [tabindex]")?.focus();
+});
 watch(() => debtSteps.value.join(), () => { debtHover.value = null; });
-function openSpend() {
+function openSpend(opener = null) {
+	spendOpener = opener ?? (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
 	const [x, y, w] = OFFICES[Number(spendKey.value.slice(6))].box;
 	const p = svg.value.createSVGPoint();
 	[p.x, p.y] = [x + w / 2, y];
 	const at = p.matrixTransform(svg.value.getScreenCTM()), box = section.value.getBoundingClientRect();
 	pop.value = { left: at.x - box.left + "px", top: at.y - box.top + "px" };
+}
+function closeSpend(restore = true) {
+	pop.value = null;
+	if (restore && spendOpener?.isConnected) spendOpener.focus?.();
+	spendOpener = null;
 }
 // i-th slot of a rect, laid out in rows of `step` pixels.
 const slot = ([x, y, w], i, step) => {
@@ -176,7 +192,15 @@ const marks = computed(() => {
 
 	// Armies.
 	ARMIES.forEach((g, a) => {
-		const army = v.armies[a];
+		const army = { ...v.armies[a], officers: v.armies[a].officers.map((piece) => [...piece]) };
+		const selected = v.defence_ask?.army === a ? v.defence_ask.selected ?? [] : [];
+		for (const unit of selected) {
+			if (unit === "regiment") { army.regiments--; army.exhausted_regiments++; }
+			else if (unit.officer != null) {
+				const officer = army.officers.find(([seat, spent]) => seat === unit.officer && !spent);
+				if (officer) officer[1] = true;
+			}
+		}
 		const rows = { active: [], exhausted: [] };
 		if (army.commander != null) family(army.commander, ...g.commander, 90, `${g.name} · ${t("commander")}`);
 		army.officers.forEach(([seat, spent]) => rows[spent ? "exhausted" : "active"].push({ seat, title: t("officer") }));
@@ -193,6 +217,7 @@ const marks = computed(() => {
 		let waiting = 0;
 		v.ally_active.forEach((state, i) => {
 			if (ALLY_ARMY[i] !== a) return;
+			if (selected.some((unit) => unit.ally === i)) state = 2;
 			if (state === 0) add(g.allyBox[0] - 50 * waiting++, g.allyBox[1], 80, `${g.name} · ${t("ally")}`, { href: token(`ally-${i}`), key: `ally:${i}` });
 			else add(...slot(g[state === 1 ? "active" : "exhausted"], rows[state === 1 ? "active" : "exhausted"].length + i % 3, 80), 70, `${g.name} · ${t("ally")}`, { href: token(`ally-${i}`), faded: state === 2, key: `ally:${i}` });
 		});
@@ -232,13 +257,18 @@ const marks = computed(() => {
 	if (RIBBON[PHASE_RIBBON[v.phase]]) pawnAt("silver", RIBBON[PHASE_RIBBON[v.phase]], `${t("Phase")}: ${v.phase}`);
 	v.power_pos.forEach((pos, i) => add(POWER[pos][0] + (i - 1.5) * 14, POWER[pos][1] + (i - 1.5) * 14, 80, t("Power"), { href: token(POWER_TOKENS[i]) }));
 
-	// London display.
-	(v.display ?? []).forEach((id, i) => id < 30 && add(DISPLAY_SLOTS[i][0] + 220, DISPLAY_SLOTS[i][1] + 250, 440, t("London card"), { href: londonCard(id), card: true }));
+	// London display: real cards show their art; facedown blackmail cards (250+) show their back;
+	// 255 is an emptied fixed display slot (after a card is taken/discarded).
+	(v.display ?? []).forEach((id, i) => {
+		if (typeof id !== "number" || id === 255) return;
+		add(DISPLAY_SLOTS[i][0] + 220, DISPLAY_SLOTS[i][1] + 250, 440,
+			id < 30 ? londonCardName(id) : t("Facedown blackmail card"), { href: id < 30 ? londonCard(id) : back("blackmail"), card: true });
+	});
 	return out;
 });
 
 // The name of each lit sea area, drawn in it, so the three areas read apart.
-const zoneLabels = computed(() => hits.value.filter((h) => h.zone && isTarget(h.key)).map((h) => {
+const zoneLabels = computed(() => hits.value.filter((h) => h.zone && (isTarget(h.key) || isPreview(h.key))).map((h) => {
 	const z = ZONES[Number(h.key.slice(5))];
 	return { key: h.key, text: h.name, at: z.label ?? [CHINA_PANEL[0] + CHINA_PANEL[2] / 2, CHINA_PANEL[1] + 100] };
 }));
@@ -260,7 +290,11 @@ const hits = computed(() => {
 	[4, 5, 6].forEach((i) => out.push({ key: `writers:${i - 4}`, name: `${OFFICES[i].name.replace(/^President of /, "")} ${t("Writers box")}`, rect: [OFFICES[i].writers[0] - 40, 1990, 200, 190], rx: 20 }));
 	keysWith("spend:").forEach((key) => out.push({ key, name: officeName(Number(key.slice(6))), rect: OFFICES[Number(key.slice(6))].box, rx: 20 }));
 	vacantOffices(v).forEach(([i, k]) => out.push({ key: `office:${i}`, id: `vacant${i}`, name: officeName(i), rect: [...slotOrigin(k), 120, 120] }));
-	(v.display ?? []).forEach((id, i) => id < 30 && out.push({ key: `london:${id}`, name: t("London card"), rect: DISPLAY_SLOTS[i], peek: londonCard(id) }));
+	(v.display ?? []).forEach((id, i) => {
+		if (typeof id !== "number" || !(id < 30 || (id >= 250 && id < 255))) return;
+		const real = id < 30;
+		out.push({ key: `london:${id}`, name: real ? londonCardName(id) : t("Facedown blackmail card"), rect: DISPLAY_SLOTS[i], peek: real ? londonCard(id) : null });
+	});
 	return out;
 });
 </script>
@@ -268,7 +302,7 @@ const hits = computed(() => {
 <template>
 	<section ref="section" class="boardSection" :aria-label="t('Board')">
 		<div class="mapScroll" :class="{ zoomed: zoom > 100 }" @pointerdown="panStart" @pointermove="panMove" @pointerup="panEnd" @pointerleave="panEnd">
-			<svg ref="svg" class="board" :viewBox="VIEWBOX" :class="{ fit: zoom <= 100 }" :style="{ width: zoom + '%' }" role="img" :aria-label="t('John Company board')">
+			<svg ref="svg" class="board" :viewBox="VIEWBOX" :class="{ fit: zoom <= 100 }" :style="{ width: zoom + '%' }" role="group" :aria-label="t('John Company board')">
 				<defs>
 					<!-- Thin dark rim (dilated alpha) plus a soft drop shadow, so small pieces stand out from the board art. -->
 					<filter id="pieceEdge" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">
@@ -301,7 +335,7 @@ const hits = computed(() => {
 				<template v-for="h in hits" :key="h.id ?? h.key">
 					<polygon v-if="h.poly" :points="h.poly" :class="h.zone ? ['zone', 'zone' + h.key.slice(5)] : []" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></polygon>
 					<ellipse v-else-if="h.ellipse" :cx="h.ellipse[0]" :cy="h.ellipse[1]" :rx="h.ellipse[2]" :ry="h.ellipse[3]" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></ellipse>
-					<rect v-else :x="h.rect[0]" :y="h.rect[1]" :width="h.rect[2]" :height="h.rect[3]" :rx="h.rx" v-bind="hit(h.key, h.name)" :class="{ peekable: h.peek }"
+					<rect v-else :x="h.rect[0]" :y="h.rect[1]" :width="h.rect[2]" :height="h.rect[3]" :rx="h.rx" v-bind="hit(h.key, h.name, !!h.peek)"
 						@mouseenter="peek = h.peek ?? null" @mouseleave="peek = null" @focusin="peek = h.peek ?? null" @focusout="peek = null"><title>{{ h.name }}</title></rect>
 				</template>
 				<text v-for="z in zoneLabels" :key="'zl' + z.key" :x="z.at[0]" :y="z.at[1]" class="zoneLabel">{{ z.text }}</text>
@@ -312,16 +346,16 @@ const hits = computed(() => {
 				<g v-if="debtHover != null" class="bubble" :transform="`translate(${debtAt(debtHover)[0]} ${debtAt(debtHover)[1] - 100})`">
 					<rect x="-170" y="-34" width="340" height="68" rx="34" /><text y="2">{{ debtText(debtHover) }}</text>
 				</g>
-				<g v-for="c in chips" :key="c.key" class="chip" :class="{ historyGlow: isGlow(c.key) }" :role="isTarget(c.key) ? 'button' : undefined" :tabindex="isTarget(c.key) ? 0 : undefined" :aria-label="c.label || undefined" @click="pick(c.key)"
-					@keydown.enter.prevent="pick(c.key)" @keydown.space.prevent="pick(c.key)">
+				<g v-for="c in chips" :key="c.key" class="chip" :class="{ historyGlow: isGlow(c.key), previewTarget: !isTarget(c.key) && isPreview(c.key) }" :role="isTarget(c.key) ? 'button' : undefined" :tabindex="isTarget(c.key) ? 0 : undefined" :aria-label="isTarget(c.key) ? c.label || undefined : undefined"
+					v-on="isTarget(c.key) ? { click: (event) => pick(c.key, event.currentTarget), keydown: (event) => { if (['Enter', ' '].includes(event.key)) { event.preventDefault(); pick(c.key, event.currentTarget); } } } : {}">
 					<title>{{ c.label }}</title>
 					<circle :cx="c.x" :cy="c.y" r="52" /><text :x="c.x" :y="c.y">£{{ c.n }}</text>
 				</g>
 			</svg>
 		</div>
-		<div v-if="pop" class="spendPop" role="group" :style="pop" :aria-label="t('Amount')" @keydown.esc="pop = null">
-			<AmountPicker :amounts="spendAmounts" :label="(n) => spendChoice(n).label" :disabled="disabled" @choose="pop = null; emit('choose', spendChoice($event).option)" />
-			<button type="button" class="actionsLineButton" @click="pop = null">{{ t("Cancel") }}</button>
+		<div v-if="pop" ref="popEl" class="spendPop" role="group" :style="pop" :aria-label="t('Amount')" @keydown.esc.stop.prevent="closeSpend()">
+			<AmountPicker :amounts="spendAmounts" :label="(n) => shortOption(spendChoice(n).option, playerName, view.decision.kind, view).text" :disabled="disabled" @choose="closeSpend(); emit('choose', spendChoice($event).option)" />
+			<button type="button" class="actionsLineButton" @click="closeSpend()">{{ t("Cancel") }}</button>
 		</div>
 		<img v-if="peek" class="peek" :src="peek" alt="" />
 	</section>
@@ -351,6 +385,10 @@ const hits = computed(() => {
 .hit.zone.legalTarget { fill-opacity: .22; stroke-width: 8; }
 .hit.zone0.legalTarget { fill: #3a9bff; stroke: #1b6cc4; } .hit.zone1.legalTarget { fill: #37c28a; stroke: #14805a; } .hit.zone2.legalTarget { fill: #c77dff; stroke: #8a3fc4; }
 .zoneLabel { fill: #14355a; font: bold 56px Arial, sans-serif; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 10px; pointer-events: none; }
+/* Read-only off-turn highlights: a cooler tint/outline, never clickable. */
+.hit.previewTarget { fill: #6ec6ff; fill-opacity: .16; stroke: #1f78b4; stroke-width: 6; stroke-dasharray: 20 12; stroke-linejoin: round; pointer-events: none; filter: drop-shadow(0 0 10px #6ec6ff); }
+.hit.zone.previewTarget { fill-opacity: .2; stroke-width: 8; }
+.hit.peekable.previewTarget { pointer-events: all; cursor: default; }
 .hit.selected { fill: #3fae5a; fill-opacity: .25; stroke: #14702c; stroke-width: 6; stroke-dasharray: 24 12; pointer-events: all; }
 .hit.legalTarget.selected { fill-opacity: .3; }
 .hit.historyGlow { fill: #ffe14a; fill-opacity: .18; stroke: #ffd700; stroke-width: 8; stroke-linejoin: round; pointer-events: none; filter: drop-shadow(0 0 12px #ffd700); animation: historyGlow 0.6s infinite alternate; }
@@ -358,11 +396,14 @@ const hits = computed(() => {
 .chip.historyGlow { animation: historyGlow 0.6s infinite alternate; }
 @keyframes historyGlow { to { opacity: .3; } }
 .fundBox { fill: #ffe14a; fill-opacity: .12; stroke: #e0a800; stroke-width: 6; stroke-dasharray: 24 12; pointer-events: none; }
-.chip { cursor: pointer; outline: none; transform-box: fill-box; transform-origin: center; transition: transform .1s; }
+.chip { cursor: pointer; transform-box: fill-box; transform-origin: center; transition: transform .1s; }
+.chip.previewTarget { cursor: default; pointer-events: none; }
+.chip.previewTarget circle { stroke: #1f78b4; stroke-dasharray: 14 10; }
 .chip circle { fill: #fff; stroke: #222; stroke-width: 4; filter: drop-shadow(0 6px 6px #0007); }
 .chip text { fill: #222; font: bold 48px Arial, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .chip:hover, .chip:focus { transform: scale(1.2); }
 .chip:hover circle, .chip:focus circle { fill: #fff2a8; stroke: #b07800; stroke-width: 8; }
+.chip:focus-visible { outline: 3px solid #16649a; outline-offset: 2px; }
 .hit.debtStep { fill-opacity: .5; stroke-width: 9; stroke: #d98c00; animation: debtPulse 1.2s ease-in-out infinite; }
 @keyframes debtPulse { 50% { fill-opacity: .8; filter: drop-shadow(0 0 22px #ff9d00); } }
 .debtTrail { fill: #ffe14a; fill-opacity: .55; stroke: #b07800; stroke-width: 5; pointer-events: none; }
@@ -370,5 +411,6 @@ const hits = computed(() => {
 .bubble rect { fill: #fff; stroke: #222; stroke-width: 4; filter: drop-shadow(0 6px 6px #0007); }
 .bubble text { fill: #222; font: bold 40px Arial, sans-serif; text-anchor: middle; dominant-baseline: central; }
 .spendPop { position: absolute; z-index: 20; transform: translate(-50%, calc(-100% - 14px)); display: flex; gap: 8px; align-items: center; padding: 10px; background: #fff; color: #222; border: 1px solid #888; border-radius: 6px; box-shadow: 0 4px 14px #0005; }
-.hit.legalTarget:hover, .hit.legalTarget:focus { fill-opacity: .3; stroke: #fff2a8; filter: drop-shadow(0 0 18px #ffb000); outline: none; }
+.hit.legalTarget:hover, .hit.legalTarget:focus { fill-opacity: .3; stroke: #fff2a8; filter: drop-shadow(0 0 18px #ffb000); }
+.hit.peekable:focus-visible { outline: 3px solid #16649a; outline-offset: 2px; }
 </style>

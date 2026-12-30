@@ -1,7 +1,6 @@
-//! Phase VII: Events in India. No decisions: every choice here is forced or
-//! has no effect on play (see README interpretations).
+//! Phase VII: Events in India, including the Commander's defence choices.
 
-use crate::action::{Action, Kind, Office};
+use crate::action::{Action, Kind, Office, Unit};
 use crate::blackmail::BmWindow;
 use crate::data::*;
 use crate::state::*;
@@ -604,6 +603,49 @@ impl State {
         let mut need = atk.strength.max(0) as u32;
         let have = self.active_defence(p);
         let met = have as i32 >= atk.strength;
+        if met && self.rules_v19() && self.crown.is_some()
+            && self.armies[pi].commander == self.crown && self.phase == Phase::Events
+        {
+            let mut selected = vec![];
+            while need > 0 {
+                let mut pieces = self.ready_units(p);
+                pieces.dedup();
+                let piece = if pieces.len() == 1 {
+                    pieces[0]
+                } else {
+                    let options = (0..pieces.len() as u32).collect();
+                    match self.pick(p, false, options) {
+                        Some(i) => pieces[i as usize],
+                        None => {
+                            let q = self.defence_ask.as_mut().unwrap();
+                            q.seat = self.button.unwrap();
+                            q.army = Some(p);
+                            q.pieces = pieces;
+                            q.selected = selected;
+                            q.need = need;
+                            return false;
+                        }
+                    }
+                };
+                match piece {
+                    Unit::Officer(owner) => {
+                        self.armies[pi].officers.iter_mut()
+                            .find(|o| o.0 == owner && !o.1).unwrap().1 = true;
+                    }
+                    Unit::Regiment => {
+                        self.armies[pi].regiments -= 1;
+                        self.armies[pi].exhausted_regiments += 1;
+                    }
+                    Unit::Ally(i) => self.ally_active[i as usize] = 2,
+                }
+                selected.push(piece);
+                need = need.saturating_sub(piece.value());
+            }
+            self.regions[r as usize].unrest = 0;
+            let commander = self.armies[pi].commander.unwrap();
+            self.players[commander as usize].trophies += 1;
+            return false;
+        }
         let masks = self.defence_masks(p, need);
         let mut chosen = None;
         if met && masks.len() > 1 && self.phase == Phase::Events {
@@ -694,18 +736,31 @@ impl State {
             seat: self.acting_commander(army),
             order,
             options,
+            army: None,
+            pieces: vec![],
+            selected: vec![],
+            need: 0,
         });
         None
     }
 
     pub(crate) fn legal_defence_choice(&self) -> Vec<Action> {
         let q = self.defence_ask.as_ref().unwrap();
+        if !q.pieces.is_empty() {
+            return q.pieces.iter().copied().map(Action::Exhaust).collect();
+        }
         q.options.iter().map(|&o| Action::Amount(o)).collect()
     }
 
     pub(crate) fn do_defence_choice(&mut self, a: Action) {
-        if let Action::Amount(x) = a {
-            self.defence_answers.push(x);
+        match a {
+            Action::Amount(x) => self.defence_answers.push(x),
+            Action::Exhaust(piece) => {
+                let q = self.defence_ask.as_ref().unwrap();
+                let index = q.pieces.iter().position(|&p| p == piece).unwrap();
+                self.defence_answers.push(index as u32);
+            }
+            _ => unreachable!(),
         }
         self.defence_ask = None;
     }
@@ -750,6 +805,7 @@ impl State {
         reg.ship = false;
         reg.unrest = 0;
         reg.ctrl = None;
+        self.gov_order.retain(|&x| x != r);
         reg.dome = true;
         reg.tower = atk.tower.unwrap_or(1);
         reg.flag = flag;

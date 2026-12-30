@@ -83,10 +83,12 @@
     zoom: "{% url 'JCS:saveZoomJCS' %}",
     vote: "{% url 'JCS:castVoteJCS' %}",
     bug: "{% url 'JCS:bugEntry' %}",
+    help: "{% url 'JCS:JCShelp' %}",
   };
   initData.iconBase = "{% static 'JCS/images/' %}";
   initData.gameName = "{{ gameName|escapejs }}";
   initData.gameData = '{{ gameData|escapejs }}';
+  initData.transferRequests = {{ transferRequests|script_json }};
   initData.rulesVersion = {{ rulesVersion|script_json }};
   initData.latestUpdate = {{ positionVersion|script_json }};
   initData.gameCreationTimestamp = {{ gameCreationTimestamp }};

@@ -23,6 +23,7 @@ GAMES = [
     {"code": "KFW", "url": "KFW:createKFWgame", "page": "createKFWpage", "extra": {"hiddenInfoLevel": "1"}},
     {"code": "LBR", "url": "LBR:createLBRgame", "page": "createLBRpage", "extra": {}},
     {"code": "PPF", "url": "PPF:createPPFgame", "page": "createPPFpage", "extra": {}},
+    {"code": "JCS", "url": "JCS:createJCSgame", "page": "createJCSpage", "extra": {}},
     {"code": "NTR", "url": "NTR:createNTRgame", "page": "createNTRpage", "extra": {"scenario": "2"}},
     {"code": "DDL", "url": "DDL:createDDLgame", "page": "createDDLpage", "extra": {}, "min_players": 3},
 ]

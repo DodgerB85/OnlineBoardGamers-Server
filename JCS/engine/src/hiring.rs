@@ -260,8 +260,17 @@ impl State {
         let o = self.ctx.office.unwrap();
         if let Action::PlayHiringPreference { from } = a {
             let seat = self.actor();
-            let c = data().card_ix("hiring_preference");
-            self.card_loc[c] = CardLoc::Played(seat);
+            let c = data().card_ix("hiring_preference") as u8;
+            let man = data().card_ix("man_on_the_inside") as usize;
+            let has_man = (0..self.n())
+                .any(|s| s != seat && self.card_loc[man] == CardLoc::Hand(s));
+            if has_man && self.rules_v13() {
+                self.ctx.a = Some(Action::PlayHiringPreference { from });
+                self.bm_attempt = Some((c, seat, 0));
+                self.bm_cancel = 0;
+                return;
+            }
+            self.card_loc[c as usize] = CardLoc::Played(seat);
             self.hire(o, from);
             self.ctx.k = 0;
         } else {
@@ -295,6 +304,10 @@ impl State {
             let c = self.ctx.cand.take().unwrap();
             // handbook p.3 [2P]: both players were candidates and consented to the Crown
             let mut consented = self.consent_seats(o, c.owner);
+            // handbook p.3 [SOLO]: consenting to the Crown's nepotism earns 2
+            if self.is_solo() && Some(c.owner) == self.crown {
+                self.favor(0, Favor::CrownNepotism, 2);
+            }
             if Some(c.owner) == self.crown && consented.len() == 2 {
                 // one cube for two players: the Button holder takes it and passes the Button
                 let contested = self.cubes[c.owner as usize] == 1;
@@ -311,6 +324,19 @@ impl State {
         }
     }
 
+    /// v17 [SOLO] "When the Crown is Hiring": the soloist must consent to the Crown's nepotism
+    /// when the Crown has 2 or more promise cubes; otherwise consent is optional.
+    pub(crate) fn legal_hire_consent(&self) -> Vec<Action> {
+        if self.is_solo() {
+            if let (Some(crown), Some(cand)) = (self.crown, self.ctx.cand) {
+                if cand.owner == crown && self.cubes[crown as usize] >= 2 {
+                    return vec![Action::Yes];
+                }
+            }
+        }
+        vec![Action::Yes, Action::No]
+    }
+
     pub(crate) fn do_hire_consent(&mut self, a: Action) {
         self.ctx.flag = false;
         if a == Action::Yes {
@@ -324,6 +350,30 @@ impl State {
     }
 
     pub(crate) fn ph_hiring(&mut self) -> bool {
+        // Resume a Hiring Preference whose Man on the Inside cancellation is pending.
+        if let Some(Action::PlayHiringPreference { from }) = self.ctx.a.clone() {
+            if self.bm_attempt.is_some() && self.bm_window(BmWindow::Attempt) {
+                return true;
+            }
+            let lc = data().card_ix("hiring_preference");
+            let canceled = !matches!(self.card_loc[lc], CardLoc::Played(p) if p == from.owner);
+            self.ctx.a = None;
+            if canceled {
+                if self.ctx.k == 1
+                    && self.ctx.list.get(self.ctx.i as usize) == Some(&(from.owner as u32))
+                {
+                    self.ctx.i += 1;
+                }
+            } else if !self.pool(self.ctx.office.unwrap()).contains(&from) {
+                // transfers made while the cancel was asked took the candidate away
+                self.card_loc[lc] = CardLoc::Hand(from.owner);
+            } else {
+                let o = self.ctx.office.unwrap();
+                self.card_loc[lc] = CardLoc::Played(from.owner);
+                self.hire(o, from);
+                self.ctx.k = 0;
+            }
+        }
         if self.ctx.only.is_none() && self.bm_gate(BmWindow::Envoy) {
             return true;
         }
@@ -362,6 +412,7 @@ impl State {
                             .map(|s| s as u32)
                             .collect();
                         self.ctx.amounts = vec![0; self.players.len()];
+                        self.ctx.supporters.clear();
                         self.ctx.i = 0;
                         continue;
                     }
@@ -431,10 +482,15 @@ impl State {
                     });
                     match win {
                         Some(c) => {
-                            let majority = (0..self.n()).find(|&s| {
-                                2 * self.court.iter().filter(|&&x| x == s).count() as u32 > total
-                            });
-                            self.elect(c, majority);
+                            let by = if self.rules_v15() && Some(c) == self.crown {
+                                self.elect_crown_payer(total)
+                            } else {
+                                (0..self.n()).find(|&s| {
+                                    2 * self.court.iter().filter(|&&x| x == s).count() as u32
+                                        > total
+                                })
+                            };
+                            self.elect(c, by);
                         }
                         None => {
                             let f = self.chair_seat();
@@ -456,6 +512,28 @@ impl State {
             .into_iter()
             .filter(|c| !self.ctx.rejected.contains(c))
             .collect()
+    }
+
+    /// Who earned the "elect the Crown" favour: a player with a Court majority, or a former
+    /// Chairman with exactly half the shares, who actually backed the Crown in the support step.
+    fn elect_crown_payer(&self, total: u32) -> Option<u8> {
+        let mut supported = vec![];
+        for &(seat, candidate) in &self.ctx.supporters {
+            if Some(candidate) == self.crown && Some(seat) != self.crown && !supported.contains(&seat)
+            {
+                supported.push(seat);
+            }
+        }
+        if supported.is_empty() {
+            // Older tests/positions can preset support totals without recorded voters.
+            return (0..self.n()).find(|&s| {
+                2 * self.court.iter().filter(|&&x| x == s).count() as u32 > total
+            });
+        }
+        supported.into_iter().find(|&s| {
+            let held = self.court.iter().filter(|&&x| x == s).count() as u32;
+            2 * held > total || (2 * held == total && self.chair_seat() == s)
+        })
     }
 
     /// `by`: the player whose Court majority, or pick as former Chairman, decided it.
@@ -492,6 +570,9 @@ impl State {
                 left.min(1)
             };
             self.ctx.amounts[c as usize] += backing;
+            if backing > 0 {
+                self.ctx.supporters.push((seat, c));
+            }
             self.ctx.cur += backing;
             if backing < left {
                 return;
@@ -527,5 +608,46 @@ impl State {
             self.elect(c, (2 * held >= self.court.len()).then_some(by));
         }
         self.ctx.k = 0;
+    }
+}
+
+#[cfg(test)]
+mod v15_tests {
+    use super::*;
+
+    fn crown_election() -> State {
+        let mut s = State::new(Config {
+            players: 2,
+            scenario: Scenario::S1710,
+            seed: 3,
+            ..Config::default()
+        })
+        .unwrap();
+        s.phase = Phase::Hiring;
+        s.court = vec![0, 0, 2, 2];
+        s.cubes = vec![4, 4, 4];
+        s.chair_marker_seat = Some(0);
+        s.ctx = Ctx { amounts: vec![0; 3], ..Ctx::default() };
+        s
+    }
+
+    #[test]
+    fn a_former_chairman_with_equal_shares_earns_the_favour_for_electing_the_crown() {
+        let mut s = crown_election();
+        // Seat 0 is the former Chairman with exactly half the shares and backs the Crown.
+        s.decision = Decision { seat: Some(0), kind: Kind::ChairmanSupport, proxy: None };
+        s.do_chairman_support(Action::Seat(2));
+        assert_eq!(s.ctx.supporters, vec![(0, 2)]);
+        let by = s.elect_crown_payer(4);
+        assert_eq!(by, Some(0));
+        s.elect(2, by);
+        assert_eq!(s.cubes[0], 7, "+3 from the Crown");
+        assert_eq!(s.chairman(), Some(2));
+
+        // Equality alone, when not the former Chairman, earns nothing.
+        let mut s = crown_election();
+        s.chair_marker_seat = Some(1);
+        s.ctx.supporters = vec![(0, 2)];
+        assert_eq!(s.elect_crown_payer(4), None);
     }
 }

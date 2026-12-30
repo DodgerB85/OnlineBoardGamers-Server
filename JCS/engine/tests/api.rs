@@ -56,8 +56,55 @@ fn every_scenario_and_player_count_plays() {
 
 #[test]
 fn bad_player_count_rejected() {
-    assert!(State::new(cfg(1, Scenario::S1710, 1)).is_err());
+    assert!(State::new(cfg(0, Scenario::S1710, 1)).is_err());
     assert!(State::new(cfg(7, Scenario::S1710, 1)).is_err());
+    assert!(State::new(cfg(1, Scenario::S1710, 1)).is_ok());
+}
+
+#[test]
+fn opening_blackmail_keeps_the_chairmans_family_action_first() {
+    for scenario in [
+        Scenario::S1710,
+        Scenario::S1758,
+        Scenario::S1813,
+        Scenario::Long1710,
+    ] {
+        for players in 3..=6 {
+            for seed in 0..20 {
+                for play_blackmail in [false, true] {
+                    let mut s = State::new(cfg(players, scenario, seed)).unwrap();
+                    let chairman = s.chair_seat();
+                    let expected: Vec<u8> = (0..players).map(|i| s.cw(chairman, i)).collect();
+                    let mut acted = vec![];
+                    for _ in 0..100 {
+                        if !acted.is_empty() && s.phase != Phase::Family {
+                            break;
+                        }
+                        let actions = s.legal_actions();
+                        let action = match s.decision.kind {
+                            Kind::FamilyPick => {
+                                acted.push(s.actor());
+                                Action::Family(FamAct::Officer)
+                            }
+                            Kind::FamilyExtra | Kind::BlackmailCancel => Action::No,
+                            Kind::BlackmailWindow if play_blackmail => actions
+                                .iter()
+                                .find(|a| **a != Action::Done)
+                                .cloned()
+                                .unwrap_or(Action::Done),
+                            Kind::BlackmailWindow => Action::Done,
+                            _ => panic!("unexpected opening decision {:?}", s.decision),
+                        };
+                        s = s.apply(s.decision.seat.unwrap(), &action).unwrap();
+                    }
+                    assert_eq!(
+                        acted, expected,
+                        "{scenario:?} {players}p seed {seed}, play={play_blackmail}"
+                    );
+                }
+            }
+        }
+    }
 }
 
 #[test]

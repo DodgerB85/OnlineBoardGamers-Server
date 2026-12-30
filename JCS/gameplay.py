@@ -25,6 +25,37 @@ def is_training(game):
     return rf.SO_TRAINING_GAME in starting_options(game)
 
 
+def practice_display_names(game):
+    """Practice aliases by username (creator hiddenData; migrates legacy notes)."""
+    if not is_training(game):
+        return {}
+    creator_gp = game.players.filter(player_id=game.creator_id).first()
+    if creator_gp is None:
+        return {}
+    hidden = creator_gp.hiddenData if isinstance(creator_gp.hiddenData, dict) else {}
+    names = hidden.get("practiceDisplayNames")
+    if not isinstance(names, dict) or not names:
+        labels = None
+        if creator_gp.notes:
+            try:
+                labels = json.loads(creator_gp.notes)
+            except ValueError:
+                labels = None
+        if isinstance(labels, list):
+            names = {
+                username: str(labels[index])[:40]
+                for index, username in enumerate(rf.SHADOW_PLAYER_NAMES)
+                if index < len(labels) and labels[index]
+            }
+            creator_gp.hiddenData = {**hidden, "practiceDisplayNames": names}
+            creator_gp.notes = ""
+            creator_gp.save(update_fields=["hiddenData", "notes"])
+    if not isinstance(names, dict):
+        return {}
+    return {str(username): str(label)[:40] for username, label in names.items()
+            if isinstance(username, str) and isinstance(label, str) and label}
+
+
 def ensure_state(game):
     """Return the private position, dealing it on the server the first time."""
     if game.gameData:
@@ -33,7 +64,8 @@ def ensure_state(game):
     options = starting_options(game)
     scenario = next((s for s in rfJCS.SCENARIOS if s in options), rfJCS.SCENARIOS[0])
     difficulty = next((d for d in rfJCS.DIFFICULTIES if d in options), rfJCS.DEFAULT_DIFFICULTY)
-    state = rules_engine.new_state(game.maxPlayers, scenario, difficulty)
+    setup_draft = "setupDraft" in options
+    state = rules_engine.new_state(game.maxPlayers, scenario, difficulty, setup_draft)
     game.gameData = json.dumps(state, separators=(",", ":"))
     game.turn = 1
     game.phase = rfJCS.PHASE_TURN
@@ -67,12 +99,14 @@ def projection(game, seat):
         state = rules_engine.load(game.gameData)
         view = rules_engine.run(state, seat)["view"]
         if game.gameStatus == "FINISHED" and not view["over"]:
-            # Older departures recorded the winner only in GamePlayer.
-            winner = game.players.filter(winner=True).values_list("seat_order", flat=True).first()
-            view.update(over=True, winner=winner, options=[])
             entries = rules_engine.timeline(state)
-            if entries and isinstance(entries[-1], dict):
-                view["endReason"] = entries[-1]["kind"]
+            event = entries[-1] if entries and isinstance(entries[-1], dict) else {}
+            # Older departures recorded the winner only in GamePlayer.
+            winner = (event["winner"] if "winner" in event else
+                      game.players.filter(winner=True).values_list("seat_order", flat=True).first())
+            view.update(over=True, winner=winner, options=[])
+            if event:
+                view["endReason"] = event["kind"]
     except rules_engine.EngineError:
         logger.exception("JCS projection failed for game %s", game.id)
         return ""
@@ -118,12 +152,46 @@ def history(game, user, selected_seat=None, step=None):
     return {**result, "step": step, "last": last}
 
 
-def replay_data(game, user, selected_seat=None):
+def replay_data(game, user, selected_seat=None, max_step=None):
     """Every position (index = step) and the history rows, for one viewer."""
     state = ensure_state(game)
     entries = rules_engine.timeline(state)
+    full = max_step is None or int(max_step) >= len(entries)
+    if max_step is not None:
+        entries = entries[:max(0, min(int(max_step), len(entries)))]
     seat = viewer_seat(game, user, selected_seat, entries)
     result = rules_engine.replay(state, entries, seat, selected_seat is not None)
-    finish_position(game, result)
+    if full:
+        finish_position(game, result)
     result["views"][-1] = result["view"]
     return {"rows": result["rows"], "views": result["views"], "departed": result["departed"], "last": len(entries)}
+
+
+def transfer_requests(game, seat):
+    """Negotiation is private to its two players and does not change turn clocks."""
+    if seat < 0 or game.gameStatus != "ACTIVE":
+        return []
+    state = ensure_state(game)
+    departed = departed_seats(game)
+    visible = []
+    for entry in state.get("transferRequests", []):
+        giver = next(iter(entry["option"].values()))["from"]
+        parties = (entry["by"], giver)
+        if seat in parties and not departed.intersection(parties):
+            visible.append(entry)
+    return visible
+
+
+def is_requestable(option, options):
+    if not isinstance(option, dict) or len(option) != 1:
+        return False
+    kind, values = next(iter(option.items()))
+    if not isinstance(values, dict) or any(type(values.get(key)) is not int for key in ("from", "to")):
+        return False
+    if kind not in ("giveCash", "giveCubes"):
+        return option in options
+    amount = values.get("amount")
+    if type(amount) is not int or amount < 1:
+        return False
+    return any(kind in candidate and values == {**candidate[kind], "amount": amount}
+               and amount <= candidate[kind]["amount"] for candidate in options)

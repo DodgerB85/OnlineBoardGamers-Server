@@ -10,8 +10,8 @@ export function createReplay(data, live, step = data.views.length - 1) {
 		step: 0,
 		stop: () => live,
 		goTo(to) {
-			replay.step = Math.max(0, Math.min(last, Math.trunc(Number(to)) || 0));
-			return data.views[replay.step];
+			this.step = Math.max(0, Math.min(this.last, Math.trunc(Number(to)) || 0));
+			return data.views[this.step];
 		},
 	};
 	replay.goTo(step);

@@ -104,8 +104,12 @@ pub enum Trade {
     Pound,
     /// Handbook p.3, during Hiring: give the Crown one of your Company shares.
     GiveShare,
+    /// Give the Crown a Company share created this turn.
+    GiveImmatureShare,
     /// Handbook p.3, during Hiring: take one of the Crown's Company shares.
     TakeShare,
+    /// Take a Company share created this turn from the Crown.
+    TakeImmatureShare,
 }
 
 /// A Crown Handbook favor a player buys with promise cubes before the Crown acts (2 players).
@@ -167,6 +171,8 @@ pub enum PaidFavor {
     MoreDividends,
     /// p.14: the Crown Chairman pays one less dividend.
     LessDividends,
+    /// v17 [SOLO ONLY]: pay the firm's value in promise cubes so the Crown does not invest.
+    DenyInvestment,
 }
 
 /// What a Crown Governor General does with a successful Govern action (handbook p.7).
@@ -262,6 +268,15 @@ pub enum Action {
     GiveShare {
         from: u8,
         to: u8,
+    },
+    GiveImmatureShare {
+        from: u8,
+        to: u8,
+    },
+    GiveFirmShare {
+        from: u8,
+        to: u8,
+        manager: u8,
     },
     /// Call in a promise card (only "take £2 or less from me" has an effect).
     CallPromise {
@@ -413,6 +428,10 @@ pub enum Action {
     Merge {
         with: u8,
     },
+    /// A negotiated merger of the proposer and two or more other firms (v16).
+    MergeMany {
+        with: Vec<u8>,
+    },
     Dissolve {
         manager: u8,
     },
@@ -517,13 +536,21 @@ pub enum Kind {
     /// Events: re-choose which allies a successful defence exhausted (Amount = bitmask).
     DefenceChoice,
     FirmDividend,
+    /// v16: a shareholder chooses how many of their shares to forgo on this dividend (Amount).
+    FirmDividendForgo,
+    /// v16: the manager consents to a non-manager shareholder forgoing shares (Yes/No).
+    FirmDividendConsent,
     /// The manager chooses how much of the expenses come out of the London treasury.
     FirmPayFrom,
     /// After a merger: whose share leaves a firm that has more than ten.
     MergeDrop,
+    /// Equal-value merger: the players choose which firm is primary.
+    MergePrimary,
     // hiring
     Hire,
     HireConsent,
+    /// v16: the holder of Stock Broker allows another seat to use it for one share purchase.
+    StockBrokerConsent,
     /// The hirer may spend a nepotism-consent promise instead of asking its guarantor.
     HirePromise,
     HirePreference,
