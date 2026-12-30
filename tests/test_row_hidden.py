@@ -200,8 +200,9 @@ class ROWHiddenDataTests(TestCase):
         self.assertEqual(payload[rfROW.EXPORT_HISTORY][-1][:2], [rfROW.HIST_REWIND, 0])
 
     def test_show_projects_only_the_viewers_hidden_state(self):
-        self.assertEqual(self._show_hidden(self.alice), {"common": "COMMON", "opening": "", "players": {"alice": "A"}})
-        self.assertEqual(self._show_hidden(self.bob), {"common": "", "opening": "", "players": {"bob": "B"}})
+        decks = {"alice": "A", "bob": "B"}
+        self.assertEqual(self._show_hidden(self.alice), {"common": "COMMON", "opening": "", "players": {"alice": "A"}, "decks": decks})
+        self.assertEqual(self._show_hidden(self.bob), {"common": "", "opening": "", "players": {"bob": "B"}, "decks": decks})
         self.assertEqual(self._show_hidden(self.other), {"common": "", "opening": "", "players": {}})
 
     def test_finished_game_projects_all_hidden_state_to_every_viewer(self):

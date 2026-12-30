@@ -7,6 +7,8 @@ import i18n from "../i18n"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
 import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, Unlockable, defaultOptions } from "../js/ROWindex"
+import { OBJECTIVE_CARD_TYPES } from "../js/ROWdata"
+import { groupDeckCards } from "../js/ROWplayer"
 
 it("counts the buildings in a player's own supply on their board", async () => {
 	const pinia = createPinia()
@@ -47,6 +49,41 @@ it("lets a player-board disc complete a station upgrade without clicking the sta
 	// The white-only station accepts its next white disc straight from the board, not a black disc.
 	expect(html).toMatch(/class="CERT_LIMIT_4_todo_1[^"]*selectable[^"]*"/)
 	expect(html).toMatch(/class="CERT_LIMIT_6_todo_1[^"]*disabled[^"]*"/)
+})
+
+it("labels an opponent's stack Draw and Hand and combines its count", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	personal.name = "One"
+	const game = Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions(), new JavaRandom(0))
+	usePersonalStore().name = "One"
+	store.setGame(game)
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(PlayerTable, { playerName: "Two" }).use(pinia).use(i18n))
+	const other = game.playerState("Two")
+	expect(html).toContain("Draw and Hand")
+	expect(html).toMatch(new RegExp(`<b[^>]*>${other.drawStack.length + other.hand.length}</b>`))
+})
+
+it("groups an opponent's deck into base cards, bought cows and unplayed objectives", () => {
+	const rng = new JavaRandom(0)
+	const game = Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions(), rng)
+	const ps = game.playerState("Two")
+	const base = { type: "JERSEY", points: 0, value: 1 }
+	const bought = { type: "HOLSTEIN", points: 1, value: 3, added: true }
+	const olderBought = { type: "TEXAS_LONGHORN", points: 6, value: 5 }
+	const objective = OBJECTIVE_CARD_TYPES.AUX_SF
+	ps.drawStack = [base, bought]
+	ps.hand = [olderBought, objective]
+	ps.discardPile = [{ ...bought }]
+	const combined = groupDeckCards(ps, "drawHand", { TEXAS_LONGHORN: 1 })
+	expect(combined.base).toEqual([base])
+	expect(combined.bought.map((c) => c.type)).toEqual(["HOLSTEIN", "TEXAS_LONGHORN"])
+	expect(combined.objectives).toEqual([objective])
+	const overall = groupDeckCards(ps, "overall", { TEXAS_LONGHORN: 1 })
+	expect(overall.bought.map((c) => c.type)).toEqual(["HOLSTEIN", "HOLSTEIN", "TEXAS_LONGHORN"])
 })
 
 it("shows card backs for a hand that arrived as public placeholders", async () => {

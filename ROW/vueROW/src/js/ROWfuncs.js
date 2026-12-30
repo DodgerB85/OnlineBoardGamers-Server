@@ -3,7 +3,7 @@
  * Mirrors the role of FCMfuncs / RNBfuncs.
  */
 import { shuffle as coreShuffle } from "./ROWcore"
-import { applyCommonHidden, applyPlayerHidden, commonHiddenLoaded, compactCommonHidden, compactPlayerHidden, compactSerializedState, compactSetupRecipe, expandGameState, expandSetupRecipe, playerHiddenLoaded, serializeGame as serializeGameImpl, deserializeGame as deserializeGameImpl } from "./ROWserialize"
+import { applyCommonHidden, applyPlayerDeck, applyPlayerHidden, commonHiddenLoaded, compactCommonHidden, compactPlayerHidden, compactSerializedState, compactSetupRecipe, expandGameState, expandSetupRecipe, playerHiddenLoaded, serializeGame as serializeGameImpl, deserializeGame as deserializeGameImpl } from "./ROWserialize"
 import { compactAction, compactHistoryActionParams, expandAction, expandHistoryAction } from "./ROWserialize"
 import { compactAdminChanges, expandAdminChanges } from "./ROWadmin"
 import * as rf from "./ROWreference"
@@ -168,6 +168,9 @@ export function importROWmodel(input, hiddenInput = null, { finished = false } =
 			if (hidden.playerName && hidden.player) applyPlayerHidden(state, hidden.playerName, decompress(hidden.player))
 			for (const [name, blob] of Object.entries(hidden.players ?? {})) {
 				if (blob) applyPlayerHidden(state, name, decompress(blob))
+			}
+			for (const [name, blob] of Object.entries(hidden.decks ?? {})) {
+				if (blob) applyPlayerDeck(state, name, decompress(blob))
 			}
 		} catch {
 			/* malformed hidden payload: keep the public state */

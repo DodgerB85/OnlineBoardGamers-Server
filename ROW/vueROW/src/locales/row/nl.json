@@ -654,7 +654,6 @@
       "body": "{action}: this reveals hidden information. You will not be able to reset the turn to before this action.",
       "confirm": "Continue"
     },
-
     "buildingInfo": {
       "label": "{building} — ambachtslieden: {craftsmen}; {hand}; punten: {points}",
       "handNone": "geen handlimiet",
@@ -711,7 +710,14 @@
       "resign": "Opgeven",
       "adminEdit": "Admin heeft de spelstatus gewijzigd:",
       "bank": "Bank",
-      "resetWholeTurn": "Hele beurt resetten"
+      "resetWholeTurn": "Hele beurt resetten",
+      "sold": "Verkocht",
+      "certificates": "Certificaten",
+      "kcBonus": "KC-wapen",
+      "transport": "Transport",
+      "income": "Inkomen",
+      "cardValue": "waarde {value}",
+      "duplicateType": "zelfde type telt één keer"
     },
     "map": {
       "removeHazard": "Gevaar verwijderen",
@@ -721,8 +727,8 @@
       "moveHere": "Hierheen verplaatsen ({cost}$)",
       "moveHereWithFees": "Hierheen verplaatsen ({cost}$; {fees})",
       "playerFee": "{fee}$ aan {player}",
-      "deliveryOption": "Certificaten: {certificates}  Inkomen: ${income}  Transport: -${transport}",
-      "cityDelivery": "Transportkosten {transport} · Netto-inkomen {net}",
+      "deliveryOption": "Certificaten: {certificates}  Inkomen: ${income}  Transport: -${transport}  Netto: ${net}",
+      "cityDelivery": "Inkomen ${income} · Transportkosten {transport} · Netto-inkomen {net}",
       "stayHere": "Hier blijven"
     },
     "playerTable": {
@@ -738,7 +744,13 @@
       "hazardTitle": "{type} ({hand}) {points} punten",
       "teepeeTitle": "{teepee}-tipi",
       "drawPileValueOrder": "Trekstapel (op waarde gesorteerd)",
-      "discardPile": "Aflegstapel"
+      "discardPile": "Aflegstapel",
+      "drawAndHand": "Trek en hand",
+      "drawAndHandTitle": "Trek en hand ({count}) — klik om te bekijken",
+      "overallDeck": "Volledig deck",
+      "deckBase": "Basisdeck",
+      "deckBought": "Gekochte koeien",
+      "deckObjectives": "Niet gespeelde doelkaarten"
     }
   },
   "row2": {

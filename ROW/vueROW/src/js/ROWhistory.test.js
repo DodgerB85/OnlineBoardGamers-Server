@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import i18n from "../i18n"
 import { actionHistoryParams, addHistory, playerIndexByName, playerNameByIndex } from "./ROWmodel"
-import { historyActionTokens, historyDeltaTokens, locationLabel, historyName, foresightArtId } from "./ROWview"
+import { historyActionTokens, historyDeltaTokens, historyShowsIncome as viewHistoryShowsIncome, locationLabel, historyName, foresightArtId } from "./ROWview"
 import { compactAction, compactHistoryActionParams, expandHistoryAction } from "./ROWfuncs"
 import { actionTargets, groupTurns, undoneIndexes } from "./ROWhistory"
 import { ActionType, JavaRandom, Unlockable, defaultOptions } from "./ROWcore"
@@ -166,6 +166,54 @@ it("collects the city a delivery history row points at", () => {
 	const city = rf.CITY_VALUES[0]
 	const targets = actionTargets(entryFor({ type: ActionType.DELIVER_TO_CITY, city, certificates: 2 }))
 	expect(targets.cities).toEqual([city])
+})
+
+it("shows the sold cards, summed value, transport cost and income of a Kansas City delivery", () => {
+	setup()
+	const cards = [
+		{ type: "TEXAS_LONGHORN", value: 5, points: 0 },
+		{ type: "HOLSTEIN", value: 3, points: 0 },
+		{ type: "GUERNSEY", value: 2, points: 0 },
+	]
+	const action = { type: ActionType.DELIVER_TO_CITY, city: "ALBUQUERQUE", certificates: 0, cattleCards: cards, soldValue: 10, transport: 5 }
+	const params = compactHistoryActionParams(action)
+	const restored = expandHistoryAction(rf.actionCode(action.type), params)
+	expect(restored.cattleCards).toEqual(cards)
+	expect(restored.soldValue).toBe(10)
+	expect(restored.transport).toBe(5)
+	const tokens = historyActionTokens(restored)
+	expect(tokens.filter((t) => t.saleCard).map((t) => [t.saleCard.type, t.value, t.counted])).toEqual([
+		["TEXAS_LONGHORN", 5, true],
+		["HOLSTEIN", 3, true],
+		["GUERNSEY", 2, true],
+	])
+	const texts = tokens.map((t) => t.text).filter(Boolean)
+	expect(texts).toContain("Sold")
+	expect(texts).toContain("= 10$")
+	expect(texts).toContain("Transport −5$")
+	expect(texts).toContain("Income +5$")
+	expect(historyDeltaTokens([5, 0], { dollars: false })).toEqual([])
+})
+
+it("counts each cattle type once and includes the KC crest bonus, certificates and net income", () => {
+	setup()
+	const action = {
+		type: ActionType.DELIVER_TO_CITY,
+		city: "KANSAS_CITY",
+		certificates: 2,
+		soldValue: 3,
+		transport: 0,
+		cattleCards: [
+			{ type: "HOLSTEIN", value: 3, points: 0 },
+			{ type: "HOLSTEIN", value: 3, points: 0 },
+			{ id: "AUX_SF" },
+		],
+	}
+	const tokens = historyActionTokens(action)
+	expect(tokens.filter((t) => t.saleCard).map((t) => [t.value, t.counted])).toEqual([[3, true], [3, false], [null, true]])
+	const texts = tokens.map((t) => t.text).filter(Boolean)
+	expect(texts).toEqual(expect.arrayContaining(["Certs +2", "KC crest +6$", "Income +11$"]))
+	expect(viewHistoryShowsIncome(action)).toBe(true)
 })
 
 it("groups history into turns and splits out system events", () => {
