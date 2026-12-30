@@ -1,8 +1,8 @@
 """Compact LBR history rows.
 
 Stored rows are oldest-first arrays [event, playerIndex, deltaSeconds, params?].
-The Rust adapter still speaks its older keyed-object shape internally, so the
-server and browser encode/decode at that boundary. Keep this codec in step with
+The Rust adapter speaks keyed-object rows internally, so the server and
+browser encode/decode at that boundary. Keep this codec in step with
 LBR/vueLBR/src/js/LBRhistory.js.
 """
 

@@ -5053,9 +5053,12 @@ def create_game_copy(request):
             return JsonResponse({"error": gettext("Only an active LBR practice game can be copied.")}, status=403)
         from LBR import rules_engine
 
-        state = gameplay.ensure_state(source_game)
-        state = {key: value for key, value in state.items() if key != "lastActionID"}
-        data = rules_engine.dump(state)
+        try:
+            state = gameplay.ensure_state(source_game)
+            state = {key: value for key, value in state.items() if key != "lastActionID"}
+            data = rules_engine.dump(state)
+        except rules_engine.EngineError as error:
+            return JsonResponse({"error": str(error)}, status=400)
         jsonData["turn"] = gameplay.round_number(state["turnNumber"], state["numSeats"])
         jsonData["phase"] = 1 if state.get("gameOver") else 0
     if not data:

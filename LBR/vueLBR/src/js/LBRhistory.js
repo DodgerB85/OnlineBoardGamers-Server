@@ -1,6 +1,6 @@
 // Compact LBR history codec. Mirrors LBR/history.py: stored rows are
-// [event, playerIndex, deltaSeconds, params?]; the Rust Wasm adapter still
-// speaks keyed objects, so the rules facade encodes/decodes at that boundary.
+// [event, playerIndex, deltaSeconds, params?]; the Rust Wasm adapter speaks
+// keyed objects internally, so the rules facade encodes/decodes at that boundary.
 import {
 	COLOURS,
 	HISTORY_ACTION_CODES,

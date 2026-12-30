@@ -3,7 +3,7 @@
 The donor engine in ``LBR/engine`` is the single rules source. The thin
 ``lbr-web`` adapter is compiled for Django as ``LBR/lbr_rules.so`` and for the
 browser as WebAssembly. History rows use the compact storage shape at this
-boundary; the adapter keeps its older keyed-object shape internally.
+boundary; the adapter keeps its keyed-object shape internally.
 """
 
 import base64
@@ -14,6 +14,7 @@ import secrets
 from django.utils.translation import gettext
 
 from Lobby.sharedFunctions.safeCompression import safe_gzip_decompress
+from LBR import LBRconstants as rfLBR
 from LBR import history as lbr_history
 
 try:
@@ -130,6 +131,129 @@ def _pack(state):
     ]
 
 
+def _invalid_position():
+    return EngineError("The saved position is not valid.")
+
+
+def _require_int(value, low=None, high=None):
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise _invalid_position()
+    if low is not None and value < low:
+        raise _invalid_position()
+    if high is not None and value > high:
+        raise _invalid_position()
+    return value
+
+
+def _require_flag(value):
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int) and value in (0, 1):
+        return bool(value)
+    raise _invalid_position()
+
+
+def _validate_history(history, num_seats):
+    if not isinstance(history, list):
+        raise _invalid_position()
+    rows = []
+    no_params = {"pass", "endTurn", "declineMonument", "leave", "rewind", "refresh"}
+    required_params = {
+        "start", "tile", "leader", "withdraw", "cat", "swap", "treasure",
+        "warOrder", "support", "monument", "war", "revolt", "evict", "kick",
+    }
+    for entry in history:
+        if not isinstance(entry, (list, tuple)) or not 3 <= len(entry) <= 4:
+            raise _invalid_position()
+        code = _require_int(entry[0])
+        event = rfLBR.HISTORY_EVENT_NAMES.get(code)
+        if event is None:
+            raise _invalid_position()
+        seat = _require_int(entry[1], -1, num_seats - 1)
+        delta = _require_int(entry[2], 0)
+        row = [code, seat, delta]
+        params = entry[3] if len(entry) == 4 else None
+        if params is None:
+            if event in required_params:
+                raise _invalid_position()
+        else:
+            if not isinstance(params, list) or event in no_params:
+                raise _invalid_position()
+            if event == "monument":
+                if len(params) != 2:
+                    raise _invalid_position()
+                _require_int(params[0], 0, CELLS - 1)
+                _require_int(params[1], 0, len(lbr_history.MONUMENT_TYPES) - 1)
+            elif event in ("tile", "leader"):
+                if len(params) < 2 or len(params) > 3:
+                    raise _invalid_position()
+                _require_int(params[0], 0, 3)
+                _require_int(params[1], 0, CELLS - 1)
+                if len(params) == 3:
+                    _require_int(params[2], 1, 2)
+            elif event == "withdraw":
+                if len(params) != 1:
+                    raise _invalid_position()
+                _require_int(params[0], 0, 3)
+            elif event == "cat":
+                if len(params) != 1:
+                    raise _invalid_position()
+                _require_int(params[0], 0, CELLS - 1)
+            elif event == "swap":
+                if len(params) != 4:
+                    raise _invalid_position()
+                for value in params:
+                    _require_int(value, 0, 255)
+            elif event == "start":
+                if not params:
+                    raise _invalid_position()
+                _require_int(params[0], 0, 4)
+                for value in params[1:]:
+                    _require_int(value, 0, 255)
+            elif event == "treasure":
+                if not 1 <= len(params) <= 2:
+                    raise _invalid_position()
+                _require_int(params[0], 0, CELLS - 1)
+                if len(params) == 2:
+                    if not isinstance(params[1], list):
+                        raise _invalid_position()
+                    for cell in params[1]:
+                        _require_int(cell, 0, CELLS - 1)
+            elif event == "warOrder":
+                if len(params) != 1:
+                    raise _invalid_position()
+                _require_int(params[0], 0, 3)
+            elif event == "support":
+                if len(params) != 2:
+                    raise _invalid_position()
+                _require_int(params[0], 0, 255)
+                _require_int(params[1], 0, 3)
+            elif event in ("war", "revolt"):
+                if len(params) not in (3, 4):
+                    raise _invalid_position()
+                _require_int(params[0], 0, 3)
+                _require_int(params[1], -1, num_seats - 1)
+                _require_int(params[2], 0, CELLS - 1)
+                if len(params) == 4:
+                    if not isinstance(params[3], list):
+                        raise _invalid_position()
+                    for cell in params[3]:
+                        _require_int(cell, 0, CELLS - 1)
+            elif event == "evict":
+                if len(params) != 3:
+                    raise _invalid_position()
+                _require_int(params[0], 0, num_seats - 1)
+                _require_int(params[1], 0, 3)
+                _require_int(params[2], 0, CELLS - 1)
+            elif event == "kick":
+                if len(params) != 1:
+                    raise _invalid_position()
+                _require_int(params[0], 0, num_seats - 1)
+            row.append(params)
+        rows.append(row)
+    return rows
+
+
 def _unpack(packed):
     if not isinstance(packed, list) or len(packed) != 30 or packed[0] != STORAGE_VERSION:
         raise EngineError("The saved position has an unsupported format.")
@@ -140,68 +264,137 @@ def _unpack(packed):
         revolt, game_over, standings, history, display_names, last_action_id, seed,
         rng, start_player,
     ) = packed
+    version = _require_int(version, 0)
+    num_seats = _require_int(num_seats, 2, 4)
+    if not isinstance(map_name, str) or map_name not in rfLBR.MAP_NAMES:
+        raise _invalid_position()
+    finish_round = _require_flag(finish_round)
+    if not isinstance(tiles, list):
+        raise _invalid_position()
     state = {
         "v": version,
-        "numSeats": int(num_seats),
-        "map": map_name or "default",
-        "finishRound": bool(finish_round),
+        "numSeats": num_seats,
+        "map": map_name,
+        "finishRound": finish_round,
         "tiles": [0] * CELLS,
         "leaders": [None] * CELLS,
         "treasures": [False] * CELLS,
         "catastrophes": [False] * CELLS,
-        "unification": int(unification),
-        "monuments": monuments or [],
-        "availableMonuments": available_monuments or [],
+        "unification": _require_int(unification, -1, CELLS - 1),
+        "monuments": [],
+        "availableMonuments": [],
         "players": [],
         "bag": {},
-        "activeSeat": int(active_seat),
-        "actionsUsed": int(actions_used),
-        "turnNumber": int(turn_number),
+        "activeSeat": _require_int(active_seat, 0, num_seats - 1),
+        "actionsUsed": _require_int(actions_used, 0, 2),
+        "turnNumber": _require_int(turn_number, 1),
         "pending": pending,
         "followUp": follow_up,
         "war": war,
         "revolt": revolt,
-        "gameOver": bool(game_over),
+        "gameOver": _require_flag(game_over),
         "standings": standings,
-        "history": history or [],
+        "history": _validate_history(history, num_seats),
     }
-    for index, value in tiles:
-        if 0 <= int(index) < CELLS:
-            state["tiles"][int(index)] = int(value)
-    for index, colour, seat in leaders:
-        if 0 <= int(index) < CELLS:
-            state["leaders"][int(index)] = {"s": int(seat), "c": colour}
-    for index in treasures:
-        if 0 <= int(index) < CELLS:
-            state["treasures"][int(index)] = True
-    for index in catastrophes:
-        if 0 <= int(index) < CELLS:
-            state["catastrophes"][int(index)] = True
-    for row in players or []:
-        if not isinstance(row, list) or len(row) < 14:
-            raise EngineError("The saved position has an invalid player entry.")
+    seen = set()
+    for item in tiles:
+        if not isinstance(item, (list, tuple)) or len(item) != 2:
+            raise _invalid_position()
+        index = _require_int(item[0], 0, CELLS - 1)
+        value = _require_int(item[1], 0, 5)
+        if index in seen:
+            raise _invalid_position()
+        seen.add(index)
+        state["tiles"][index] = value
+    if not isinstance(leaders, list):
+        raise _invalid_position()
+    seen = set()
+    for item in leaders:
+        if not isinstance(item, (list, tuple)) or len(item) != 3:
+            raise _invalid_position()
+        index = _require_int(item[0], 0, CELLS - 1)
+        colour = item[1]
+        seat = _require_int(item[2], 0, num_seats - 1)
+        if colour not in lbr_history.COLOURS or index in seen:
+            raise _invalid_position()
+        seen.add(index)
+        state["leaders"][index] = {"s": seat, "c": colour}
+    for key in ("treasures", "catastrophes"):
+        values = treasures if key == "treasures" else catastrophes
+        if not isinstance(values, list):
+            raise _invalid_position()
+        seen = set()
+        for index in values:
+            index = _require_int(index, 0, CELLS - 1)
+            if index in seen:
+                raise _invalid_position()
+            seen.add(index)
+            state[key][index] = True
+    if not isinstance(monuments, list):
+        raise _invalid_position()
+    for monument in monuments:
+        if not isinstance(monument, dict):
+            raise _invalid_position()
+        at = _require_int(monument.get("at"), 0, CELLS - 1)
+        kind = monument.get("t")
+        if kind not in lbr_history.MONUMENT_TYPES:
+            raise _invalid_position()
+        state["monuments"].append({"t": kind, "at": at})
+    if not isinstance(available_monuments, list):
+        raise _invalid_position()
+    for kind in available_monuments:
+        if kind not in lbr_history.MONUMENT_TYPES:
+            raise _invalid_position()
+        state["availableMonuments"].append(kind)
+    if not isinstance(players, list) or len(players) != num_seats:
+        raise _invalid_position()
+    for row in players:
+        if not isinstance(row, (list, tuple)) or len(row) != 14:
+            raise _invalid_position()
+        hand = {colour: _require_int(row[index], 0, 255) for index, colour in enumerate(("R", "B", "G", "K"))}
+        score = {colour: _require_int(row[4 + index], 0, 255) for index, colour in enumerate(("R", "B", "G", "K"))}
+        slots = {colour: row[10 + index] for index, colour in enumerate(("R", "B", "G", "K"))}
+        for value in slots.values():
+            if value is not None:
+                _require_int(value, 0, CELLS - 1)
         state["players"].append({
-            "hand": {colour: int(row[index] or 0) for index, colour in enumerate(("R", "B", "G", "K"))},
-            "score": {colour: int(row[4 + index] or 0) for index, colour in enumerate(("R", "B", "G", "K"))},
-            "treasures": int(row[8] or 0),
-            "catastrophes": int(row[9] or 0),
-            "leaders": {colour: row[10 + index] for index, colour in enumerate(("R", "B", "G", "K"))},
+            "hand": hand,
+            "score": score,
+            "treasures": _require_int(row[8], 0, 255),
+            "catastrophes": _require_int(row[9], 0, 255),
+            "leaders": slots,
         })
-    if not isinstance(bag, list) or len(bag) < 4:
-        raise EngineError("The saved position has an invalid bag.")
-    state["bag"] = {colour: int(bag[index] or 0) for index, colour in enumerate(("R", "B", "G", "K"))}
+    if not isinstance(bag, list) or len(bag) != 4:
+        raise _invalid_position()
+    state["bag"] = {colour: _require_int(bag[index], 0, 255) for index, colour in enumerate(("R", "B", "G", "K"))}
     if bag_count is not None:
-        state["bagCount"] = int(bag_count)
+        state["bagCount"] = _require_int(bag_count, 0)
+    if pending is not None:
+        if not isinstance(pending, dict) or not isinstance(pending.get("kind"), str):
+            raise _invalid_position()
+        _require_int(pending.get("seat"), 0, num_seats - 1)
+    if follow_up is not None and not isinstance(follow_up, (dict, list)):
+        raise _invalid_position()
+    if war is not None and not isinstance(war, dict):
+        raise _invalid_position()
+    if revolt is not None and not isinstance(revolt, dict):
+        raise _invalid_position()
+    if standings is not None and not isinstance(standings, dict):
+        raise _invalid_position()
     if display_names is not None:
+        if not isinstance(display_names, (dict, list)):
+            raise _invalid_position()
         state["displayNames"] = display_names
     if last_action_id is not None:
+        if not isinstance(last_action_id, str):
+            raise _invalid_position()
         state["lastActionID"] = last_action_id
     if seed is not None:
-        state["seed"] = seed
+        state["seed"] = _require_int(seed, 0)
     if rng is not None:
-        state["rng"] = rng
+        state["rng"] = _require_int(rng, 0)
     if start_player is not None:
-        state["startPlayer"] = start_player
+        state["startPlayer"] = _require_int(start_player, 0, num_seats - 1)
     return state
 
 

@@ -2,7 +2,7 @@
 
 For the implementation workflow, UI conventions and lessons from URR's development history, use [the add-new-game skill](add-new-game/SKILL.md). This page is the site-wiring checklist; verify specific commands and donor patterns against current code.
 
-If the game is being built with a Rust backend, follow the [Rust backend guide](rust-backend.md) alongside this checklist. FCM and RNB are the released reference implementations; LBR is an unreleased Rust-backend example whose first-pass/fixed persistence lesson is in `rust-backend.md`. LBR's accepted solo-AI exception (the browser AI policy fetches the full position; cheating in a solo game is accepted) is recorded in `SECURITY.md` and `rust-backend.md`.
+If the game is being built with a Rust backend, follow the [Rust backend guide](rust-backend.md) alongside this checklist. FCM (positional saves/rewind) and RNB (compact history and replay) are the released reference implementations; LBR is an unreleased Rust-backend example whose first-pass/fixed persistence lesson is in `rust-backend.md`. LBR's accepted solo-AI exception (the browser AI policy fetches the full position; cheating in a solo game is accepted) is recorded in `SECURITY.md` and `rust-backend.md`.
 
 Every game is one Django app named after its 3-letter game code, registered in a handful of shared lists. Use an existing simple game as your template — **`WEB`** (or `DDL`/`URR`) is the cleanest reference; `RNB` shows solo/map handling and `FCM` shows the most complex case (modules, stats). When unsure how something should look or behave in the UI, look at `FCM` first: it is the most complete game. Do not copy from unfinished games; if unsure whether a game is finished, ask the user.
 

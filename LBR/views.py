@@ -66,7 +66,7 @@ def kickout_state_data(game, presenter):
     }
 
 
-def rules_version_error_response(error):
+def engine_error_response(error):
     return JsonResponse({"error": str(error), "reload": True}, status=409)
 
 
@@ -107,7 +107,7 @@ def showLBRgame(request, game_id=1, spoilerFree=False, replayStep=1):
 
     try:
         gameplay.ensure_state(currentGame)
-    except rules_engine.RulesVersionError as error:
+    except rules_engine.EngineError as error:
         return HttpResponse(str(error), status=409, content_type="text/plain")
 
     returnData = {**result["base_data"]}
@@ -224,8 +224,8 @@ def browser_ai_data(request, game):
 def processLBRturn(request):
     try:
         return process_game_with_mutex(request, _processLBRturn, mutex_prefix="processTurn_")
-    except rules_engine.RulesVersionError as error:
-        return rules_version_error_response(error)
+    except rules_engine.EngineError as error:
+        return engine_error_response(error)
 
 
 @login_required()
@@ -968,8 +968,8 @@ def loadRewind(request, currentGame, jsonData, presenter, selected_seat=None):
 def LBRdata(request, dataType=1):
     try:
         return _LBRdata(request, dataType)
-    except rules_engine.RulesVersionError as error:
-        return rules_version_error_response(error)
+    except rules_engine.EngineError as error:
+        return engine_error_response(error)
 
 
 def _LBRdata(request, dataType=1):
@@ -1074,9 +1074,9 @@ def LBRreplayData(request):
             pov_for_user(currentGame, request.user, selected_seat),
             request.user,
         )
-    except rules_engine.RulesVersionError as error:
-        return rules_version_error_response(error)
-    except rules_engine.EngineError:
+    except rules_engine.EngineError as error:
+        if isinstance(error, rules_engine.RulesVersionError):
+            return engine_error_response(error)
         return JsonResponse({"error": gettext("Replay is not available for this game.")}, status=400)
     data["rulesVersion"] = rules_engine.RULES_VERSION
     return JsonResponse(data)

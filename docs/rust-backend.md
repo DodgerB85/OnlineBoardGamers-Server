@@ -32,13 +32,14 @@ viewer, so these client-owned rules from
   Responses still need `Cache-Control: private, no-store` (`@never_cache`).
 - **Compact client export** (`rf.EXPORT_*`, setup recipe, positional `gameData`):
   the engine deals and stores the position; the client only receives
-  projections. FCM and RNB are the released references for the compact
-  positional save shape and flat compressed rewind points. LBR (unreleased) is
+  projections. FCM is the released reference for the compact positional save
+  shape and flat compressed rewind points; RNB is the reference for compact
+  history rows and history-rebuilt replay. LBR (unreleased) is
   the server-engine example: it encodes its persisted position as a gzip+base64
   versioned positional tuple at the storage boundary, and stores rewind points
   as a flat array of those compressed strings. The engine's in-memory JSON view
   is expanded from / packed to that tuple by `LBR/rules_engine.py`; it is never
-  the persisted shape. LBR has no legacy readers because it is unreleased (reset
+  the persisted shape. LBR has no legacy stored-format readers because it is unreleased (reset
   old test games). Its first pass was broken — see the persistence lesson below.
 
 - **Replay data** (client rebuild from history, `RNBreplay.js`): the browser
@@ -60,17 +61,20 @@ Rocket Loader attributes) applies unchanged.
 ### Persistence target — released FCM/RNB references and LBR server-engine lesson
 
 Store the engine position **compactly** — not merely gzipped — keep rewind
-points bounded and flat, compress large HTTP responses, and keep readers for
-the old shapes.
+points bounded and flat, and compress large HTTP responses. Released games keep
+readers for their published shapes; alpha and beta games reset old saves instead
+(see the compatibility policy in
+[ADDING_A_NEW_GAME.md](ADDING_A_NEW_GAME.md#game-stage-and-backwards-compatibility)).
 
 **Released references:**
 
 - **FCM** is the released reference for the persisted positional shape:
-  `gameData` is gzip+base64 of a positional tuple (13 slots in a 2-player
-  save, with optional module slots appended when chosen), with sparse/default
-  trimming, legacy shape detection on import, flat compressed rewind points
-  and client-side replay. Do **not** copy FCM's history storage: it uses the
-  legacy split shape (`[tRef, [player, event, params], ...]` plus a parallel
+  `gameData` is gzip+base64 of a positional tuple (about 13 baseline slots in a
+  standard mid-game save, with optional module slots placed by their feature
+  block and game-over saves omitting turn-only/context slots), with
+  sparse/default trimming, shape detection on import, flat compressed rewind
+  points and client-side replay. Do **not** copy FCM's history storage: it uses
+  the legacy split shape (`[tRef, [player, event, params], ...]` plus a parallel
   timestamp-delta array), which this project is moving away from.
 - **RNB** is the released reference for compact history and replay:
   oldest-first rows `[event, seatIndex, deltaSeconds, params]` with numeric
@@ -130,7 +134,7 @@ payload chars, runtime expanded state, and transfer/replay response bytes.
   base64, gzip, JSON and malformed-tuple failures all reach the same
   `EngineError` path instead of escaping as `zlib.error`/HTTP 500. Test corrupt
   compressed input and an unknown tuple version.
-- **No legacy readers while alpha/beta:** check `<GAME>/.in-dev.txt` (alpha assumes no backwards compatibility for anything; beta is the same but tell the user clearly when saves/formats will break; released games keep readers, migrations and old fixtures — see [ADDING_A_NEW_GAME.md](ADDING_A_NEW_GAME.md#game-stage-and-backwards-compatibility)). LBR is alpha, so `load` accepts only the current compact tuple and rejects anything else, including unknown tuple versions. Reset or delete old test games when the shape changes instead of carrying readers.
+- **No legacy stored-format readers while alpha/beta:** check `<GAME>/.in-dev.txt` (alpha assumes no backwards compatibility for anything; beta is the same but tell the user clearly when saves/formats will break; released games keep readers, migrations and old fixtures — see [ADDING_A_NEW_GAME.md](ADDING_A_NEW_GAME.md#game-stage-and-backwards-compatibility)). LBR is alpha, so `load` accepts only the current compact tuple and rejects anything else, including unknown tuple versions. Reset or delete old test games when the shape changes instead of carrying readers. The keyed history rows accepted by the history codec are the current Rust adapter boundary, not a stored format.
 - **State:** `Game.gameData` is gzip+base64 of the compact tuple, not the
   engine view. Every server path that reads or edits it goes through
   `dump`/`load` (history append, commit/departure saves, rewind load,

@@ -130,7 +130,9 @@ projection and moves, the final standings with departed seats, AI hand
 delivery, compact positional state/rewind storage, deterministic compression,
 replay-log reconstruction from history, hidden refresh and swap draws not
 stored, corrupt and malformed compressed payloads, unknown storage versions,
-strict current-format loading, and gzip transfer responses:
+rejection of old save formats (plain JSON, old gzip JSON and 31-slot tuples),
+clean endpoint errors for corrupt saved state/rewinds, and gzip transfer
+responses:
 `manage.py test tests.test_lbr_setup tests.test_lbr_ai`. `tests.test_lbr_parity`
 applies the same position and actions through the native and Wasm bindings and
 compares the result.
