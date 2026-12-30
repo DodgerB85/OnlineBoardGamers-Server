@@ -169,11 +169,12 @@ class JCSLegacySkipTests(TestCase):
             "timeline": [[0, "done", 1], [1, "done", 2], {"kind": "rewind", "to": 1}],
         }
         state = rules_engine.load(old)
-        self.assertEqual(state["config"]["legacySkipBefore"], 1)
+        # The history also replays the rewound move, so the switch comes after it.
+        self.assertEqual(state["config"]["legacySkipBefore"], 2)
         self.assertEqual(state["log"], [[0, "done"]])
-        # A rewind clamps the switch to the new end of the log.
+        # A later rewind leaves the switch where it is.
         state["config"]["legacySkipBefore"] = 3
-        self.assertEqual(rules_engine.load(state)["config"]["legacySkipBefore"], 1)
+        self.assertEqual(rules_engine.load(state)["config"]["legacySkipBefore"], 3)
         # New games use the fixed order from the start and need no switch.
         self.assertNotIn("legacySkipBefore", rules_engine.load(rules_engine.new_state(3, "1710"))["config"])
 

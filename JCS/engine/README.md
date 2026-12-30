@@ -11,7 +11,7 @@ actions to the full state. Seeded splitmix64 RNG; the engine rolls dice and shuf
 Django uses the `python` feature (`build_native.sh` → `JCS/jcs_engine.so`; `src/python.rs`), the same
 `run`/`batch`/`history`/`replay` API as PPF: a saved game is its config plus a `[seat, action]` log.
 The config keeps the `RULES_VERSION` the game started with. Games from before it was kept have none:
-their saved log replays with Madras and China skipped, and the fixed order applies from the saved point on.
+their saved moves, rewound ones included, replay with Madras and China skipped; the fixed order applies after them.
 A batch ends at a die roll, shuffle or draw (the RNG moved), a handoff, or the end of the game.
 
 Scenarios: 1710, 1758, 1813, Long 1710. Binding transfers are explicit actions any seat may take.
