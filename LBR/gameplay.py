@@ -79,6 +79,34 @@ def shadow_display_names(game):
     return names or None
 
 
+def decode_rewind(raw):
+    """Read the flat array of compressed rewind points."""
+    if not raw:
+        return []
+    try:
+        entries = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(entries, list):
+        return []
+    return [entry for entry in entries if isinstance(entry, str) and entry]
+
+
+def decode_rewind_point(raw):
+    """Read rewindTempData, one JSON-encoded compressed point."""
+    if not raw:
+        return None
+    try:
+        entry = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    return entry if isinstance(entry, str) and entry else None
+
+
+def encode_rewind(points):
+    return json.dumps(points, separators=(",", ":")) if points else ""
+
+
 def ensure_state(game):
     """Return the private position, dealing it on the server the first time."""
     if game.gameData:
@@ -93,7 +121,7 @@ def ensure_state(game):
         finish_round,
         shadow_display_names(game),
     )
-    game.gameData = json.dumps(state, separators=(",", ":"))
+    game.gameData = rules_engine.dump(state)
     game.turn = 1
     game.phase = rfLBR.PHASE_TURN
     game.save(update_fields=["gameData", "turn", "phase"])

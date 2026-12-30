@@ -1,6 +1,6 @@
 # Adding a game with a Rust backend
 
-Use one Rust rules crate with a native Django binding and a WASM build. LBR is the first example; PPF and JCS follow it. See LBR's [Django binding](../LBR/rules_engine.py), [turn views](../LBR/views.py), and [browser rules](../LBR/vueLBR/src/js/LBRrules.js). Django owns identity, authorization, saves, and notifications. Keep move highlighting, previews, and casual AI search in the browser.
+Use one Rust rules crate with a native Django binding and a WASM build. LBR is the first Rust example (not released yet); PPF and JCS follow it. Use the released FCM game as the reference for positional saves and rewind points, and RNB for compact history and history-rebuilt replay (FCM's split history timestamps are legacy). See LBR's [Django binding](../LBR/rules_engine.py), [turn views](../LBR/views.py), and [browser rules](../LBR/vueLBR/src/js/LBRrules.js). Django owns identity, authorization, saves, and notifications. Keep move highlighting, previews, and casual AI search in the browser.
 
 - **Commit choices.** Accept a batch of actions with a position version, rules version, and retry ID. Resolve the acting seat from the saved game. Apply the batch under the game mutex, save the resulting state in one transaction, and notify after saving.
 - **Commit before showing a draw.** The server owns the seed and draws. Keep the seed, bag composition, and draw log private. End a batch on a draw or a handoff, enforce that boundary on the server, and reject rewind across a hidden reveal. Retries must preserve a committed draw. The engine knows nothing of Undo or End turn: those live in the client, which keeps the player's choices and submits them as one batch on End turn. The engine only applies a batch and reports a boundary (handoff, reveal, game end); a preview past a handoff may return its view, a preview past a reveal must not. Practice games (one human, every seat visible) may rewind past reveals.
@@ -16,7 +16,7 @@ Use one Rust rules crate with a native Django binding and a WASM build. LBR is t
 
 A Rust backend keeps the canonical position on the server and projects it per
 viewer, so these client-owned rules from
-[ADDING_A_NEW_GAME.md](ADDING_A_NEW_GAME.md) do not apply. LBR is the example:
+[ADDING_A_NEW_GAME.md](ADDING_A_NEW_GAME.md) do not apply. The unreleased server-engine example is LBR:
 
 - **History rows** use the compact `[event, playerIndex, secondsSincePrevious, params]`
   shape, with numeric event codes and positional params (`LBR/history.py` and
@@ -30,19 +30,159 @@ viewer, so these client-owned rules from
   final-reveal request and hidden-blob save permissions: the client never holds
   or sends the hidden position, so there is nothing to split or permit.
   Responses still need `Cache-Control: private, no-store` (`@never_cache`).
-- **Compact client export** (`rf.EXPORT_*`, setup recipe, gzip `gameData`): the
-  engine deals and stores the position; the client only receives projections.
+- **Compact client export** (`rf.EXPORT_*`, setup recipe, positional `gameData`):
+  the engine deals and stores the position; the client only receives
+  projections. FCM is the released reference for the compact positional save
+  shape and flat compressed rewind points; RNB is the reference for compact
+  history rows and history-rebuilt replay. LBR (unreleased) is
+  the server-engine example: it encodes its persisted position as a gzip+base64
+  versioned positional tuple at the storage boundary, and stores rewind points
+  as a flat array of those compressed strings. The engine's in-memory JSON view
+  is expanded from / packed to that tuple by `LBR/rules_engine.py`; it is never
+  the persisted shape. LBR has no legacy stored-format readers because it is unreleased (reset
+  old test games). Its first pass was broken — see the persistence lesson below.
 
 - **Replay data** (client rebuild from history, `RNBreplay.js`): the browser
   has neither the engine nor the hidden state, so the engine rebuilds instead.
   Expose an engine `replay(...)` that returns every position, projected for the
   viewer, in one pass; serve it from one POST endpoint; the client keeps the
   live game aside and steps through those positions locally, with no page load
-  per step. LBR is the reference: `LBR/gameplay.py::replay_data`,
-  `LBRreplayData` and `vueLBR/src/js/LBRreplay.js`.
+  per step. For a released client-owned reference, RNB rebuilds positions from
+  compact history in `RNBreplay.js`. For a server-owned engine, LBR is the
+  example: `LBR/gameplay.py::replay_data`, `LBRreplayData` and
+  `vueLBR/src/js/LBRreplay.js`. Decorate large JSON/HTML
+  endpoints (`show`, `data`, `replay`, turn responses) with `@gzip_page`; the
+  browser decompresses transparently and a replay response at 31 frames drops
+  from ~165 KB of response bytes to ~2.3 KB on the wire.
 
 Everything else in that guide (page shell, chat, history panel, replay UI,
 Rocket Loader attributes) applies unchanged.
+
+### Persistence target — released FCM/RNB references and LBR server-engine lesson
+
+Store the engine position **compactly** — not merely gzipped — keep rewind
+points bounded and flat, and compress large HTTP responses. Released games keep
+readers for their published shapes; alpha and beta games reset old saves instead
+(see the compatibility policy in
+[ADDING_A_NEW_GAME.md](ADDING_A_NEW_GAME.md#game-stage-and-backwards-compatibility)).
+
+**Released references:**
+
+- **FCM** is the released reference for the persisted positional shape:
+  `gameData` is gzip+base64 of a positional tuple (about 13 baseline slots in a
+  standard mid-game save, with optional module slots placed by their feature
+  block and game-over saves omitting turn-only/context slots), with
+  sparse/default trimming, shape detection on import, flat compressed rewind
+  points and client-side replay. Do **not** copy FCM's history storage: it uses
+  the legacy split shape (`[tRef, [player, event, params], ...]` plus a parallel
+  timestamp-delta array), which this project is moving away from.
+- **RNB** is the released reference for compact history and replay:
+  oldest-first rows `[event, seatIndex, deltaSeconds, params]` with numeric
+  event codes, and `RNBreplay.js` rebuilding each position from history.
+- **LBR** is not released yet. It is the server-engine storage-boundary example
+  (`LBR/rules_engine.py`, `LBR/history.py`, `LBR/gameplay.py`, `LBR/views.py`);
+  do not use it as the general UI or history donor. Its first pass is kept
+  below as a cautionary example.
+
+**What went wrong on LBR's first pass, so the next game does not repeat it**
+
+The client-owned game guide had concrete export constants, a positional tuple
+and round-trip tests; the server-engine guide only said "store compactly" and
+pointed at LBR — unreleased, and then gzipping its full in-memory engine JSON —
+as "the reference". So the only worked example demonstrated compression:
+fixed 176-slot board arrays, a duplicate `replay` action log and hidden draw
+params all survived inside the gzip payload, and every rewind point copied the
+whole expanded object. Its tests only asserted `len(stored) < len(plain_json)`,
+which passes even when nothing is compact. Treat "compressed" (gzip envelope)
+and "compact" (small persisted shape) as separate requirements: a gzip of a
+full engine object is still full-size decoded, copied into every rewind point,
+and sent across the wire and replay responses. Keep the engine/client model
+readable; put the compact codec at the storage boundary (`rules_engine.dump` /
+`load`), and measure four things separately: stored DB chars, decoded stored
+payload chars, runtime expanded state, and transfer/replay response bytes.
+
+**Server-engine shape** (`STORAGE_VERSION = 1`, 30 positional slots; see
+`_pack`/`_unpack` in `LBR/rules_engine.py` for the exact codec):
+
+```python
+# [version, v, numSeats, map, finishRound,
+#  tiles_sparse, leaders_sparse, treasures_idx, catastrophes_idx, unification,
+#  monuments, availableMonuments, players_compact, bag, bagCount, activeSeat,
+#  actionsUsed, turnNumber, pending, followUp, war, revolt, gameOver, standings,
+#  history, displayNames, lastActionID, seed, rng, startPlayer]
+#
+# sparse board (176 defaults rebuilt on load):
+#   tiles:       [[143, 1], [144, 2]]          # only non-zero cells
+#   leaders:     [[107, "K", 2]]               # [cell, colour, seat]
+#   treasures:   [30, 88]                      # true cell indexes
+#   catastrophes: [12]
+#   players:     [[2,2,0,2, 2,2,2,1, 0,0, 112,33,None,None], ...]
+#                # hand RGBK, score RGBK, treasures, catastrophes, leaders RGBK
+#   bag:         [37,27,26,22]                 # RGBK
+```
+
+- **Deterministic bytes:** `dump()` gzips the compact tuple with
+  `gzip.compress(raw, compresslevel=9, mtime=0)`. Without `mtime=0` the gzip
+  header carries the current time, so two dumps of the same state differ after
+  a second boundary. Rewind deduplication and `loadRewind` compare those
+  stored strings (`rewindData[-1] != point`, `point == gameData`), so a
+  non-deterministic dump can duplicate points or fail to skip a no-op rewind.
+  Pin this with a test that patches the clock; also assert
+  `dump(load(dump(state))) == dump(state)`.
+- **Invalid compressed saves:** `safe_gzip_decompress` raises `ValueError` for
+  bad headers, truncated input and oversized output (it wraps `zlib.error`), so
+  base64, gzip, JSON and malformed-tuple failures all reach the same
+  `EngineError` path instead of escaping as `zlib.error`/HTTP 500. Test corrupt
+  compressed input and an unknown tuple version.
+- **No legacy stored-format readers while alpha/beta:** check `<GAME>/.in-dev.txt` (alpha assumes no backwards compatibility for anything; beta is the same but tell the user clearly when saves/formats will break; released games keep readers, migrations and old fixtures — see [ADDING_A_NEW_GAME.md](ADDING_A_NEW_GAME.md#game-stage-and-backwards-compatibility)). LBR is alpha, so `load` accepts only the current compact tuple and rejects anything else, including unknown tuple versions. Reset or delete old test games when the shape changes instead of carrying readers. The keyed history rows accepted by the history codec are the current Rust adapter boundary, not a stored format.
+- **State:** `Game.gameData` is gzip+base64 of the compact tuple, not the
+  engine view. Every server path that reads or edits it goes through
+  `dump`/`load` (history append, commit/departure saves, rewind load,
+  copy-to-practice, rematch display names). Admin debug payloads decode it
+  before sending JSON to the browser.
+- **Derive duplicated engine logs from history:** the engine's private `replay`
+  action log duplicates the decision rows already in `history`. Do not persist
+  it; `_engine_state` rebuilds it from compact history rows before calling the
+  Rust engine (`history.replay_steps`). This also means every compact history
+  codec must preserve every field needed to rebuild its action (e.g. `warOrder`
+  keeps its colour parameter; `tile`/`leader` keep colour/pos, `swap` keeps its
+  tiles, `monument` keeps position/type).
+- **History:** rows stay `[event, seat, deltaSeconds, params]` compact arrays
+  and every history row the engine can derive must stay representable. Do not
+  store hidden refresh or swap draw arrays: replay regenerates draws from the
+  saved seed, projections redact them anyway, and the display history only
+  needs the `refresh` row for turn derivation. The starting hands in the first `start` row
+  stay because the engine's replay consumes them. Server-appended rows decode
+  the state, append, and re-encode; never `json.dumps` a recently dumped payload.
+- **Rewind:** `Game.rewindData` is a flat JSON array of compressed state
+  strings, capped at 20. `rewindTempData` is one JSON-encoded point. Rewind
+  still refuses to cross a hidden draw; do not keep older points there.
+  In LBR every end-of-turn hand refresh can draw from the bag, so normal games
+  often clear the stack each round; state that in any rewind UX or measurement.
+- **Transfer and replay:** decorate `showLBRgame`, `processLBRturn`, `LBRdata`
+  and `LBRreplayData` with `@gzip_page` (also keep `@never_cache` for private
+  responses). The browser's fetch transparently decodes the gzip body. Raw
+  replay JSON still holds one projected position per history row; if late games
+  push that too high, add a compact/delta replay format next. Never add
+  per-position snapshots to the persisted state.
+
+**Measured on LBR game #650 (unreleased server-engine example; 4 seats, turn 3, 31 history rows)**:
+
+| measure | first pass (gzip full engine JSON) | compact tuple |
+|---|---|---|
+| stored `gameData` | 1,320 chars | 592 chars |
+| stored payload decoded JSON | 6,443 chars | 1,079 chars |
+| runtime expanded state | 6,443 chars (incl. `replay` 1,232) | 5,121 chars (no persisted replay) |
+| stored history rows | 648 chars | 444 chars (hidden refresh draws dropped) |
+| one rewind point | ~1,320 chars | 592 chars |
+| projection payload | 4,852 raw chars | 674 gzip bytes |
+| replay response (31 frames) | 164,776 bytes | 2,316 gzip bytes |
+
+`tests/test_lbr_setup.py` pins the format with compressed-state, deterministic
+dump, corrupt and malformed-version payload rejection, compact-tuple
+round-trip, replay-log reconstruction for every decision event, hidden
+refresh/swap-draw removal, flat-rewind and gzip-transfer tests.
+`tests.test_lbr_parity` proves the native and Wasm engines still agree.
 
 Dev tool: [`tools/playtest/rust_game_fixture.py`](../tools/playtest/README.md) saves a game's `gameData` as a fixture and loads it as a new game, and PPF's `find_decision` example finds positions with a given pending decision.
 
