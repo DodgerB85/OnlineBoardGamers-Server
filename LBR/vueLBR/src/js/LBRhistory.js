@@ -1,6 +1,6 @@
 // Compact LBR history codec. Mirrors LBR/history.py: stored rows are
-// [event, playerIndex, deltaSeconds, params?]; the Rust Wasm adapter still
-// speaks keyed objects, so the rules facade encodes/decodes at that boundary.
+// [event, playerIndex, deltaSeconds, params?]; the Rust Wasm adapter speaks
+// keyed objects internally, so the rules facade encodes/decodes at that boundary.
 import {
 	COLOURS,
 	HISTORY_ACTION_CODES,
@@ -89,10 +89,8 @@ export function encodeEntry(entry, delta = 0) {
 			break;
 		}
 		case "refresh":
-			if (Array.isArray(entry.d) && entry.d.some((draw) => bag(draw).some(Boolean))) {
-				params = [];
-				for (const draw of entry.d) params.push(...bag(draw));
-			}
+			// Hidden draws come from the seeded replay; keep only the row.
+			params = null;
 			break;
 		case "tile":
 		case "leader":
@@ -106,15 +104,14 @@ export function encodeEntry(entry, delta = 0) {
 		case "cat":
 			params = [Number.isInteger(entry.p) ? entry.p : -1];
 			break;
-		case "swap": {
+		case "swap":
 			params = bag(entry.t);
-			const drawn = entry.d != null ? bag(entry.d) : [0, 0, 0, 0];
-			if (drawn.some(Boolean)) params.push(...drawn);
 			break;
-		}
+		case "warOrder":
+			params = [colourIndex(entry.c ?? "R")];
+			break;
 		case "pass":
 		case "endTurn":
-		case "warOrder":
 		case "declineMonument":
 		case "leave":
 		case "rewind":
@@ -209,12 +206,6 @@ export function decodeEntry(entry) {
 			break;
 		case "refresh":
 			row.s = -1;
-			if (Array.isArray(params) && params.length >= 4) {
-				row.d = [];
-				for (let index = 0; index + 3 < params.length; index += 4) {
-					row.d.push(bagDict(params.slice(index, index + 4)));
-				}
-			}
 			break;
 		case "tile":
 		case "leader": {
@@ -242,12 +233,15 @@ export function decodeEntry(entry) {
 			const counts = [0, 1, 2, 3].map((index) => values[index] ?? 0);
 			row.t = bagDict(counts);
 			row.n = counts.reduce((sum, value) => sum + value, 0);
-			if (values.length >= 8) row.d = bagDict(values.slice(4, 8));
+			break;
+		}
+		case "warOrder": {
+			const values = Array.isArray(params) ? params : [];
+			if (values.length) row.c = colourName(values[0]);
 			break;
 		}
 		case "pass":
 		case "endTurn":
-		case "warOrder":
 		case "declineMonument":
 		case "leave":
 		case "rewind":

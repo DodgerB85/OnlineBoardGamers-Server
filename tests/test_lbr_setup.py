@@ -1,3 +1,5 @@
+import base64
+import gzip
 import json
 import time
 from unittest.mock import patch
@@ -66,12 +68,28 @@ class LBRCreationTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         copy = Game.objects.get(pk=response.json()["newID"])
-        self.assertEqual(json.loads(copy.gameData), json.loads(source.gameData))
+        self.assertEqual(rules_engine.load(copy.gameData), rules_engine.load(source.gameData))
         self.assertEqual(copy.rewindData, "")
         self.assertEqual(
             list(copy.players.order_by("seat_order").values_list("player__username", "seat_order", "is_current")),
             list(source.players.order_by("seat_order").values_list("player__username", "seat_order", "is_current")),
         )
+
+    def test_owner_copy_of_corrupt_practice_game_returns_clean_error(self):
+        self.client.post(
+            reverse("LBR:createLBRgame"),
+            base_post(playerNumber="3", trainingGame="1", player2="One", player3="Two"),
+        )
+        source = Game.objects.get(gameCode="LBR")
+        source.gameData = base64.b64encode(b"not gzip").decode("ascii")
+        source.save(update_fields=["gameData"])
+        response = self.client.post(
+            reverse("createGameCopy"),
+            {"action": "copyGame", "gameID": source.id},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("error", response.json())
 
     def test_invited_game_waits_with_three_seats(self):
         response = self.client.post(
@@ -119,7 +137,7 @@ class LBRCreationTests(TestCase):
             {"creator", "SHADOW", "SHADOW_2"},
         )
         self.assertIn(rf.SO_TRAINING_GAME, json.loads(created.startingOptions))
-        state = json.loads(created.gameData)
+        state = rules_engine.load(created.gameData)
         self.assertEqual(state["numSeats"], 3)
         self.assertEqual(state["displayNames"]["SHADOW"], "One")
         self.assertFalse(created.players.get(player=self.creator).notes)
@@ -141,7 +159,7 @@ class LBRCreationTests(TestCase):
         options = json.loads(Game.objects.get(gameCode="LBR").startingOptions)
         self.assertIn("map:the-fork", options)
         self.assertIn("finishRound", options)
-        state = json.loads(Game.objects.get(gameCode="LBR").gameData)
+        state = rules_engine.load(Game.objects.get(gameCode="LBR").gameData)
         self.assertEqual(state["map"], "the-fork")
         self.assertTrue(state["finishRound"])
 
@@ -264,12 +282,12 @@ class LBRTrainingMoveTests(TestCase):
         self.assertFalse(self.game.players.filter(winner=True).exists())
 
     def test_the_creator_acts_for_the_current_hotseat(self):
-        state = json.loads(self.game.gameData)
+        state = rules_engine.load(self.game.gameData)
         current = (state["activeSeat"] + 1) % state["numSeats"]
         state["activeSeat"] = current
         state["pending"] = None
         state["actionsUsed"] = 0
-        self.game.gameData = json.dumps(state, separators=(",", ":"))
+        self.game.gameData = rules_engine.dump(state)
         self.game.players.update(is_current=False)
         self.game.players.filter(seat_order=current).update(is_current=True)
         self.game.save()
@@ -288,12 +306,12 @@ class LBRTrainingMoveTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.game.refresh_from_db()
-        saved = json.loads(self.game.gameData)
+        saved = rules_engine.load(self.game.gameData)
         self.assertEqual(saved["actionsUsed"], 1)
         self.assertEqual(saved["activeSeat"], current)
 
     def test_the_creator_can_rewind_a_practice_game_past_a_draw(self):
-        state = json.loads(self.game.gameData)
+        state = rules_engine.load(self.game.gameData)
         current = state["activeSeat"]
         hand = state["players"][current]["hand"]
         colour = next(name for name in "RBGK" if hand[name] > 0)
@@ -326,7 +344,7 @@ class LBRTrainingMoveTests(TestCase):
         self.assertEqual(rewound.status_code, 200)
         self.assertNotIn("errorMessage", rewound.json())
         self.game.refresh_from_db()
-        self.assertEqual(json.loads(self.game.gameData)["players"][current]["hand"], hand)
+        self.assertEqual(rules_engine.load(self.game.gameData)["players"][current]["hand"], hand)
 
 
 @override_settings(GAMES_IN_DEV=set(), SHOW_IN_DEV_GAME_TO=set())
@@ -356,14 +374,14 @@ class LBRTurnTests(TestCase):
         self.game.refresh_from_db()
         self.client.force_login(self.creator)
         self.seat_names = list(self.game.players.order_by("seat_order").values_list("player__username", flat=True))
-        self.state = json.loads(self.game.gameData)
+        self.state = rules_engine.load(self.game.gameData)
         # Seat 0 is the current player after startGame.
         self.seat = 0
 
     def act_as(self, seat):
         self.client.force_login(User.objects.get(username=self.seat_names[seat]))
         self.game.refresh_from_db()
-        self.state = json.loads(self.game.gameData)
+        self.state = rules_engine.load(self.game.gameData)
 
     def payload(self, actions, **overrides):
         self.game.refresh_from_db()
@@ -456,13 +474,13 @@ class LBRTurnTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.game.refresh_from_db()
-        self.assertEqual(json.loads(self.game.gameData)["actionsUsed"], 1)
+        self.assertEqual(rules_engine.load(self.game.gameData)["actionsUsed"], 1)
 
     def test_admin_show_page_exposes_raw_db_state_for_console_debug(self):
         User.objects.create_user(username="admin", password="pw")
         self.client.force_login(User.objects.get(username="admin"))
         response = self.client.get(reverse("LBR:showLBRgame", args=[self.game.id]))
-        self.assertEqual(response.context["debugDBGameData"], self.game.gameData)
+        self.assertEqual(json.loads(response.context["debugDBGameData"]), rules_engine.load(self.game.gameData))
         self.assertContains(response, "initData.debugDBGameData")
 
         self.client.force_login(self.creator)
@@ -501,7 +519,7 @@ class LBRTurnTests(TestCase):
         response = self.submit([{"type": "pass"}, {"type": "pass"}])
         self.assertEqual(response.status_code, 200)
         self.game.refresh_from_db()
-        state = json.loads(self.game.gameData)
+        state = rules_engine.load(self.game.gameData)
         self.assertEqual(state["actionsUsed"], 0)
         self.assertEqual(state["activeSeat"], (self.seat + 1) % 2)
         self.assertEqual(self.game.turn, 1)
@@ -514,7 +532,7 @@ class LBRTurnTests(TestCase):
         # The previous private position is the rewind point.
         rewind = json.loads(self.game.rewindData)
         self.assertEqual(len(rewind), 1)
-        self.assertEqual(json.loads(rewind[-1][0])["actionsUsed"], 0)
+        self.assertEqual(rules_engine.load(rewind[-1])["actionsUsed"], 0)
 
         self.act_as((self.seat + 1) % 2)
         response = self.submit([{"type": "pass"}, {"type": "pass"}])
@@ -543,6 +561,151 @@ class LBRTurnTests(TestCase):
         self.assertEqual(replay["positions"][0]["turnNumber"], 1)
         self.assertEqual(replay["positions"][-1]["turnNumber"], 2)
 
+    def test_saved_state_and_rewind_points_are_compressed_flat_strings(self):
+        self.act_as(self.seat)
+        response = self.submit([{"type": "pass"}, {"type": "pass"}])
+        self.assertEqual(response.status_code, 200)
+        self.game.refresh_from_db()
+        self.assertFalse(self.game.gameData.lstrip().startswith("{"))
+        state = rules_engine.load(self.game.gameData)
+        self.assertEqual(state["activeSeat"], (self.seat + 1) % 2)
+        rewind = json.loads(self.game.rewindData)
+        self.assertEqual(len(rewind), 1)
+        self.assertIsInstance(rewind[-1], str)
+        self.assertFalse(rewind[-1].lstrip().startswith("{"))
+        self.assertEqual(rules_engine.load(rewind[-1])["actionsUsed"], 0)
+
+    def test_saved_state_is_a_compact_positional_tuple(self):
+        self.act_as(self.seat)
+        self.assertEqual(self.submit([{"type": "pass"}, {"type": "pass"}]).status_code, 200)
+        self.game.refresh_from_db()
+        raw = json.loads(gzip.decompress(base64.b64decode(self.game.gameData)))
+        self.assertIsInstance(raw, list)
+        self.assertEqual(raw[0], rules_engine.STORAGE_VERSION)
+        self.assertEqual(len(raw), 30)
+        state = rules_engine.load(self.game.gameData)
+        serialized = json.dumps(raw, separators=(",", ":"))
+        self.assertLess(len(serialized), 2000)
+        self.assertLess(len(serialized), len(json.dumps(state, separators=(",", ":"))))
+        for slot in (5, 6, 7, 8):
+            self.assertLess(len(json.dumps(raw[slot], separators=(",", ":"))), 176)
+        self.assertTrue(all(isinstance(row, list) and len(row) <= 4 for row in raw[24]))
+        for row in raw[24]:
+            if row and row[0] == rfLBR.HIST_REFRESH:
+                self.assertEqual(len(row), 3)
+        self.assertEqual(rules_engine.dump(state), self.game.gameData)
+        rewind = json.loads(self.game.rewindData)
+        self.assertTrue(rewind)
+        rewind_raw = json.loads(gzip.decompress(base64.b64decode(rewind[-1])))
+        self.assertIsInstance(rewind_raw, list)
+        self.assertEqual(rules_engine.dump(rules_engine.load(rewind[-1])), rewind[-1])
+
+    def test_replay_log_is_rebuilt_from_compact_history(self):
+        state = rules_engine.new_state(2, "default", False)
+        for _ in range(4):
+            state = rules_engine.apply_actions(state, state["activeSeat"], [{"type": "pass"}])
+        self.assertEqual(lbr_history.replay_steps(state["history"]), state["replay"])
+        compact = rules_engine.load(rules_engine.dump(state))
+        self.assertNotIn("replay", compact)
+        self.assertEqual(rules_engine.dump(compact), rules_engine.dump(state))
+
+    def test_gzip_transfer_compresses_projection_and_replay(self):
+        self.act_as(self.seat)
+        self.assertEqual(self.submit([{"type": "pass"}, {"type": "pass"}]).status_code, 200)
+        for name, url, payload in (
+            ("LBRreplayData", reverse("LBR:LBRreplayData"), {"gameID": self.game.id}),
+            ("LBRdata", reverse("LBR:LBRdata", args=[1]), {"gameID": self.game.id}),
+        ):
+            with self.subTest(endpoint=name):
+                uncompressed = self.client.post(url, payload, content_type="application/json")
+                compressed = self.client.post(
+                    url, payload, content_type="application/json", HTTP_ACCEPT_ENCODING="gzip",
+                )
+                self.assertEqual(compressed["Content-Encoding"], "gzip")
+                self.assertLess(len(compressed.content), len(uncompressed.content))
+                self.assertEqual(json.loads(gzip.decompress(compressed.content)), uncompressed.json())
+                self.assertIn("private", compressed["Cache-Control"])
+                self.assertIn("no-store", compressed["Cache-Control"])
+        show = self.client.get(
+            reverse("LBR:showLBRgame", args=[self.game.id]), HTTP_ACCEPT_ENCODING="gzip",
+        )
+        self.assertEqual(show["Content-Encoding"], "gzip")
+        self.assertIn("private", show["Cache-Control"])
+        self.assertIn("no-store", show["Cache-Control"])
+
+    def test_dump_is_deterministic_for_the_same_state(self):
+        state = {"v": rules_engine.RULES_VERSION, "history": []}
+        with patch("gzip.time.time", return_value=100):
+            first = rules_engine.dump(state)
+        with patch("gzip.time.time", return_value=200):
+            second = rules_engine.dump(state)
+        self.assertEqual(first, second)
+
+    def test_corrupt_compressed_state_raises_engine_error(self):
+        corrupt = base64.b64encode(b"not gzip data").decode("ascii")
+        with self.assertRaises(rules_engine.EngineError):
+            rules_engine.load(corrupt)
+
+    def test_malformed_compact_state_raises_engine_error(self):
+        state = rules_engine._pack(rules_engine.new_state(2, "default", False))
+
+        def stored(payload):
+            return base64.b64encode(gzip.compress(json.dumps(payload).encode("utf-8"), mtime=0)).decode("ascii")
+
+        overflow = list(state)
+        overflow[2] = float("inf")
+        bad_player = list(state)
+        bad_player[12] = [["bad"]]
+        bad_history = list(state)
+        bad_history[24] = "oops"
+        bad_tile = list(state)
+        bad_tile[5] = [["12"]]
+        bad_tile_range = list(state)
+        bad_tile_range[5] = [[999, 1]]
+        bad_leader = list(state)
+        bad_leader[6] = [[1, "Z", 0]]
+        bad_monument = list(state)
+        bad_monument[24] = [[rfLBR.HISTORY_ACTION_CODES["monument"], 0, 0, [33, 99]]]
+        for payload in (
+            state[:-1],
+            overflow,
+            bad_player,
+            bad_history,
+            bad_tile,
+            bad_tile_range,
+            bad_leader,
+            bad_monument,
+            ["wrong-version"] + state[1:],
+        ):
+            with self.subTest(payload=str(payload)[:80]):
+                with self.assertRaises(rules_engine.EngineError):
+                    rules_engine.load(stored(payload))
+        for invalid in (
+            base64.b64encode(b"not json").decode("ascii"),
+            base64.b64encode(gzip.compress(b"not json", mtime=0)).decode("ascii"),
+            base64.b64encode(gzip.compress(b"[]", mtime=0)[:-4]).decode("ascii"),
+        ):
+            with self.assertRaises(rules_engine.EngineError):
+                rules_engine.load(invalid)
+
+    def test_old_save_formats_are_rejected(self):
+        state = rules_engine.new_state(2, "default", False)
+        plain = json.dumps(state, separators=(",", ":"))
+        old_gzip_json = base64.b64encode(gzip.compress(plain.encode("utf-8"), mtime=0)).decode("ascii")
+        old_tuple = base64.b64encode(
+            gzip.compress(json.dumps(rules_engine._pack(state) + [None]).encode("utf-8"), mtime=0)
+        ).decode("ascii")
+        for payload in (plain, old_gzip_json, old_tuple):
+            with self.subTest(payload=payload[:40]):
+                with self.assertRaises(rules_engine.EngineError):
+                    rules_engine.load(payload)
+
+    def test_unknown_compact_storage_version_raises_engine_error(self):
+        packed = [999] + [None] * 29
+        stored = base64.b64encode(gzip.compress(json.dumps(packed).encode("utf-8"), mtime=0)).decode("ascii")
+        with self.assertRaises(rules_engine.EngineError):
+            rules_engine.load(stored)
+
     def test_stale_move_is_rejected_without_changing_the_game(self):
         self.act_as(self.seat)
         before = self.game.gameData
@@ -552,12 +715,53 @@ class LBRTurnTests(TestCase):
         self.game.refresh_from_db()
         self.assertEqual(self.game.gameData, before)
 
+    def test_corrupt_saved_state_returns_clean_endpoint_errors(self):
+        self.act_as(self.seat)
+        self.game.gameData = base64.b64encode(b"not gzip").decode("ascii")
+        self.game.save(update_fields=["gameData"])
+        show = self.client.get(reverse("LBR:showLBRgame", args=[self.game.id]))
+        self.assertEqual(show.status_code, 409)
+        self.assertIn(b"not valid", show.content.lower())
+        data = self.client.post(
+            reverse("LBR:LBRdata", args=[1]), {"gameID": self.game.id}, content_type="application/json",
+        )
+        self.assertEqual(data.status_code, 409)
+        self.assertIn("error", data.json())
+        turn = self.client.post(
+            reverse("LBR:processLBRturn"),
+            self.payload([{"type": "pass"}]),
+            content_type="application/json",
+        )
+        self.assertEqual(turn.status_code, 409)
+        self.assertIn("error", turn.json())
+        replay = self.client.post(
+            reverse("LBR:LBRreplayData"), {"gameID": self.game.id}, content_type="application/json",
+        )
+        self.assertEqual(replay.status_code, 400)
+        self.assertIn("error", replay.json())
+
+    def test_corrupt_rewind_point_returns_clean_error(self):
+        self.act_as(self.seat)
+        self.game.rewindData = json.dumps(["not-a-valid-save"])
+        self.game.save(update_fields=["rewindData"])
+        response = self.client.post(
+            reverse("LBR:processLBRturn"),
+            {
+                "action": "loadRewind",
+                "gameID": self.game.id,
+                "latestUpdate": self.game.latestUpdate,
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("error", response.json())
+
     def test_non_player_cannot_move(self):
         self.client.force_login(User.objects.get(username="outsider"))
         response = self.submit([{"type": "pass"}])
         self.assertEqual(response.status_code, 403)
         self.game.refresh_from_db()
-        self.assertFalse(json.loads(self.game.gameData).get("lastActionID"))
+        self.assertFalse(rules_engine.load(self.game.gameData).get("lastActionID"))
 
     def test_wrong_rules_version_asks_for_a_reload(self):
         self.act_as(self.seat)
@@ -591,7 +795,7 @@ class LBRTurnTests(TestCase):
         response = self.submit([action, {"type": "pass"}])
         self.assertEqual(response.status_code, 400)
         self.game.refresh_from_db()
-        self.assertEqual(json.loads(self.game.gameData), self.state)
+        self.assertEqual(rules_engine.load(self.game.gameData), self.state)
 
         before_swap = self.game.gameData
         payload = self.payload([action], actionID="swap-action")
@@ -610,13 +814,13 @@ class LBRTurnTests(TestCase):
         swap_code = rfLBR.HISTORY_ACTION_CODES["swap"]
         projected_swap = next(entry for entry in reversed(projected_history) if entry[0] == swap_code)
         self.assertEqual(len(projected_swap[3]), 4)
-        stored_history = json.loads(committed)["history"]
+        stored_history = rules_engine.load(committed)["history"]
         stored_swap = next(entry for entry in reversed(stored_history) if entry[0] == swap_code)
-        self.assertEqual(len(stored_swap[3]), 8)
+        self.assertEqual(len(stored_swap[3]), 4)
         self.assertEqual(self.game.rewindData, "")
 
         # A rewind point from before this change cannot cross the draw either.
-        self.game.rewindData = json.dumps([[before_swap]])
+        self.game.rewindData = json.dumps([before_swap])
         self.game.save(update_fields=["rewindData"])
         rewind = self.submit([], action="loadRewind")
         self.assertIn("errorMessage", rewind.json())
@@ -677,10 +881,10 @@ class LBRTurnTests(TestCase):
                 self.assertEqual(actor.is_kicked, action == "kickout")
                 self.assertEqual(json.loads(response.json()["aiSeats"]), [])
                 self.assertEqual(response.json()["missingPlayers"], [actor.player.username])
-                history = lbr_history.decode_history(json.loads(game.gameData)["history"])
+                history = lbr_history.decode_history(rules_engine.load(game.gameData)["history"])
                 self.assertTrue(any(entry["a"] == ("leave" if action == "resign" else "kick") and entry["s"] == actor.seat_order for entry in history))
                 self.assertEqual(game.rewindData, "")
-                state = json.loads(game.gameData)
+                state = rules_engine.load(game.gameData)
                 self.assertNotEqual(state["activeSeat"], actor.seat_order)
                 self.assertIn(state["activeSeat"], [gp.seat_order for gp in remaining])
                 current = list(game.players.filter(is_current=True))
@@ -711,7 +915,7 @@ class LBRTurnTests(TestCase):
         self.assertEqual(self.game.gameStatus, "FINISHED")
         winners = list(self.game.players.filter(winner=True).values_list("player__username", flat=True))
         self.assertEqual(winners, ["other"])
-        state = json.loads(self.game.gameData)
+        state = rules_engine.load(self.game.gameData)
         self.assertTrue(state["gameOver"])
         self.assertEqual(
             [row["seat"] for row in state["standings"]["rows"]],
@@ -754,7 +958,7 @@ class LBRTurnTests(TestCase):
     def test_kickout_marks_the_overdue_current_player_missing(self):
         self.game.kickoutDuration = 10
         self.game.latestUpdate = str(int(time.time() * 1000) - 20 * 60 * 1000)
-        self.game.rewindData = "[[\"old\"]]"
+        self.game.rewindData = '[\"old\"]'
         self.game.save()
         target = self.seat_names[0]
         voter = self.seat_names[1]
@@ -869,13 +1073,13 @@ class LBRTurnTests(TestCase):
         self.assertFalse(response.json()["latest"])
         self.assertTrue(response.json()["finishedGame"])
         self.game.refresh_from_db()
-        finished = json.loads(self.game.gameData)
+        finished = rules_engine.load(self.game.gameData)
         departed_seat = self.game.players.get(player=self.creator).seat_order
         self.assertEqual(finished["standings"]["rows"][-1]["seat"], departed_seat)
         self.assertNotIn(departed_seat, finished["standings"]["winners"])
 
     def test_pass_kickout_skips_the_timed_out_turn(self):
-        state = json.loads(self.game.gameData)
+        state = rules_engine.load(self.game.gameData)
         actor_seat = state["activeSeat"]
         other_gp = self.game.players.exclude(seat_order=actor_seat).select_related("player").get()
         self.game.kickoutDuration = 10
@@ -896,12 +1100,12 @@ class LBRTurnTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.game.refresh_from_db()
         self.assertEqual(self.game.gameStatus, "ACTIVE")
-        self.assertEqual(json.loads(self.game.gameData)["activeSeat"], other_gp.seat_order)
+        self.assertEqual(rules_engine.load(self.game.gameData)["activeSeat"], other_gp.seat_order)
         self.assertEqual(response.json()["kickoutRequired"], 0)
-        self.assertIn(rfLBR.HISTORY_ACTION_CODES["pass"], [entry[0] for entry in json.loads(self.game.gameData)["history"]])
+        self.assertIn(rfLBR.HISTORY_ACTION_CODES["pass"], [entry[0] for entry in rules_engine.load(self.game.gameData)["history"]])
 
     def test_spectator_cannot_pass_a_timed_out_turn(self):
-        state = json.loads(self.game.gameData)
+        state = rules_engine.load(self.game.gameData)
         actor_seat = state["activeSeat"]
         self.game.kickoutDuration = 10
         self.game.latestUpdate = str(int(time.time() * 1000) - 20 * 60 * 1000)
@@ -925,17 +1129,17 @@ class LBRTurnTests(TestCase):
         self.game.refresh_from_db()
         self.assertEqual(self.game.gameData, before)
         self.assertEqual(self.game.latestUpdate, latest_update)
-        self.assertEqual(json.loads(self.game.gameData)["activeSeat"], actor_seat)
+        self.assertEqual(rules_engine.load(self.game.gameData)["activeSeat"], actor_seat)
 
     def test_all_departed_finish_still_has_a_winner(self):
-        state = rules_engine.finish(json.loads(self.game.gameData), "lastPlayer")
+        state = rules_engine.finish(rules_engine.load(self.game.gameData), "lastPlayer")
         self.game.players.update(is_missing=True, is_kicked=True)
         standings = gameplay.final_standings(state, self.game)
         self.assertTrue(standings["winners"])
 
         state["standings"] = standings
         self.game.gameStatus = "FINISHED"
-        self.game.gameData = json.dumps(state, separators=(",", ":"))
+        self.game.gameData = rules_engine.dump(state)
         self.game.save(update_fields=["gameStatus", "gameData"])
         projected = json.loads(gameplay.projection(self.game, self.seat, self.creator))
         self.assertTrue(projected["standings"]["winners"])
@@ -943,21 +1147,21 @@ class LBRTurnTests(TestCase):
     def test_a_rules_finish_saves_standings_and_marks_winners(self):
         self.act_as(self.seat)
         self.game.refresh_from_db()
-        state = json.loads(self.game.gameData)
+        state = rules_engine.load(self.game.gameData)
         state["treasures"] = [False] * 176
         state["treasures"][0] = True
         state["treasures"][1] = True
         state["activeSeat"] = self.seat
         state["pending"] = None
         state["actionsUsed"] = 1
-        self.game.gameData = json.dumps(state, separators=(",", ":"))
+        self.game.gameData = rules_engine.dump(state)
         self.game.save()
 
         response = self.submit([{"type": "endTurn"}])
         self.assertEqual(response.status_code, 200)
         self.game.refresh_from_db()
         self.assertEqual(self.game.gameStatus, "FINISHED")
-        finished = json.loads(self.game.gameData)
+        finished = rules_engine.load(self.game.gameData)
         self.assertTrue(finished["gameOver"])
         self.assertEqual(len(finished["standings"]["rows"]), 2)
         winners = set(finished["standings"]["winners"])
@@ -969,7 +1173,7 @@ class LBRTurnTests(TestCase):
         self.act_as(self.seat)
         self.assertEqual(self.submit([{"type": "pass"}]).status_code, 200)
         self.game.refresh_from_db()
-        current = json.loads(self.game.gameData)
+        current = rules_engine.load(self.game.gameData)
         self.assertEqual(current["actionsUsed"], 1)
         self.assertTrue(self.game.rewindData)
 
@@ -987,7 +1191,7 @@ class LBRTurnTests(TestCase):
         for key in ("secondsToNextKickout", "kickoutRequired", "KickoutFlexiDataArray", "kickoutVotesData", "kickoutVoteThreshold"):
             self.assertIn(key, body)
         self.game.refresh_from_db()
-        rewound = json.loads(self.game.gameData)
+        rewound = rules_engine.load(self.game.gameData)
         self.assertEqual(rewound["actionsUsed"], 0)
         self.assertEqual(self.game.turn, 1)
         self.assertEqual(rewound["history"][-1][0], rfLBR.HIST_REWIND)
@@ -1074,9 +1278,9 @@ class LBRTurnTests(TestCase):
 
     def test_rewind_point_with_old_rules_version_is_rejected(self):
         self.game.refresh_from_db()
-        old = json.loads(self.game.gameData)
+        old = rules_engine.load(self.game.gameData)
         old["v"] = rules_engine.RULES_VERSION - 1
-        self.game.rewindData = json.dumps([[json.dumps(old, separators=(",", ":"))]])
+        self.game.rewindData = json.dumps([rules_engine.dump(old)])
         self.game.save(update_fields=["rewindData"])
         self.act_as(self.seat)
         response = self.client.post(
@@ -1089,9 +1293,9 @@ class LBRTurnTests(TestCase):
 
     def test_saved_rules_version_mismatch_is_rejected_by_endpoints(self):
         self.game.refresh_from_db()
-        state = json.loads(self.game.gameData)
+        state = rules_engine.load(self.game.gameData)
         state["v"] = rules_engine.RULES_VERSION + 1
-        self.game.gameData = json.dumps(state, separators=(",", ":"))
+        self.game.gameData = rules_engine.dump(state)
         self.game.save(update_fields=["gameData"])
         self.act_as(self.seat)
 
@@ -1135,7 +1339,7 @@ class LBRTurnTests(TestCase):
             )
         self.assertEqual(response.status_code, 200)
         self.game.refresh_from_db()
-        state = json.loads(self.game.gameData)
+        state = rules_engine.load(self.game.gameData)
         expected = [row["seat"] for row in state["standings"]["rows"]]
         passed = end_game.call_args.args[3]
         self.assertEqual(passed, expected)
@@ -1257,13 +1461,21 @@ class LBRSiteWiringTests(TestCase):
         self.assertEqual(rows, [
             [rfLBR.HIST_START, -1, 0, [2, 2, 3, 0, 1, 1, 1, 2, 2]],
             [rfLBR.HISTORY_ACTION_CODES["tile"], 0, 0, [2, 7]],
-            [rfLBR.HISTORY_ACTION_CODES["swap"], 0, 0, [1, 0, 1, 0, 2, 0, 0, 0]],
-            [rfLBR.HIST_REFRESH, -1, 0, [1, 0, 0, 0, 0, 0, 0, 0]],
+            [rfLBR.HISTORY_ACTION_CODES["swap"], 0, 0, [1, 0, 1, 0]],
+            [rfLBR.HIST_REFRESH, -1, 0],
         ])
         decoded = lbr_history.decode_history(rows)
         self.assertEqual(decoded[0]["h"], [{"R": 2, "B": 3, "G": 0, "K": 1}, {"R": 1, "B": 1, "G": 2, "K": 2}])
         self.assertEqual((decoded[1]["c"], decoded[1]["p"]), ("G", 7))
-        self.assertEqual(decoded[2]["d"], {"R": 2, "B": 0, "G": 0, "K": 0})
+        self.assertNotIn("d", decoded[2])
+        self.assertNotIn("d", decoded[3])
+        war_order = lbr_history.encode_history([{"s": 1, "a": "warOrder", "c": "K"}])
+        self.assertEqual(war_order, [[rfLBR.HISTORY_ACTION_CODES["warOrder"], 1, 0, [3]]])
+        self.assertEqual(lbr_history.decode_entry(war_order[0])["c"], "K")
+        self.assertEqual(
+            lbr_history.replay_steps(war_order),
+            [{"seat": 1, "action": {"type": "warOrder", "colour": "K"}}],
+        )
         projected = lbr_history.encode_history([
             {**row, "h": None, "d": None} if index == 0 else {key: value for key, value in row.items() if key != "d"}
             for index, row in enumerate(decoded)
@@ -1285,13 +1497,50 @@ class LBRSiteWiringTests(TestCase):
         ]
         self.assertEqual(lbr_history.derive_turns(history, 2), [1, 1, 1, 1, 2, 2, 2, 2])
 
-    def test_projection_redacts_hidden_refresh_draws(self):
+    def test_replay_steps_cover_every_decision_event(self):
+        codes = rfLBR.HISTORY_ACTION_CODES
+        history = [
+            [codes["tile"], 0, 0, [2, 7]],
+            [codes["leader"], 0, 0, [1, 9]],
+            [codes["withdraw"], 0, 0, [0]],
+            [codes["cat"], 0, 0, [12]],
+            [codes["swap"], 0, 0, [1, 0, 1, 0]],
+            [codes["pass"], 1, 0],
+            [codes["endTurn"], 1, 0],
+            [codes["treasure"], 0, 0, [5]],
+            [codes["warOrder"], 1, 0, [3]],
+            [codes["support"], 1, 0, [2, 0]],
+            [codes["monument"], 0, 0, [33, 1]],
+            [codes["declineMonument"], 0, 0],
+        ]
+        self.assertEqual(
+            lbr_history.replay_steps(history),
+            [
+                {"seat": 0, "action": {"type": "placeTile", "colour": "G", "pos": 7}},
+                {"seat": 0, "action": {"type": "placeLeader", "colour": "B", "pos": 9}},
+                {"seat": 0, "action": {"type": "withdrawLeader", "colour": "R"}},
+                {"seat": 0, "action": {"type": "catastrophe", "pos": 12}},
+                {"seat": 0, "action": {"type": "swap", "tiles": {"R": 1, "B": 0, "G": 1, "K": 0}}},
+                {"seat": 1, "action": {"type": "pass"}},
+                {"seat": 1, "action": {"type": "endTurn"}},
+                {"seat": 0, "action": {"type": "treasure", "keep": 5}},
+                {"seat": 1, "action": {"type": "warOrder", "colour": "K"}},
+                {"seat": 1, "action": {"type": "support", "count": 2}},
+                {"seat": 0, "action": {"type": "monument", "build": {"at": 33, "type": "KG"}}},
+                {"seat": 0, "action": {"type": "monument", "build": None}},
+            ],
+        )
+
+    def test_hidden_refresh_draws_are_not_stored_in_history(self):
         state = rules_engine.new_state(2, "default", False)
         seat = state["activeSeat"]
         state["players"][seat]["hand"] = {"R": 0, "B": 0, "G": 0, "K": 0}
         played = rules_engine.apply_actions(state, seat, [{"type": "pass"}, {"type": "pass"}])
         refresh = next(row for row in reversed(played["history"]) if row[0] == rfLBR.HIST_REFRESH)
-        self.assertEqual(len(refresh), 4)
+        self.assertEqual(refresh, [rfLBR.HIST_REFRESH, -1, 0])
+        saved = rules_engine.load(rules_engine.dump(played))
+        refresh = next(row for row in reversed(saved["history"]) if row[0] == rfLBR.HIST_REFRESH)
+        self.assertEqual(refresh, [rfLBR.HIST_REFRESH, -1, 0])
         projected = rules_engine.project(played, 0, (), False)
         projected_refresh = next(row for row in reversed(projected["history"]) if row[0] == rfLBR.HIST_REFRESH)
         self.assertEqual(projected_refresh, [rfLBR.HIST_REFRESH, -1, 0])
@@ -1299,17 +1548,15 @@ class LBRSiteWiringTests(TestCase):
     def test_history_event_is_appended_to_the_saved_state(self):
         from LBR.views import append_history_event
 
-        game = Game(turn=2, created="999000", gameData=json.dumps({
-            "history": [{"s": -1, "a": "start", "n": 2}], "turnNumber": 3, "v": 1,
-        }))
+        state = rules_engine.new_state(2, "default", False)
+        state["turnNumber"] = 3
+        game = Game(turn=2, created="999000", gameData=rules_engine.dump(state))
         with patch("LBR.history.time.time", return_value=1000):
             append_history_event(game, {"s": 0, "a": "kick", "b": 1})
-        saved = json.loads(game.gameData)
-        self.assertEqual(saved["history"], [
-            [rfLBR.HIST_START, -1, 0, [2]],
-            [rfLBR.HIST_KICK, 0, 1, [1]],
-        ])
-        self.assertEqual(saved["v"], 1)
+        saved = rules_engine.load(game.gameData)
+        self.assertEqual(saved["history"][:-1], state["history"])
+        self.assertEqual(saved["history"][-1], [rfLBR.HIST_KICK, 0, 1, [1]])
+        self.assertEqual(saved["v"], rules_engine.RULES_VERSION)
 
     @override_settings(GAMES_IN_DEV={"LBR"}, SHOW_IN_DEV_GAME_TO={"dev"})
     def test_help_and_creation_work_by_link_while_the_game_is_unreleased(self):
@@ -1355,13 +1602,13 @@ class LBRSiteWiringTests(TestCase):
 
         # The creator can take their turn like in any other game.
         seat = game.players.get(player__username="outsider").seat_order
-        state = json.loads(game.gameData)
+        state = rules_engine.load(game.gameData)
         state["activeSeat"] = seat
         state["pending"] = None
         state["actionsUsed"] = 0
         game.players.update(is_current=False)
         game.players.filter(player__username="outsider").update(is_current=True)
-        game.gameData = json.dumps(state, separators=(",", ":"))
+        game.gameData = rules_engine.dump(state)
         game.save(update_fields=["gameData"])
         response = self.client.post(
             reverse("LBR:processLBRturn"),

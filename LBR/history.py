@@ -1,8 +1,8 @@
 """Compact LBR history rows.
 
 Stored rows are oldest-first arrays [event, playerIndex, deltaSeconds, params?].
-The Rust adapter still speaks its older keyed-object shape internally, so the
-server and browser encode/decode at that boundary. Keep this codec in step with
+The Rust adapter speaks keyed-object rows internally, so the server and
+browser encode/decode at that boundary. Keep this codec in step with
 LBR/vueLBR/src/js/LBRhistory.js.
 """
 
@@ -13,6 +13,10 @@ from LBR import LBRconstants as rfLBR
 COLOURS = ["R", "B", "G", "K"]
 MONUMENT_TYPES = ["RB", "KG", "KB", "KR", "GB", "RG"]
 OVER_REASONS = ["bag", "treasures", "lastPlayer"]
+DECISION_EVENTS = {
+    "tile", "leader", "withdraw", "cat", "swap", "treasure",
+    "declineMonument", "monument", "warOrder", "support", "pass", "endTurn",
+}
 
 
 def _number(value):
@@ -127,11 +131,9 @@ def encode_entry(entry, delta=0):
         elif _number(n):
             params = [int(n)]
     elif action == "refresh":
-        draws = entry.get("d")
-        if isinstance(draws, list) and any(any(_bag(draw)) for draw in draws):
-            params = []
-            for draw in draws:
-                params.extend(_bag(draw))
+        # Refresh draws are hidden information and replay regenerates them from
+        # the saved seed; keep only the row itself for turn derivation.
+        params = None
     elif action == "tile":
         params = [_colour_index(entry.get("c")), int(entry.get("p", -1))]
         if entry.get("x") == "war":
@@ -150,10 +152,9 @@ def encode_entry(entry, delta=0):
         params = [int(entry.get("p", -1))]
     elif action == "swap":
         params = _bag(entry.get("t"))
-        drawn = _bag(entry.get("d")) if "d" in entry and entry.get("d") is not None else [0, 0, 0, 0]
-        if any(drawn):
-            params.extend(drawn)
-    elif action in ("pass", "endTurn", "warOrder", "declineMonument", "leave", "rewind"):
+    elif action == "warOrder":
+        params = [_colour_index(entry.get("c", "R"))]
+    elif action in ("pass", "endTurn", "declineMonument", "leave", "rewind"):
         params = None
     elif action == "treasure":
         keep = int(entry.get("keep", -1))
@@ -253,11 +254,6 @@ def decode_entry(entry):
                 row["h"] = hands
     elif action == "refresh":
         row["s"] = -1
-        if isinstance(params, list) and len(params) >= 4:
-            row["d"] = [
-                _bag_dict(params[index:index + 4])
-                for index in range(0, len(params) - 3, 4)
-            ]
     elif action in ("tile", "leader"):
         values = params if isinstance(params, list) else []
         row["c"] = _colour_name(values[0] if values else 0)
@@ -277,9 +273,11 @@ def decode_entry(entry):
         counts = [values[i] if i < len(values) else 0 for i in range(4)]
         row["t"] = _bag_dict(counts)
         row["n"] = sum(counts)
-        if len(values) >= 8:
-            row["d"] = _bag_dict(values[4:8])
-    elif action in ("pass", "endTurn", "warOrder", "declineMonument", "leave", "rewind"):
+    elif action == "warOrder":
+        values = params if isinstance(params, list) else []
+        if values:
+            row["c"] = _colour_name(values[0])
+    elif action in ("pass", "endTurn", "declineMonument", "leave", "rewind"):
         pass
     elif action == "treasure":
         values = params if isinstance(params, list) else []
@@ -325,6 +323,50 @@ def decode_entry(entry):
 
 def decode_history(history):
     return [decode_entry(entry) for entry in history or []]
+
+
+def replay_steps(history):
+    """Rebuild the engine action log from compact history rows."""
+    steps = []
+    for entry in history or []:
+        row = entry if isinstance(entry, dict) else decode_entry(entry)
+        if not isinstance(row, dict):
+            continue
+        action = row.get("a")
+        if action not in DECISION_EVENTS:
+            continue
+        seat = int(row.get("s", -1)) if _number(row.get("s")) else -1
+        if action in ("tile", "leader"):
+            kind = "placeTile" if action == "tile" else "placeLeader"
+            payload = {"type": kind, "colour": row.get("c", "R"), "pos": int(row.get("p", -1))}
+        elif action == "withdraw":
+            payload = {"type": "withdrawLeader", "colour": row.get("c", "R")}
+        elif action == "cat":
+            payload = {"type": "catastrophe", "pos": int(row.get("p", -1))}
+        elif action == "swap":
+            values = _bag(row.get("t"))
+            payload = {"type": "swap", "tiles": _bag_dict(values)}
+        elif action == "pass":
+            payload = {"type": "pass"}
+        elif action == "endTurn":
+            payload = {"type": "endTurn"}
+        elif action == "treasure":
+            payload = {"type": "treasure", "keep": int(row.get("keep", -1))}
+        elif action == "warOrder":
+            payload = {"type": "warOrder", "colour": row.get("c", "R")}
+        elif action == "support":
+            payload = {"type": "support", "count": int(row.get("n", 0))}
+        elif action == "monument":
+            payload = {
+                "type": "monument",
+                "build": {"at": int(row.get("p", -1)), "type": row.get("t", "")},
+            }
+        elif action == "declineMonument":
+            payload = {"type": "monument", "build": None}
+        else:
+            continue
+        steps.append({"seat": seat, "action": payload})
+    return steps
 
 
 def derive_turns(history, num_seats):

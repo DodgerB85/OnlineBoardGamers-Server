@@ -78,7 +78,7 @@ class LBRAISeatCreationTests(TestCase):
         self.client.post(reverse("LBR:createLBRgame"), base_post(playerNumber="3", aiGame="1"))
         game = Game.objects.get(gameCode="LBR")
         creator = game.players.get(player=self.creator)
-        state = json.loads(game.gameData)
+        state = rules_engine.load(game.gameData)
         for seat, treasures in enumerate([0, 1, 2]):
             state["players"][seat]["score"] = {"R": 4, "B": 4, "G": 4, "K": 4}
             state["players"][seat]["treasures"] = treasures
@@ -90,7 +90,7 @@ class LBRAISeatCreationTests(TestCase):
         state["actionsUsed"] = 0
         game.players.update(is_current=False)
         game.players.filter(seat_order=creator.seat_order).update(is_current=True)
-        game.gameData = json.dumps(state, separators=(",", ":"))
+        game.gameData = rules_engine.dump(state)
         game.save(update_fields=["gameData"])
 
         response = self.client.post(
@@ -108,7 +108,7 @@ class LBRAISeatCreationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         game.refresh_from_db()
         self.assertEqual(game.gameStatus, "FINISHED")
-        finished = json.loads(game.gameData)
+        finished = rules_engine.load(game.gameData)
         standings = finished["standings"]
         self.assertEqual(standings["winners"], [2])
         self.assertEqual(standings["rows"][0]["seat"], 2)
@@ -121,7 +121,7 @@ class LBRAISeatCreationTests(TestCase):
 
         # A game saved by the old tiebreak path is recomputed on view.
         standings["winners"] = [0, 1, 2]
-        game.gameData = json.dumps(finished, separators=(",", ":"))
+        game.gameData = rules_engine.dump(finished)
         game.save(update_fields=["gameData"])
         projected = json.loads(gameplay.projection(game, creator.seat_order, self.creator))
         self.assertEqual(projected["standings"]["winners"], [2])
@@ -130,7 +130,7 @@ class LBRAISeatCreationTests(TestCase):
         self.client.post(reverse("LBR:createLBRgame"), base_post(playerNumber="4", aiGame="1"))
         game = Game.objects.get(gameCode="LBR")
         creator = game.players.get(player=self.creator)
-        state = json.loads(game.gameData)
+        state = rules_engine.load(game.gameData)
         values = [(6, 4, 5, 4, 3), (7, 4, 8, 6, 1), (6, 4, 5, 8, 1), (5, 2, 1, 3, 0)]
         seats = [creator.seat_order]
         seats += list(
@@ -147,7 +147,7 @@ class LBRAISeatCreationTests(TestCase):
         state["actionsUsed"] = 0
         game.players.update(is_current=False)
         game.players.filter(seat_order=creator.seat_order).update(is_current=True)
-        game.gameData = json.dumps(state, separators=(",", ":"))
+        game.gameData = rules_engine.dump(state)
         game.save(update_fields=["gameData"])
 
         self.async_task.reset_mock()
@@ -167,7 +167,7 @@ class LBRAISeatCreationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         game.refresh_from_db()
         self.assertEqual(game.gameStatus, "FINISHED")
-        standings = json.loads(game.gameData)["standings"]
+        standings = rules_engine.load(game.gameData)["standings"]
         self.assertEqual(standings["winners"], [seats[1]])
         row = next(row for row in standings["rows"] if row["seat"] == creator.seat_order)
         self.assertEqual(row["score"], 5)
@@ -187,7 +187,7 @@ class LBRAISeatCreationTests(TestCase):
         self.client.post(reverse("LBR:createLBRgame"), base_post(playerNumber="3", aiGame="1"))
         game = Game.objects.get(gameCode="LBR")
         creator = game.players.get(player=self.creator)
-        state = json.loads(game.gameData)
+        state = rules_engine.load(game.gameData)
         values = [
             {"R": 4, "B": 5, "G": 6, "K": 7},
             {"R": 7, "B": 4, "G": 5, "K": 6},
@@ -204,7 +204,7 @@ class LBRAISeatCreationTests(TestCase):
         state["actionsUsed"] = 0
         game.players.update(is_current=False)
         game.players.filter(seat_order=creator.seat_order).update(is_current=True)
-        game.gameData = json.dumps(state, separators=(",", ":"))
+        game.gameData = rules_engine.dump(state)
         game.save(update_fields=["gameData"])
 
         response = self.client.post(
@@ -222,7 +222,7 @@ class LBRAISeatCreationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         game.refresh_from_db()
         self.assertEqual(game.gameStatus, "FINISHED")
-        standings = json.loads(game.gameData)["standings"]
+        standings = rules_engine.load(game.gameData)["standings"]
         self.assertEqual(standings["winners"], [0, 1])
         self.assertEqual(
             set(game.players.filter(winner=True).values_list("seat_order", flat=True)),
@@ -233,7 +233,7 @@ class LBRAISeatCreationTests(TestCase):
         self.client.post(reverse("LBR:createLBRgame"), base_post(playerNumber="3", aiGame="1"))
         game = Game.objects.get(gameCode="LBR")
         creator = game.players.get(player=self.creator)
-        state = json.loads(game.gameData)
+        state = rules_engine.load(game.gameData)
         for seat in range(3):
             state["players"][seat]["score"] = {"R": 9, "B": 9, "G": 9, "K": 9}
         state["players"][creator.seat_order]["score"] = {"R": 0, "B": 0, "G": 0, "K": 0}
@@ -242,7 +242,7 @@ class LBRAISeatCreationTests(TestCase):
         state["actionsUsed"] = 0
         game.players.update(is_current=False)
         game.players.filter(seat_order=creator.seat_order).update(is_current=True)
-        game.gameData = json.dumps(state, separators=(",", ":"))
+        game.gameData = rules_engine.dump(state)
         game.save(update_fields=["gameData"])
 
         response = self.client.post(
@@ -253,7 +253,7 @@ class LBRAISeatCreationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         game.refresh_from_db()
         self.assertEqual(game.gameStatus, "FINISHED")
-        finished = json.loads(game.gameData)
+        finished = rules_engine.load(game.gameData)
         self.assertEqual(finished["standings"]["winners"], [creator.seat_order])
         self.assertEqual(
             list(game.players.filter(winner=True).values_list("seat_order", flat=True)),
@@ -322,7 +322,7 @@ class LBRAITakeoverTests(TestCase):
         self.game.save()
         seat_order = self.game.players.get(player=self.other).seat_order
         old_latest_update = self.game.latestUpdate
-        old_history = json.loads(self.game.gameData)["history"]
+        old_history = rules_engine.load(self.game.gameData)["history"]
 
         response = self.client.post(
             reverse("LBR:processLBRturn"),
@@ -338,7 +338,7 @@ class LBRAITakeoverTests(TestCase):
         self.assertEqual(gp.seat_order, seat_order)
         self.assertEqual(json.loads(response.json()["aiSeats"]), [])
         self.assertEqual(response.json()["missingPlayers"], [self.other.username])
-        state = json.loads(self.game.gameData)
+        state = rules_engine.load(self.game.gameData)
         self.assertEqual(len(state["history"]), len(old_history) + 2)
         self.assertEqual([entry[0] for entry in state["history"]][-2:], [rfLBR.HIST_LEAVE, rfLBR.HIST_OVER])
         self.assertNotEqual(str(self.game.latestUpdate), str(old_latest_update))
@@ -437,7 +437,7 @@ class LBRBrowserAITests(TestCase):
 
     def state(self):
         self.game.refresh_from_db()
-        return json.loads(self.game.gameData)
+        return rules_engine.load(self.game.gameData)
 
     def set_actor(self, seat, actions_used=0):
         state = self.state()
@@ -446,7 +446,7 @@ class LBRBrowserAITests(TestCase):
         state["actionsUsed"] = actions_used
         self.game.players.update(is_current=False)
         self.game.players.filter(seat_order=seat).update(is_current=True)
-        self.game.gameData = json.dumps(state, separators=(",", ":"))
+        self.game.gameData = rules_engine.dump(state)
         self.game.save(update_fields=["gameData"])
         return state
 
@@ -473,7 +473,7 @@ class LBRBrowserAITests(TestCase):
         second = self.submit({"type": "pass"})
         self.assertEqual(second.status_code, 200)
         self.game.refresh_from_db()
-        self.assertEqual(json.loads(self.game.gameData)["activeSeat"], self.human.seat_order)
+        self.assertEqual(rules_engine.load(self.game.gameData)["activeSeat"], self.human.seat_order)
         self.assertTrue(self.game.players.get(pk=self.human.pk).is_current)
         self.assertFalse(self.game.players.get(pk=self.ai.pk).is_current)
         self.assertTrue(self.game.rewindData)
@@ -548,7 +548,7 @@ class LBRBrowserAITests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.game.refresh_from_db()
         self.assertEqual(self.game.latestUpdate, version)
-        self.assertEqual(json.loads(self.game.gameData), state)
+        self.assertEqual(rules_engine.load(self.game.gameData), state)
 
     def test_ai_only_game_is_dealt_by_the_server_on_the_chosen_board(self):
         self.game.players.update(is_ai=True)
@@ -564,7 +564,7 @@ class LBRBrowserAITests(TestCase):
         )
         self.assertTrue(poll.json()["canPlayAi"])
         self.game.refresh_from_db()
-        state = json.loads(self.game.gameData)
+        state = rules_engine.load(self.game.gameData)
         self.assertEqual(state["map"], "the-fork")
         self.assertTrue(state["finishRound"])
         self.assertEqual(sum(state["treasures"]), 8)
@@ -587,7 +587,7 @@ class LBRBrowserAITests(TestCase):
         self.assertEqual(refused.status_code, 400)
         self.game.refresh_from_db()
         self.assertEqual(self.game.latestUpdate, version)
-        self.assertEqual(json.loads(self.game.gameData), state)
+        self.assertEqual(rules_engine.load(self.game.gameData), state)
         self.assertFalse(self.game.players.get(pk=self.human.pk).is_ai)
 
         accepted = self.submit({"type": "pass"})
