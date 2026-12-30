@@ -690,6 +690,7 @@ button {
     font-size: 14px;
     line-height: 1.65;
     color: var(--color-ink);
+    overflow-wrap: anywhere;
 }
 
 /* Credits list (About page) — each row has the role on the left and the

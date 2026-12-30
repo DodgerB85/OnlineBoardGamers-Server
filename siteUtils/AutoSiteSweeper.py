@@ -49,6 +49,7 @@ except Exception as e:
 
 
 from Lobby.bugReports import delete_expired_report_data
+from Lobby.directMessages import delete_expired_messages
 from Lobby.models import (
     Game,
     Tournament,
@@ -83,6 +84,14 @@ if ACTUALLY_DELETE_ITEMS:
     except Exception as e:
         print(f"Bug report cleanup failed: {e}")
         SN_sendAdminErrorMessage(f"Bug report cleanup failed: {type(e).__name__}")
+
+# 0b. Delete direct messages older than 90 days
+if ACTUALLY_DELETE_ITEMS:
+    try:
+        print(f"Deleted direct messages: {delete_expired_messages()}")
+    except Exception as e:
+        print(f"Direct message cleanup failed: {e}")
+        SN_sendAdminErrorMessage(f"Direct message cleanup failed: {type(e).__name__}")
 
 # 1. Process Games (Combined monitored and active logic)
 for gameCode in GAME_CODES:

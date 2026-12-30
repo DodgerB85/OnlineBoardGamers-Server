@@ -533,6 +533,7 @@ async function checkLobbyUpdates() {
 
 		document.getElementById("lobbyTabs").innerHTML = data.tabs
 		document.getElementById("lobbyPanels").innerHTML = data.panels
+		document.getElementById("lobbyMessageBanner").innerHTML = data.messageBanner
 		// Preserve the currently showing list; no navigation, so scroll position stays put
 		show_gamesList(global.listType)
 		bindLobbyHandlers()

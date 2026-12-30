@@ -17,6 +17,11 @@
                     <h1 class="player-name">{{ usernameToProfile }}</h1>
                     {% if trophyHTML %}<div class="trophy-row">{{ trophyHTML|safe }}</div>{% endif %}
                 </div>
+                {% if usernameToProfile == user.username %}
+                    <a class="button" href="{% url 'inbox' %}">{% translate "Messages" %}</a>
+                {% elif usernameToProfile %}
+                    <a class="button" href="{% url 'conversation' usernameToProfile %}">{% translate "Send message" %}</a>
+                {% endif %}
             </div>
             {% if trophyDetailHTML %}<div class="trophy-detail">{{ trophyDetailHTML|safe }}</div>{% endif %}
             {# ── Player Stats ── #}
