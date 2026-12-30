@@ -13,6 +13,10 @@ from LBR import LBRconstants as rfLBR
 COLOURS = ["R", "B", "G", "K"]
 MONUMENT_TYPES = ["RB", "KG", "KB", "KR", "GB", "RG"]
 OVER_REASONS = ["bag", "treasures", "lastPlayer"]
+DECISION_EVENTS = {
+    "tile", "leader", "withdraw", "cat", "swap", "treasure",
+    "declineMonument", "monument", "warOrder", "support", "pass", "endTurn",
+}
 
 
 def _number(value):
@@ -127,11 +131,9 @@ def encode_entry(entry, delta=0):
         elif _number(n):
             params = [int(n)]
     elif action == "refresh":
-        draws = entry.get("d")
-        if isinstance(draws, list) and any(any(_bag(draw)) for draw in draws):
-            params = []
-            for draw in draws:
-                params.extend(_bag(draw))
+        # Refresh draws are hidden information and replay regenerates them from
+        # the saved seed; keep only the row itself for turn derivation.
+        params = None
     elif action == "tile":
         params = [_colour_index(entry.get("c")), int(entry.get("p", -1))]
         if entry.get("x") == "war":
@@ -153,7 +155,9 @@ def encode_entry(entry, delta=0):
         drawn = _bag(entry.get("d")) if "d" in entry and entry.get("d") is not None else [0, 0, 0, 0]
         if any(drawn):
             params.extend(drawn)
-    elif action in ("pass", "endTurn", "warOrder", "declineMonument", "leave", "rewind"):
+    elif action == "warOrder":
+        params = [_colour_index(entry.get("c", "R"))]
+    elif action in ("pass", "endTurn", "declineMonument", "leave", "rewind"):
         params = None
     elif action == "treasure":
         keep = int(entry.get("keep", -1))
@@ -279,7 +283,11 @@ def decode_entry(entry):
         row["n"] = sum(counts)
         if len(values) >= 8:
             row["d"] = _bag_dict(values[4:8])
-    elif action in ("pass", "endTurn", "warOrder", "declineMonument", "leave", "rewind"):
+    elif action == "warOrder":
+        values = params if isinstance(params, list) else []
+        if values:
+            row["c"] = _colour_name(values[0])
+    elif action in ("pass", "endTurn", "declineMonument", "leave", "rewind"):
         pass
     elif action == "treasure":
         values = params if isinstance(params, list) else []
@@ -325,6 +333,96 @@ def decode_entry(entry):
 
 def decode_history(history):
     return [decode_entry(entry) for entry in history or []]
+
+
+def replay_steps(history):
+    """Rebuild the engine action log from compact history rows."""
+    steps = []
+    for entry in history or []:
+        row = entry if isinstance(entry, dict) else decode_entry(entry)
+        if not isinstance(row, dict):
+            continue
+        action = row.get("a")
+        if action not in DECISION_EVENTS:
+            continue
+        seat = int(row.get("s", -1)) if _number(row.get("s")) else -1
+        if action in ("tile", "leader"):
+            kind = "placeTile" if action == "tile" else "placeLeader"
+            payload = {"type": kind, "colour": row.get("c", "R"), "pos": int(row.get("p", -1))}
+        elif action == "withdraw":
+            payload = {"type": "withdrawLeader", "colour": row.get("c", "R")}
+        elif action == "cat":
+            payload = {"type": "catastrophe", "pos": int(row.get("p", -1))}
+        elif action == "swap":
+            values = _bag(row.get("t"))
+            payload = {"type": "swap", "tiles": _bag_dict(values)}
+        elif action == "pass":
+            payload = {"type": "pass"}
+        elif action == "endTurn":
+            payload = {"type": "endTurn"}
+        elif action == "treasure":
+            payload = {"type": "treasure", "keep": int(row.get("keep", -1))}
+        elif action == "warOrder":
+            payload = {"type": "warOrder", "colour": row.get("c", "R")}
+        elif action == "support":
+            payload = {"type": "support", "count": int(row.get("n", 0))}
+        elif action == "monument":
+            payload = {
+                "type": "monument",
+                "build": {"at": int(row.get("p", -1)), "type": row.get("t", "")},
+            }
+        elif action == "declineMonument":
+            payload = {"type": "monument", "build": None}
+        else:
+            continue
+        steps.append({"seat": seat, "action": payload})
+    return steps
+
+
+def hydrate_from_replay(history, replay):
+    """Fill compact rows from a legacy action log, returning compact rows."""
+    if not isinstance(replay, list) or not replay:
+        return history
+    rows = [
+        dict(row) if isinstance(row, dict) else row
+        for row in decode_history(history)
+    ]
+    step_index = 0
+    for row in rows:
+        if not isinstance(row, dict) or row.get("a") not in DECISION_EVENTS:
+            continue
+        if step_index >= len(replay):
+            return history
+        step = replay[step_index]
+        step_index += 1
+        action = step.get("action") if isinstance(step, dict) else None
+        if not isinstance(action, dict):
+            continue
+        kind = action.get("type", "")
+        event = row.get("a")
+        if event in ("tile", "leader") and kind in ("placeTile", "placeLeader"):
+            row["c"] = action.get("colour", row.get("c", "R"))
+            row["p"] = action.get("pos", row.get("p", -1))
+        elif event == "withdraw" and kind == "withdrawLeader":
+            row["c"] = action.get("colour", row.get("c", "R"))
+        elif event == "cat" and kind == "catastrophe":
+            row["p"] = action.get("pos", row.get("p", -1))
+        elif event == "swap" and kind == "swap" and isinstance(action.get("tiles"), dict):
+            row["t"] = {colour: int(action["tiles"].get(colour, 0) or 0) for colour in COLOURS}
+        elif event == "treasure" and kind == "treasure":
+            row["keep"] = action.get("keep", row.get("keep", -1))
+        elif event == "warOrder" and kind == "warOrder":
+            row["c"] = action.get("colour", row.get("c", "R"))
+        elif event == "support" and kind == "support":
+            row["n"] = action.get("count", row.get("n", 0))
+        elif event == "monument" and kind == "monument":
+            build = action.get("build")
+            if isinstance(build, dict):
+                row["p"] = build.get("at", row.get("p", -1))
+                row["t"] = build.get("type", row.get("t", ""))
+    if step_index != len(replay):
+        return history
+    return encode_history(rows)
 
 
 def derive_turns(history, num_seats):

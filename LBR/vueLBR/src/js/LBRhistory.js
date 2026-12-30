@@ -89,10 +89,8 @@ export function encodeEntry(entry, delta = 0) {
 			break;
 		}
 		case "refresh":
-			if (Array.isArray(entry.d) && entry.d.some((draw) => bag(draw).some(Boolean))) {
-				params = [];
-				for (const draw of entry.d) params.push(...bag(draw));
-			}
+			// Hidden draws come from the seeded replay; keep only the row.
+			params = null;
 			break;
 		case "tile":
 		case "leader":
@@ -112,9 +110,11 @@ export function encodeEntry(entry, delta = 0) {
 			if (drawn.some(Boolean)) params.push(...drawn);
 			break;
 		}
+		case "warOrder":
+			params = [colourIndex(entry.c ?? "R")];
+			break;
 		case "pass":
 		case "endTurn":
-		case "warOrder":
 		case "declineMonument":
 		case "leave":
 		case "rewind":
@@ -245,9 +245,13 @@ export function decodeEntry(entry) {
 			if (values.length >= 8) row.d = bagDict(values.slice(4, 8));
 			break;
 		}
+		case "warOrder": {
+			const values = Array.isArray(params) ? params : [];
+			if (values.length) row.c = colourName(values[0]);
+			break;
+		}
 		case "pass":
 		case "endTurn":
-		case "warOrder":
 		case "declineMonument":
 		case "leave":
 		case "rewind":

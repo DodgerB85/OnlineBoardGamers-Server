@@ -1,4 +1,5 @@
 import base64
+import gzip
 import json
 import time
 from unittest.mock import patch
@@ -573,6 +574,61 @@ class LBRTurnTests(TestCase):
         self.assertFalse(self.game.gameData.lstrip().startswith("{"))
         self.assertEqual(rules_engine.load(self.game.gameData)["actionsUsed"], 1)
 
+    def test_saved_state_is_a_compact_positional_tuple(self):
+        self.act_as(self.seat)
+        self.assertEqual(self.submit([{"type": "pass"}, {"type": "pass"}]).status_code, 200)
+        self.game.refresh_from_db()
+        raw = json.loads(gzip.decompress(base64.b64decode(self.game.gameData)))
+        self.assertIsInstance(raw, list)
+        self.assertEqual(raw[0], rules_engine.STORAGE_VERSION)
+        state = rules_engine.load(self.game.gameData)
+        self.assertLess(len(raw), 2000)
+        self.assertLess(len(json.dumps(raw, separators=(",", ":"))), len(json.dumps(state, separators=(",", ":"))))
+        self.assertEqual(rules_engine.dump(state), self.game.gameData)
+        rewind = json.loads(self.game.rewindData)
+        self.assertTrue(rewind)
+        rewind_raw = json.loads(gzip.decompress(base64.b64decode(rewind[-1])))
+        self.assertIsInstance(rewind_raw, list)
+        self.assertEqual(rules_engine.dump(rules_engine.load(rewind[-1])), rewind[-1])
+
+    def test_legacy_gzip_full_json_state_still_loads(self):
+        self.act_as(self.seat)
+        state = rules_engine.load(self.game.gameData)
+        legacy = base64.b64encode(gzip.compress(json.dumps(state, separators=(",", ":")).encode("utf-8"))).decode("ascii")
+        self.game.gameData = legacy
+        self.game.save(update_fields=["gameData"])
+        self.assertEqual(rules_engine.load(legacy)["actionsUsed"], state["actionsUsed"])
+        self.assertEqual(self.submit([{"type": "pass"}]).status_code, 200)
+        self.game.refresh_from_db()
+        raw = json.loads(gzip.decompress(base64.b64decode(self.game.gameData)))
+        self.assertIsInstance(raw, list)
+        self.assertEqual(raw[0], rules_engine.STORAGE_VERSION)
+
+    def test_replay_log_is_rebuilt_from_compact_history(self):
+        state = rules_engine.new_state(2, "default", False)
+        for _ in range(4):
+            state = rules_engine.apply_actions(state, state["activeSeat"], [{"type": "pass"}])
+        self.assertEqual(lbr_history.replay_steps(state["history"]), state["replay"])
+        compact = rules_engine.load(rules_engine.dump(state))
+        self.assertNotIn("replay", compact)
+        self.assertEqual(rules_engine.dump(compact), rules_engine.dump(state))
+
+    def test_gzip_transfer_compresses_projection_and_replay(self):
+        self.act_as(self.seat)
+        self.assertEqual(self.submit([{"type": "pass"}, {"type": "pass"}]).status_code, 200)
+        uncompressed = self.client.post(
+            reverse("LBR:LBRreplayData"), {"gameID": self.game.id}, content_type="application/json",
+        )
+        compressed = self.client.post(
+            reverse("LBR:LBRreplayData"),
+            {"gameID": self.game.id},
+            content_type="application/json",
+            HTTP_ACCEPT_ENCODING="gzip",
+        )
+        self.assertEqual(compressed["Content-Encoding"], "gzip")
+        self.assertLess(len(compressed.content), len(uncompressed.content))
+        self.assertEqual(json.loads(gzip.decompress(compressed.content)), uncompressed.json())
+
     def test_dump_is_deterministic_for_the_same_state(self):
         state = {"v": rules_engine.RULES_VERSION, "history": []}
         with patch("gzip.time.time", return_value=100):
@@ -585,6 +641,12 @@ class LBRTurnTests(TestCase):
         corrupt = base64.b64encode(b"not gzip data").decode("ascii")
         with self.assertRaises(rules_engine.EngineError):
             rules_engine.load(corrupt)
+
+    def test_unknown_compact_storage_version_raises_engine_error(self):
+        packed = [999] + [None] * 30
+        stored = base64.b64encode(gzip.compress(json.dumps(packed).encode("utf-8"), mtime=0)).decode("ascii")
+        with self.assertRaises(rules_engine.EngineError):
+            rules_engine.load(stored)
 
     def test_legacy_rewind_shapes_still_decode(self):
         point = json.dumps({"activeSeat": 0}, separators=(",", ":"))
@@ -1307,12 +1369,23 @@ class LBRSiteWiringTests(TestCase):
             [rfLBR.HIST_START, -1, 0, [2, 2, 3, 0, 1, 1, 1, 2, 2]],
             [rfLBR.HISTORY_ACTION_CODES["tile"], 0, 0, [2, 7]],
             [rfLBR.HISTORY_ACTION_CODES["swap"], 0, 0, [1, 0, 1, 0, 2, 0, 0, 0]],
-            [rfLBR.HIST_REFRESH, -1, 0, [1, 0, 0, 0, 0, 0, 0, 0]],
+            [rfLBR.HIST_REFRESH, -1, 0],
         ])
         decoded = lbr_history.decode_history(rows)
         self.assertEqual(decoded[0]["h"], [{"R": 2, "B": 3, "G": 0, "K": 1}, {"R": 1, "B": 1, "G": 2, "K": 2}])
         self.assertEqual((decoded[1]["c"], decoded[1]["p"]), ("G", 7))
         self.assertEqual(decoded[2]["d"], {"R": 2, "B": 0, "G": 0, "K": 0})
+        self.assertNotIn("d", decoded[3])
+        war_order = lbr_history.encode_history([{"s": 1, "a": "warOrder", "c": "K"}])
+        self.assertEqual(war_order, [[rfLBR.HISTORY_ACTION_CODES["warOrder"], 1, 0, [3]]])
+        self.assertEqual(lbr_history.decode_entry(war_order[0])["c"], "K")
+        self.assertEqual(
+            lbr_history.replay_steps(war_order),
+            [{"seat": 1, "action": {"type": "warOrder", "colour": "K"}}],
+        )
+        replay = [{"seat": 1, "action": {"type": "warOrder", "colour": "K"}}]
+        legacy_war_order = [[rfLBR.HISTORY_ACTION_CODES["warOrder"], 1, 0]]
+        self.assertEqual(lbr_history.hydrate_from_replay(legacy_war_order, replay), war_order)
         projected = lbr_history.encode_history([
             {**row, "h": None, "d": None} if index == 0 else {key: value for key, value in row.items() if key != "d"}
             for index, row in enumerate(decoded)
@@ -1334,13 +1407,13 @@ class LBRSiteWiringTests(TestCase):
         ]
         self.assertEqual(lbr_history.derive_turns(history, 2), [1, 1, 1, 1, 2, 2, 2, 2])
 
-    def test_projection_redacts_hidden_refresh_draws(self):
+    def test_hidden_refresh_draws_are_not_stored_in_history(self):
         state = rules_engine.new_state(2, "default", False)
         seat = state["activeSeat"]
         state["players"][seat]["hand"] = {"R": 0, "B": 0, "G": 0, "K": 0}
         played = rules_engine.apply_actions(state, seat, [{"type": "pass"}, {"type": "pass"}])
         refresh = next(row for row in reversed(played["history"]) if row[0] == rfLBR.HIST_REFRESH)
-        self.assertEqual(len(refresh), 4)
+        self.assertEqual(refresh, [rfLBR.HIST_REFRESH, -1, 0])
         projected = rules_engine.project(played, 0, (), False)
         projected_refresh = next(row for row in reversed(projected["history"]) if row[0] == rfLBR.HIST_REFRESH)
         self.assertEqual(projected_refresh, [rfLBR.HIST_REFRESH, -1, 0])

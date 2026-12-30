@@ -18,12 +18,14 @@ test("compact history rows carry event codes, deltas and positional params", () 
 		{ s: 0, a: "tile", c: "G", p: 7 },
 		{ s: 0, a: "swap", t: { R: 1, B: 0, G: 1, K: 0 }, n: 2, d: { R: 2, B: 0, G: 0, K: 0 } },
 		{ s: -1, a: "refresh", d: [{ R: 1, B: 0, G: 0, K: 0 }, { R: 0, B: 0, G: 0, K: 0 }] },
+		{ s: 1, a: "warOrder", c: "K" },
 	]);
 	assert.deepEqual(rows, [
 		[HIST_START, -1, 0, [2, 2, 3, 0, 1, 1, 1, 2, 2]],
 		[HISTORY_ACTION_CODES.tile, 0, 0, [2, 7]],
 		[HISTORY_ACTION_CODES.swap, 0, 0, [1, 0, 1, 0, 2, 0, 0, 0]],
-		[HIST_REFRESH, -1, 0, [1, 0, 0, 0, 0, 0, 0, 0]],
+		[HIST_REFRESH, -1, 0],
+		[HISTORY_ACTION_CODES.warOrder, 1, 0, [3]],
 	]);
 	const decoded = decodeHistory(rows);
 	assert.deepEqual(decoded[0].h, [{ R: 2, B: 3, G: 0, K: 1 }, { R: 1, B: 1, G: 2, K: 2 }]);
@@ -31,7 +33,8 @@ test("compact history rows carry event codes, deltas and positional params", () 
 	assert.equal(decoded[1].p, 7);
 	assert.deepEqual(decoded[2].t, { R: 1, B: 0, G: 1, K: 0 });
 	assert.deepEqual(decoded[2].d, { R: 2, B: 0, G: 0, K: 0 });
-	assert.deepEqual(decoded[3].d, [{ R: 1, B: 0, G: 0, K: 0 }, { R: 0, B: 0, G: 0, K: 0 }]);
+	assert.equal(decoded[3].d, undefined);
+	assert.equal(decoded[4].c, "K");
 	// Projected rows omit the hidden hands/draws; the public shape survives.
 	const projected = encodeHistory(decodeHistory(rows).map((row) => {
 		const copy = { ...row };
