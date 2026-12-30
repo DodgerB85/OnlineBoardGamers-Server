@@ -182,8 +182,11 @@ the new environment value is loaded. If they differ, Telegram messages stop.
   validated and capped at 500 stored entries. Messages longer than 2000
   characters are rejected.
 - Direct messages are shown only to their sender and recipient, capped at 2000
-  characters, and refused if either player has blacklisted the other. They are
-  deliberately not registered in Django admin.
+  characters, refused between a player and themselves, and refused if either
+  player has blacklisted the other. Players can block from the conversation page
+  and report abuse (rate-limited; emailed to the admin account and posted to
+  `WEBHOOK_ALL_ADMIN_REPORTS` with the recent messages). They are deliberately
+  not registered in Django admin.
 - `validated_actor_name` lets a player charge their own flexi-time, lets game
   admins act for a seat, and lets any player act for a missing or kicked seat.
   It does not let a player act for another active player.

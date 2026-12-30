@@ -43,7 +43,8 @@ Run on Linux with `.venv/bin/python manage.py test tests.test_momentum --keepdb`
   checks, generic (ntfy-style) HTTPS webhook validation and SSRF guards, adding
   and testing a webhook from the profile, and plain-text delivery.
 - `tests/test_direct_messages.py`: unread banner and inbox, live lobby refresh,
-  access by other players, blacklisting, message length and the 90-day cleanup.
+  access by other players, blacklisting and the block button, self-messages,
+  abuse report email/webhook/rate limit, message length and the 90-day cleanup.
 
 - `django.test.TestCase` / `SimpleTestCase`, no fixtures — data is created in `setUp` with `User.objects.create_user` etc.
 - View tests use `self.client.force_login(...)` + `reverse()`; validation-error messages are asserted via `get_messages(response.wsgi_request)`.

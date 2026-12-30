@@ -1,5 +1,8 @@
 from datetime import timedelta
+from unittest.mock import patch
 
+from django.contrib.messages import get_messages
+from django.core import mail
 from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
@@ -72,3 +75,59 @@ class DirectMessageTests(TestCase):
         self.client.logout()
         for url in (reverse("inbox"), reverse("conversation", args=["bob"])):
             self.assertRedirects(self.client.get(url), f"{reverse('myLogin')}?next={url}", fetch_redirect_response=False)
+
+    def test_cannot_message_yourself(self):
+        url = reverse("conversation", args=["alice"])
+        response = self.client.post(url, {"body": "Hello me"})
+        self.assertRedirects(response, reverse("inbox"), fetch_redirect_response=False)
+        self.assertEqual([str(m) for m in get_messages(response.wsgi_request)], ["You cannot message yourself."])
+        self.assertFalse(DirectMessage.objects.exists())
+        self.assertRedirects(self.client.get(url), reverse("inbox"), fetch_redirect_response=False)
+
+    def test_block_button_blocks_partner(self):
+        url = reverse("conversation", args=["bob"])
+        page = self.client.get(url)
+        self.assertContains(page, 'value="block"')
+        self.assertContains(page, 'value="report"')
+        response = self.client.post(url, {"action": "block"})
+        self.assertRedirects(response, url, fetch_redirect_response=False)
+        self.assertIn(self.bob, self.alice.profile.blacklistedPlayers.all())
+        page = self.client.get(url)
+        self.assertContains(page, "blacklisted")
+        self.assertNotContains(page, 'value="block"')
+        self.send_to("bob")
+        self.assertFalse(DirectMessage.objects.exists())
+
+    @patch("Lobby.directMessages.SN_sendAdminErrorMessage")
+    def test_report_abuse_sends_email_and_website_error_webhook(self, webhook):
+        User.objects.create_user("admin", "admin@example.com", password="pw")
+        self.send_to("bob", "Rude message")
+        self.client.force_login(self.bob)
+        self.send_to("alice", "Reply from bob")
+        self.client.force_login(self.alice)
+        url = reverse("conversation", args=["bob"])
+        response = self.client.post(url, {"action": "report"})
+        self.assertRedirects(response, url, fetch_redirect_response=False)
+        self.assertEqual([str(m) for m in get_messages(response.wsgi_request)], ["Thank you. The admins have been notified."])
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["admin@example.com"])
+        self.assertIn("Rude message", mail.outbox[0].body)
+        self.assertIn("Reply from bob", mail.outbox[0].body)
+        webhook.assert_called_once()
+        message = webhook.call_args.args[0]
+        self.assertIn("Rude message", message)
+        self.assertIn("Reported player: bob", message)
+        self.assertLessEqual(len(message), 1900)
+        self.assertEqual(webhook.call_args.kwargs["webhook_key"], "WEBHOOK_ALL_ADMIN_REPORTS")
+
+    @patch("Lobby.directMessages.SN_sendAdminErrorMessage")
+    def test_report_abuse_is_rate_limited(self, webhook):
+        User.objects.create_user("admin", "admin@example.com", password="pw")
+        url = reverse("conversation", args=["bob"])
+        for _ in range(5):
+            self.client.post(url, {"action": "report"})
+        response = self.client.post(url, {"action": "report"})
+        self.assertRedirects(response, url, fetch_redirect_response=False)
+        self.assertIn("Too many requests. Please try again later.", [str(m) for m in get_messages(response.wsgi_request)])
+        self.assertEqual(webhook.call_count, 5)
+        self.assertEqual(len(mail.outbox), 5)
