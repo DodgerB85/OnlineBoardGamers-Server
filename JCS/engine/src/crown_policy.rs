@@ -563,6 +563,7 @@ impl State {
             Kind::EnvoyMove => self.crown_envoy_transfer(),
             _ => self.crown_army_transfer(),
         }?;
+        self.note(serde_json::json!({"note": "transfer", "choice": transfer}));
         self.ctx.tried.push((self.crown.unwrap(), transfer.clone())); // see `undoes`
         self.crown_answers(FavorStep::Decision(kind), transfer.clone());
         Some(transfer)
@@ -1724,6 +1725,10 @@ mod tests {
         assert_eq!(s.armies[2].regiments, 1);
         assert_eq!(s.armies[2].officers, vec![(2, false)]);
         assert!(s.armies[1].officers.is_empty());
+        let noted = [Piece::Regiment, Piece::Officer(2)].map(|piece| {
+            serde_json::json!({"note": "transfer", "choice": transfer(piece, 1, 2)}).to_string()
+        });
+        assert!(s.log.ends_with(&noted), "the history says so");
     }
 
     #[test]
