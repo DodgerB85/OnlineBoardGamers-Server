@@ -961,6 +961,10 @@ export function decisionHint(kind, view, keys = [], who = String) {
 		setupDraft: () => draftPlayers(view) === 1 ? t("You drew 3 setup cards: keep 1 and give the other 2 to the Crown. Choose the card to keep.")
 			: draftPlayers(view) >= 3 ? t("Draft setup cards: choose one card from your hand to keep; the rest pass to the player on your left.") : null,
 		crownFavor: () => {
+			const ally = view?.options?.map((o) => o.buyFavor?.favor?.anotherAlly).find((item) => item != null);
+			const president = ally != null ? view.offices?.[4 + ALLY_ARMY[ally]]?.holder : null;
+			if (president != null && president !== view.decision.seat && president !== view.crown)
+				return f("Have the Crown buy one more ally, or Continue. %s must agree as President; if they refuse, your cubes are not returned.", who(president));
 			if (!denyInvestmentOffer(view)) return null;
 			const deny = denyInvestmentOption(view);
 			return deny ? f("Pay %s to stop the investment, or Continue.", cubes(deny.buyFavor.cubes)) : t("Stop the investment, or Continue.");
@@ -1132,6 +1136,42 @@ export const aiCardText = ({ presidencies, regions, clockwise, splay }) => [
 	f("One of three cards: the %s one", t(["left", "middle", "right"][splay])),
 ].join("\n");
 
+// The Results strip: one row per phase, in the order things happened, as short lines. `who` marks a player's name (RollResult
+// draws the seat's dot there). Money of one kind is added up, attrition is grouped, and the Crown's choices are named briefly.
+export function resultRows(results, who) {
+	const rows = [], signed = (n) => (n > 0 ? "+" : "−") + "£" + Math.abs(n);
+	let row = { phase: "", lines: [] }, roll;
+	rows.push(row);
+	const add = (text, extra) => text && row.lines.push({ text, ...extra });
+	for (const line of results) {
+		if (line.note === "phase") {
+			rows.push(row = { phase: readable(line.phase), lines: [] });
+		} else if (line.dice) {
+			add(rollText(line, false, roll, null, who), { roll: roll = line });
+		} else if (line.note === "cash") {
+			const same = row.lines.find((other) => other.why === line.why);
+			const cash = line.cash.map((n, seat) => n + (same?.cash[seat] ?? 0));
+			const title = t(CASH_FOR[line.why] ?? readable(line.why));
+			const text = `${title === row.phase ? "" : title + ": "}${cash.map((n, seat) => n && `${who(seat)} ${signed(n)}`).filter(Boolean).join(" · ")}`;
+			if (same) Object.assign(same, { cash, text });
+			else add(text, { why: line.why, cash });
+		} else if (line.note === "attrition") {
+			for (const [result, title] of [["retired", "Retired"], ["tired", "Tired"]]) {
+				const offices = line.offices.filter((o) => o.result === result).map((o) => `${who(o.seat)} ${officeName(o.office)}`);
+				add(offices.length && `${t(title)}: ${offices.join(" · ")}`);
+			}
+		} else if (line.note === "crownDecision" && line.action && typeof line.action === "object" && line.action.office == null) {
+			let text;
+			try {
+				text = line.action.retire ? f("Retire to the £%s prize", PRIZES[line.action.retire.prize]) : describeOption(line.action, who, line.kind, { decision: { kind: line.kind, seat: line.seat } });
+			} catch { /* an old note: the full sentence below */ }
+			add(text ? `${who(line.seat)}: ${text}` : noteText(line, who));
+		} else {
+			add(noteText(line, who));
+		}
+	}
+	return rows.filter(({ lines }) => lines.length);
+}
 // The lines worth showing: a phase heading only when something happened in that phase.
 export const withoutEmptyPhases = (notes) => notes.filter((note, i) => note.note !== "phase" || (notes[i + 1] && notes[i + 1].note !== "phase"));
 // An outcome the engine recorded with an action (law vote result, loot taken, a favor's cubes, the Crown's own transfer).

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { setupGives, aiCardText, chipsFor, exchangeName, prizeName, optionTarget, decisionHint, failedStepText, decisionTitle, describeOption, pickQuestion, shortOption, historyLabel, lawName, noteText, withoutEmptyPhases, rollText, autoText, policyName, targetName, uniqueBy } from "./labels.js";
+import { setupGives, aiCardText, chipsFor, exchangeName, prizeName, optionTarget, decisionHint, failedStepText, decisionTitle, describeOption, pickQuestion, shortOption, historyLabel, lawName, noteText, withoutEmptyPhases, resultRows, rollText, autoText, policyName, targetName, uniqueBy } from "./labels.js";
 
 const names = ["Ann", "Bob", "Cy"];
 const who = (seat) => names[seat];
@@ -34,6 +34,23 @@ test("another manager's sealed strategy history does not invent a zone or bid", 
 
 test("upkeep nobody can pay says the piece is given up", () => {
 	assert.match(decisionHint("upkeepPay", { decision: { seat: 0 }, players: [{ cash: 0 }], options: [{ return: { prize: 3 } }] }, [], who), /cannot pay upkeep.*give up its piece/);
+});
+
+test("an extra Crown ally warns that another President can refuse it", () => {
+	const view = { crown: 2, decision: { seat: 0 }, options: [{ buyFavor: { favor: { anotherAlly: 0 }, cubes: 2 } }, "done"], offices: Array(7).fill({ holder: 1 }) };
+	assert.match(decisionHint("crownFavor", view, [], who), /Bob must agree as President.*not returned/);
+	view.offices = Array(7).fill({ holder: 0 });
+	assert.doesNotMatch(decisionHint("crownFavor", view, [], who), /must agree/);
+});
+
+test("Results add up one kind of money, group attrition and shorten the Crown's choices", () => {
+	const rows = resultRows([{ note: "cash", why: "tax", cash: [-3, 0, 0] }, { note: "cash", why: "tax", cash: [-1, -3, 0] }, { note: "phase", phase: "upkeep" }, { note: "phase", phase: "retire" },
+		{ note: "attrition", offices: [{ office: 0, seat: 1, result: "retired" }, { office: 2, seat: 0, result: "tired" }, { office: 3, seat: 0, result: "stays" }] },
+		{ note: "crownDecision", kind: "retire", seat: 2, action: { retire: { prize: 0, from: "pensioner" } } }], who);
+	assert.deepEqual(rows.map(({ phase, lines }) => [phase, ...lines.map(({ text }) => text)]), [
+		["", "Tax: Ann −£4 · Bob −£3"],
+		["Retire", "Retired: Bob Chairman", "Tired: Ann Manager of Shipping", "Cy: Retire to the £2 prize"],
+	]);
 });
 
 test("merger planning and consent disclose the binding share returns", () => {
