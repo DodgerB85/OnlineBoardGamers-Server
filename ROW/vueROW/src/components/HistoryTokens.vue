@@ -1,11 +1,14 @@
 <script setup>
 /** Icon tokens built by ROWview.historyActionTokens; shared by the history panel and the replay bar. */
+import HistorySaleCard from "./HistorySaleCard.vue"
+
 defineProps({ tokens: { type: Array, required: true } })
 </script>
 
 <template>
 	<template v-for="(part, j) in tokens" :key="j">
-		<img v-if="part.img" :class="part.cls" :src="part.img" alt="" />
+		<HistorySaleCard v-if="part.saleCard" :card="part.saleCard" :value="part.value" :counted="part.counted" />
+		<img v-else-if="part.img" :class="part.cls" :src="part.img" alt="" />
 		<svg v-else-if="part.crop" class="historyCrop" :viewBox="`${part.crop.rect.x} ${part.crop.rect.y} ${part.crop.rect.w} ${part.crop.rect.h}`" :style="{ aspectRatio: `${part.crop.rect.w} / ${part.crop.rect.h}` }"><title>{{ part.title }}</title><image :href="part.crop.href" :width="part.crop.width" :height="part.crop.height" /></svg>
 		<span v-else-if="part.chip" class="historyChip" :style="part.style">{{ part.chip }}</span>
 		<span v-else-if="part.disc" class="historyDisc" :style="{ backgroundColor: part.colour }"></span>
@@ -50,4 +53,6 @@ defineProps({ tokens: { type: Array, required: true } })
 .historySpace { padding: 0 5px; border: 1px solid #777; border-radius: 3px; background: #f4efe0; font-size: 14px; font-weight: bold; line-height: 20px; }
 .historyGain { font-size: 14px; font-weight: bold; color: #1b6e20; }
 .historyLoss { font-size: 14px; font-weight: bold; color: #a31515; }
+.historySaleLabel { font-size: 13px; font-weight: bold; color: #444; }
+.historySaleTotal { font-size: 15px; font-weight: bold; color: #0a6c0a; }
 </style>

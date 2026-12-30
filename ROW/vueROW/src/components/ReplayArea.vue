@@ -45,7 +45,7 @@ const currentActionItem = computed(() => {
 	const action = actionType ? expandHistoryAction(event, params[0]) : null
 	if (!action) return { playerLabel, playerStyle, text: view.humanizeAction(eventName) }
 	const followups = params.slice(1).map((payload) => payload && expandAction(payload)).filter(Boolean)
-	const tokens = [...view.historyActionTokens(action, colour), ...followups.flatMap((followup) => view.historyActionTokens(followup, colour)), ...view.historyDeltaTokens(entry[4])]
+	const tokens = [...view.historyActionTokens(action, colour), ...followups.flatMap((followup) => view.historyActionTokens(followup, colour)), ...view.historyDeltaTokens(entry[4], { dollars: !view.historyShowsIncome(action) })]
 	return { playerLabel, playerStyle, tokens, text: tokens.length ? "" : view.humanizeAction(eventName) }
 })
 

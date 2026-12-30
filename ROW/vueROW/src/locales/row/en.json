@@ -711,7 +711,14 @@
       "admin": "Admin",
       "adminEdit": "Admin altered the game state:",
       "bank": "Bank",
-      "resetWholeTurn": "Reset whole turn"
+      "resetWholeTurn": "Reset whole turn",
+      "sold": "Sold",
+      "certificates": "Certs",
+      "kcBonus": "KC crest",
+      "transport": "Transport",
+      "income": "Income",
+      "cardValue": "value {value}",
+      "duplicateType": "same type counts once"
     },
     "map": {
       "removeHazard": "Remove hazard",
@@ -721,8 +728,8 @@
       "moveHere": "Move here ({cost}$)",
       "moveHereWithFees": "Move here ({cost}$; {fees})",
       "playerFee": "{fee}$ to {player}",
-      "deliveryOption": "Certificates: {certificates}  Income: ${income}  Transport: -${transport}",
-      "cityDelivery": "Transport cost {transport} · Net income {net}",
+      "deliveryOption": "Certificates: {certificates}  Income: ${income}  Transport: -${transport}  Net: ${net}",
+      "cityDelivery": "Income ${income} · Transport cost {transport} · Net income {net}",
       "stayHere": "Stay Here"
     },
     "playerTable": {
@@ -738,7 +745,13 @@
       "hazardTitle": "{type} ({hand}) {points} pts",
       "teepeeTitle": "{teepee} teepee",
       "drawPileValueOrder": "Draw pile (shown in value order)",
-      "discardPile": "Discard pile"
+      "discardPile": "Discard pile",
+      "drawAndHand": "Draw and Hand",
+      "drawAndHandTitle": "Draw and hand ({count}) — click to inspect",
+      "overallDeck": "Overall deck",
+      "deckBase": "Base deck",
+      "deckBought": "Bought cows",
+      "deckObjectives": "Unplayed objectives"
     }
   },
   "row2": {

@@ -353,6 +353,8 @@ export const ACTION_PARAM_KEYS = [
 	"playerFees",
 	"stepArts",
 	"bankFees",
+	"soldValue",
+	"transport",
 ]
 export const ACTION_PARAM_BIT = Object.fromEntries(ACTION_PARAM_KEYS.map((key, index) => [key, 1 << index]))
 

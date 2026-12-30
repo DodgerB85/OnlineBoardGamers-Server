@@ -140,6 +140,28 @@ describe("hidden-information checkpoints", () => {
 		expect(game.getActionStack().hasImmediate()).toBe(false)
 	})
 
+	it("records the hand sold at Kansas City and the delivery's transport cost", () => {
+		const player = game.currentPlayer
+		const ps = game.currentPlayerState()
+		const cards = [
+			{ type: "TEXAS_LONGHORN", value: 5, points: 5 },
+			{ type: "HOLSTEIN", value: 3, points: 3 },
+			{ type: "GUERNSEY", value: 2, points: 0 },
+		]
+		ps.balance = 0
+		ps.hand = cards.map((card) => ({ ...card }))
+		game.getTrail().movePlayer(player, "KANSAS_CITY")
+		arm(ActionType.DELIVER_TO_CITY)
+		expect(controller.perform({ type: ActionType.DELIVER_TO_CITY, city: "ALBUQUERQUE", certificates: 0 })).toBe(true)
+		const restored = expandHistoryAction(rf.actionCode(ActionType.DELIVER_TO_CITY), store.history.at(-1)[3][0])
+		expect(restored.cattleCards).toEqual(cards)
+		expect(restored.soldValue).toBe(10)
+		expect(restored.transport).toBe(5)
+		expect(restored.certificates).toBe(0)
+		// 10 sold - 5 transport = 5 income.
+		expect(ps.balance).toBe(5)
+	})
+
 	it("records the chosen Kansas City tile, which leaves the board", () => {
 		const choices = game.getForesights().choices(0)
 		const choice = choices.findIndex((tile) => tile && game.foresightTileSelectable(tile))

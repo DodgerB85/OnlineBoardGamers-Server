@@ -14,6 +14,8 @@ import * as controller from "../js/ROWcontroller"
 import * as map from "../js/ROWmap"
 import { SUPER_USERS } from "../js/ROWreference"
 import * as view from "../js/ROWview"
+import { groupDeckCards } from "../js/ROWplayer"
+import { expandHistoryAction } from "../js/ROWfuncs"
 import { useZoomPreview } from "../js/ROWzoom"
 import { useModelStore } from "../stores/ROWstore.js"
 import { usePersonalStore } from "../stores/ROWpersonal.js"
@@ -328,7 +330,7 @@ const discardSize = computed(() => ps.value?.discardPile.length ?? 0)
 const drawDiscard = computed(() => (actable.value && game.value ? game.value.getDrawDiscardState?.() ?? null : null))
 const drawsLeft = computed(() => drawDiscard.value?.drawsLeft ?? 0)
 const discardsNeeded = computed(() => drawDiscard.value?.discardsNeeded ?? 0)
-const showStack = ref(null) // "draw" | "discard" | "objectives" | "buildings"
+const showStack = ref(null) // "draw" | "drawHand" | "overall" | "discard" | "objectives" | "buildings"
 const playedObjectives = computed(() => (ps.value?.objectives ?? []).map((id) => OBJECTIVE_CARD_TYPES[id]).filter(Boolean))
 /** Private buildings still in this player's supply, in their own color. */
 const buildings = computed(() => (ps.value?.buildings ?? []).map((name) => ({ name, img: view.buildingImage(edition.value, name, color.value) })))
@@ -342,11 +344,44 @@ watch(showStack, (stack) => {
 })
 /** Display copy only: sorted by value so the pile's real order can never leak. */
 function displayOrder(a, b) {
-	return (a.value ?? 0) - (b.value ?? 0) || String(a.type).localeCompare(String(b.type)) || (a.points ?? 0) - (b.points ?? 0)
+	return (a.value ?? 0) - (b.value ?? 0) || String(a.type ?? a.id ?? "").localeCompare(String(b.type ?? b.id ?? "")) || (a.points ?? 0) - (b.points ?? 0)
 }
+/** Cattle a player added during the game, from public history (used for old cards without an origin flag). */
+const boughtCattleCounts = computed(() => {
+	store.version
+	const counts = {}
+	const names = window.initData?.playerNames?.length ? window.initData.playerNames : game.value?.state?.playerOrder ?? []
+	const seat = names.indexOf(props.playerName)
+	if (seat < 0) return counts
+	for (const entry of store.history ?? []) {
+		if (entry?.[1] !== seat || !entry?.[3]?.[0]) continue
+		const action = expandHistoryAction(entry[0], entry[3][0])
+		if (action?.type === ActionType.BUY_CATTLE) {
+			for (const card of action.cattleCards ?? []) if (card?.type) counts[card.type] = (counts[card.type] ?? 0) + 1
+		} else if (action?.type === ActionType.TAKE_BREEDING_VALUE_3_CATTLE_CARD) {
+			const card = action.card ?? action.cattleCard
+			if (card?.type) counts[card.type] = (counts[card.type] ?? 0) + 1
+		}
+	}
+	return counts
+})
+const DECK_GROUP_DEFS = [
+	{ key: "base", labelKey: "row.playerTable.deckBase" },
+	{ key: "bought", labelKey: "row.playerTable.deckBought" },
+	{ key: "objectives", labelKey: "row.playerTable.deckObjectives" },
+]
+function deckGroups(zone) {
+	const groups = groupDeckCards(ps.value, zone, boughtCattleCounts.value)
+	return DECK_GROUP_DEFS.map((group) => ({ ...group, cards: groups[group.key] }))
+}
+const combinedCardGroups = computed(() => deckGroups("drawHand"))
+const overallCardGroups = computed(() => deckGroups("overall"))
+const currentOtherGroups = computed(() => (showStack.value === "overall" ? overallCardGroups.value : combinedCardGroups.value))
+const drawHandCount = computed(() => drawStackSize.value + hand.value.length)
+const overallCount = computed(() => drawStackSize.value + hand.value.length + discardSize.value)
 const viewedCards = computed(() => {
 	const p = ps.value
-	if (!p || readonly.value) return []
+	if (!p) return []
 	if (showStack.value === "draw") return [...p.drawStack].filter(Boolean).sort(displayOrder)
 	if (showStack.value === "discard") return [...p.discardPile].filter(Boolean)
 	return []
@@ -430,7 +465,10 @@ function performDraw(action) {
 	controller.perform({ type: action, upTo: true })
 }
 function clickDrawPile() {
-	if (readonly.value) return
+	if (readonly.value) {
+		toggleStack("drawHand")
+		return
+	}
 	if (!actable.value || !liveDraws.value.length) {
 		toggleStack("draw")
 		return
@@ -499,11 +537,11 @@ function selectCard(card) {
 			<span>{{ t('row.playerTable.engine', { space: store.game?.getRailroadTrack().currentSpace(ps.player) }) }}</span>
 		</div>
 		<div class="collections">
-			<span class="stack" :class="{ drawable: canDraw }" :role="!readonly ? 'button' : undefined" :tabindex="!readonly ? 0 : undefined" :title="canDraw ? t('row.actionArea.clickHighlighted') : t('row.playerTable.drawPileTitle', { count: drawStackSize })" @click="clickDrawPile" @keydown.enter.prevent="clickDrawPile" @keydown.space.prevent="clickDrawPile">
-				<img :src="view.cardBackGreyImage()" alt="" /><b>{{ drawStackSize }}</b><em class="stackLabel">{{ t('app.draw') }}</em>
+			<span class="stack" :class="{ drawable: canDraw, wide: readonly }" role="button" tabindex="0" :title="canDraw ? t('row.actionArea.clickHighlighted') : readonly ? t('row.playerTable.drawAndHandTitle', { count: drawHandCount }) : t('row.playerTable.drawPileTitle', { count: drawStackSize })" @click="clickDrawPile" @keydown.enter.prevent="clickDrawPile" @keydown.space.prevent="clickDrawPile">
+				<img :src="view.cardBackGreyImage()" alt="" /><b>{{ readonly ? drawHandCount : drawStackSize }}</b><em class="stackLabel">{{ readonly ? t('row.playerTable.drawAndHand') : t('app.draw') }}</em>
 				<span v-if="drawsLeft" class="drawLeft" :title="t('row.actionArea.drawsLeft', { count: drawsLeft })">{{ drawsLeft }}</span>
 			</span>
-			<span class="stack discard" :role="!readonly ? 'button' : undefined" :tabindex="!readonly ? 0 : undefined" :title="t('row.playerTable.discardPileTitle', { count: discardSize })" @click="!readonly && toggleStack('discard')" @keydown.enter.prevent="!readonly && toggleStack('discard')" @keydown.space.prevent="!readonly && toggleStack('discard')">
+			<span class="stack discard" role="button" tabindex="0" :title="t('row.playerTable.discardPileTitle', { count: discardSize })" @click="toggleStack('discard')" @keydown.enter.prevent="toggleStack('discard')" @keydown.space.prevent="toggleStack('discard')">
 				<img :src="view.cardBackGreyImage()" alt="" /><b>{{ discardSize }}</b><em class="stackLabel">{{ t('app.discard') }}</em>
 			</span>
 			<button type="button" class="objectiveStack" :class="{ selected: showStack === 'objectives' }" :aria-label="t('row.playerTable.playedObjectives') + ': ' + playedObjectives.length" :title="t('row.playerTable.playedObjectives') + ' (' + playedObjectives.length + ')'" :aria-expanded="showStack === 'objectives'" @click="toggleStack('objectives')">
@@ -712,6 +750,22 @@ function selectCard(card) {
 				<span v-if="viewedCards.length === 0" class="empty">{{ t('app.empty') }}</span>
 			</div>
 		</div>
+		<div v-if="showStack === 'drawHand' || showStack === 'overall'" class="stackDialog">
+			<div class="stackDialogHead tabsHead">
+				<button class="actionsLineButton" :class="{ selectedTab: showStack === 'drawHand' }" @click="showStack = 'drawHand'">{{ t('row.playerTable.drawAndHand') }} ({{ drawHandCount }})</button>
+				<button class="actionsLineButton" :class="{ selectedTab: showStack === 'overall' }" @click="showStack = 'overall'">{{ t('row.playerTable.overallDeck') }} ({{ overallCount }})</button>
+				<button class="actionsLineButton" @click="showStack = null">{{ t('panels.close') }}</button>
+			</div>
+			<div class="stackDialogGroups">
+				<section v-for="group in currentOtherGroups" :key="group.key" class="deckGroup" :class="'deckGroup-' + group.key">
+					<h4>{{ t(group.labelKey) }} ({{ group.cards.length }})</h4>
+					<div class="deckGroupCards">
+						<CardView v-for="(c, i) in group.cards" :key="i" :card="c" />
+						<span v-if="!group.cards.length" class="empty">{{ t('app.empty') }}</span>
+					</div>
+				</section>
+			</div>
+		</div>
 		<div v-if="menu" class="actionMenu">
 			<button v-for="(o, i) in menu" :key="i" class="actionsLineButton" @click="pickMenu(o)">{{ o.label }}</button>
 			<button class="actionsLineButton cancel" @click="menu = null">{{ t('panels.cancel') }}</button>
@@ -770,6 +824,7 @@ function selectCard(card) {
 	background: rgba(0, 0, 0, 0.55);
 	text-shadow: -1px -1px 0 #000, 1px 1px 0 #000;
 }
+.collections .stack.wide .stackLabel { font-size: 10px; line-height: 13px; }
 .objectiveStack { position: relative; flex: none; width: 52px; height: 60px; padding: 3px; border: 2px solid #ffd400; border-radius: 4px; background: #fffde8; cursor: pointer; }
 .objectiveStack img { width: 100%; height: 100%; object-fit: contain; }
 .objectiveStack b { position: absolute; right: 1px; bottom: 0; min-width: 15px; border-radius: 3px; background: #332b20; color: white; font-size: 13px; }
@@ -809,8 +864,13 @@ function selectCard(card) {
 .stackDialog { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .stackDialogHead { color: #fff; font-weight: bold; margin-bottom: 8px; }
 .stackDialogHead .actionsLineButton { margin: 0 0 0 10px; }
+.stackDialogHead.tabsHead .actionsLineButton { margin: 0 4px; }
+.stackDialogHead .actionsLineButton.selectedTab { background: #ffd400; }
 .stackDialogCards { display: flex; flex-wrap: wrap; gap: 4px; max-width: 70vw; max-height: 60vh; overflow-y: auto; background: #fffde8; padding: 8px; border-radius: 6px; }
-.stackDialogCards .empty { color: #666; padding: 8px; }
+.stackDialogCards .empty, .deckGroupCards .empty { color: #666; padding: 8px; }
+.stackDialogGroups { display: flex; flex-direction: column; gap: 10px; max-width: 75vw; max-height: 70vh; overflow-y: auto; background: #fffde8; padding: 10px; border-radius: 6px; box-sizing: border-box; }
+.deckGroup h4 { margin: 0 0 4px; text-align: left; color: #332b20; font-size: 14px; }
+.deckGroupCards { display: flex; flex-wrap: wrap; gap: 4px; }
 
 /* One-click card/gain choices: a small board-side menu instead of action-bar buttons. */
 .actionMenu {

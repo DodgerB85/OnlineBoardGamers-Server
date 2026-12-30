@@ -77,7 +77,7 @@ const rows = computed(() => {
 		const tokens = action ? view.historyActionTokens(action, colour) : []
 		// Auto follow-up actions are nested after the main action's tokens.
 		const nested = followups.map((followup) => view.historyActionTokens(followup, colour)).filter((list) => list.length)
-		const deltaTokens = view.historyDeltaTokens(gain)
+		const deltaTokens = view.historyDeltaTokens(gain, { dollars: !view.historyShowsIncome(action) })
 		// A turn of nothing but END_TURN (e.g. after an undo) still needs a clickable mark.
 		if (event === rf.HIST_END_TURN) tokens.push({ text: "⏭", cls: "historyArrow" })
 		else if (!actionType) {
