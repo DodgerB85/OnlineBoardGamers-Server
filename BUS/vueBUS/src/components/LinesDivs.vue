@@ -131,35 +131,21 @@ function addNewLine(lineID) {
 		line.classList.remove('new-line')
 	})
 
-	let startedEqual = model.addLine_core(controller.currentPlayerIndex(), lineID)
+	const needsEndJunction = model.addLine_core(controller.currentPlayerIndex(), lineID)
 
 	// Mark the new line segment for animation
 	const lineIndex = store.lines[lineID].length - 1
 	markLineAsAnimated(lineID, lineIndex)
 
-	let endJuncs = view.getJunctionsAtEndOfLine(lineID)
-	// Don't offer end junction selection on turn 0 otherwise FIRST line placed will trigger it
-	// (and never for bridge placements - a bridge does not move the player's end junctions)
-	if (store.gameflow.turn !== 0 && !startedEqual && !isBridgeSpace(lineID)) {
-		//console(`player.endJunctions: ${controller.currentPlayerObj().endJunctions}  -- endJuncs: ${endJuncs}`)
-
-		// ELSE find the new end junctions possibilities
-		if ((controller.currentPlayerObj().endJunctions[0] === endJuncs[0] && controller.currentPlayerObj().endJunctions[1] === endJuncs[1]) || (controller.currentPlayerObj().endJunctions[1] === endJuncs[0] && controller.currentPlayerObj().endJunctions[0] === endJuncs[1])) {
-			// Need to highlight which junction to pick
-			store.context.endJunctionsOptions = [lineID, [...endJuncs]]
-			return
-		}
-	}
+	// Need to highlight which junction to pick
+	if (needsEndJunction) store.context.endJunctionsOptions = [lineID, view.getJunctionsAtEndOfLine(lineID)]
 }
 
 function selectedEndJunction(junction) {
-	controller.currentPlayerObj().endJunctions = [junction, junction]
-	for (let i = 0; i < controller.currentPlayerObj().endLines.length; i++) {
-		// if junction not at end of line, update it
-		if (!view.getLinesAroundJunction(junction).includes(controller.currentPlayerObj().endLines[i])) {
-			controller.currentPlayerObj().endLines[i] = store.context.endJunctionsOptions[0]
-		}
-	}
+	const [lineID] = store.context.endJunctionsOptions
+	model.setLoopEnd(controller.currentPlayerIndex(), lineID, junction)
+	// Save the choice with the line which closed the loop, so that replays can use it
+	store.context.historyObj[store.context.historyObj.length - 1].push(junction)
 	store.context.endJunctionsOptions = []
 }
 
@@ -168,18 +154,15 @@ function getStrokeWidthForBusLine() {
 	if (personal.selectedBoard === rf.BOARD_OG) return 3
 }
 
-function getStrokeColourForBusLine(line) {
+function getStrokeColourForBusLine() {
 	if (personal.selectedBoard === rf.BOARD_20A_UNOFFICIAL || personal.selectedBoard === rf.BOARD_20A_CAPSTONE || personal.selectedBoard === rf.BOARD_PITTS) return "black"
-	if (personal.selectedBoard === rf.BOARD_OG) {
-		return "white"
-		return rf.getColourNameFromNumber(personal.getCorrectedColour(line))
-	}
+	if (personal.selectedBoard === rf.BOARD_OG) return "white"
 }
 
 // Calculate arrow direction based on line end data
 function getArrowDirection(circleObj) {
 	// Prevent the "undefined" error
-	if (!circleObj || !circleObj.fromJunction) return 0
+	if (circleObj?.fromJunction === undefined) return 0
 
 	const fromPos = view.getBuildingPos(circleObj.fromJunction, -1)
 	const toPos = view.getBuildingPos(circleObj.toJunction, -1)
@@ -281,7 +264,7 @@ const lineEndCircles = computed(() => {
 					:class="{ 'new-line': isNewLine(index1, index2) }"
 					:points="view.getLineSVGpoints(index1, index2)"
 					:style="{
-						stroke: getStrokeColourForBusLine(line),
+						stroke: getStrokeColourForBusLine(),
 						'stroke-width': getStrokeWidthForBusLine(),
 						fill: personal.prefersHighContrast ? `url(#busContrastPattern-${personal.getCorrectedColour(line)})` : rf.getColourNameFromNumber(personal.getCorrectedColour(line)),
 					}"></polygon>

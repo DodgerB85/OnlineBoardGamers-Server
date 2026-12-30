@@ -11,6 +11,27 @@ import { usePersonalStore } from "../stores/BUSpersonal.js"
 
 import i18n from "../i18n"
 
+// The action area row which each of these phases resolves
+const PHASE_ACTIONS = {
+	[rf.PHASE_LINE_EXPANSION]: 0,
+	[rf.PHASE_ADD_BUS]: 1,
+	[rf.PHASE_ADD_PAX]: 2,
+	[rf.PHASE_ADD_BLDGS]: 3,
+	[rf.PHASE_VROM]: 5,
+}
+
+// The history entry which a player's turn creates in each phase
+export const PHASE_HISTORY_TYPES = {
+	[rf.PHASE_SETUP_BLDGS]: rf.HIST_ADD_BLDG,
+	[rf.PHASE_SETUP_LINES]: rf.HIST_ADD_LINE,
+	[rf.PHASE_CHOOSE_ACTIONS]: rf.HIST_CHOOSE_ACTION,
+	[rf.PHASE_LINE_EXPANSION]: rf.HIST_ADD_LINE,
+	[rf.PHASE_ADD_PAX]: rf.HIST_ADD_PAX,
+	[rf.PHASE_ADD_BLDGS]: rf.HIST_ADD_BLDG,
+	[rf.PHASE_ALTER_TIME]: rf.HIST_ALTER_TIME,
+	[rf.PHASE_VROM]: rf.HIST_VROM,
+}
+
 export function canPlayerVrom(forceCheck) {
 	const store = useModelStore()
 	const personal = usePersonalStore()
@@ -19,114 +40,49 @@ export function canPlayerVrom(forceCheck) {
 		if (store.gameflow.phase !== rf.PHASE_VROM) return false
 	}
 
-	let player = currentPlayerObj()
+	const player = currentPlayerObj()
 
 	// Pittsburgh map: use network traversal to check if passengers can reach buildings
 	if (personal.selectedBoard === rf.BOARD_PITTS) {
-		// forceCheck callers (the skip loops in endPlayerTurn/endCurrentPhase, and the post-move
-		// checks) run before startPlayerTurn has set up the eligible list for the current player,
+		// forceCheck callers (skipPlayersUnableToVrom, and the post-move checks) run before
+		// startPlayerTurn has set up the eligible list for the current player,
 		// so refresh it here or every player gets wrongly skipped
 		if (forceCheck) setupPlayerVromPitts()
-		return canPlayerVromPittsCheck(player, store)
+		if (getPaxJunctionsPitts(player).length === 0) return cannotVrom(1, "actionArea.noPassengersOrDesignersNetwork")
+		if (store.context.eligibleJunctionsToVromPitts.length === 0) return cannotVrom(2, "actionArea.noPassengerReach")
+		return true
 	}
 
-	// Other boards: use simple anyPax/anyBldg logic
-	let anyPax = false
-	// If no pax on owned junctions, cannot vrom
-	for (let i = 0; i < player.playerJunctions.length; i++) {
-		if (store.junctions[player.playerJunctions[i]][rf.paxIdx] > 0) {
-			anyPax = true
-			break
-		}
-	}
-	if (!anyPax) {
-		store.context.turnEndingErrorMessage = i18n.global.t("actionArea.noPassengersNetwork")
-		if (store.context.historyObj.length === 0 || store.context.historyObj[store.context.historyObj.length - 1].length !== 1) store.context.historyObj.push([1])
-		return false
-	}
-	let anyBldg = false
-	for (let i = 0; i < player.playerJunctions.length; i++) {
-		for (let j = 0; j < store.junctions[player.playerJunctions[i]].length - 1; j++) {
-			if (store.junctions[player.playerJunctions[i]][j] === store.desiredBuilding) {
-				anyBldg = true
-				break
-			}
-		}
-	}
-	if (!anyBldg) {
-		store.context.turnEndingErrorMessage = i18n.global.t("actionArea.noDesiredBuildingsNetwork")
-		// if the end isn't a single item, push a single item
-		if (store.context.historyObj.length === 0 || store.context.historyObj[store.context.historyObj.length - 1].length !== 1) store.context.historyObj.push([2])
-		return false
-	}
+	// Other boards: use simple hasPax/hasBuilding logic
+	const hasPax = player.playerJunctions.some((junction) => store.junctions[junction][rf.paxIdx] > 0)
+	if (!hasPax) return cannotVrom(1, "actionArea.noPassengersNetwork")
+	const hasBuilding = player.playerJunctions.some((junction) => store.junctions[junction].slice(0, -1).includes(store.desiredBuilding))
+	if (!hasBuilding) return cannotVrom(2, "actionArea.noDesiredBuildingsNetwork")
 	return true
 }
 
-// Pure check for Pittsburgh VROM - no side effects
-function canPlayerVromPittsCheck(player, store) {
-	const personal = usePersonalStore()
-	// Network includes placed bridges joined to the player's line, so passengers
-	// on the far side of a bridge are also candidates
-	let networkJunctions = [...player.playerJunctions]
-	if (personal.selectedBoard === rf.BOARD_PITTS) networkJunctions = model.getPlayerNetworkJunctionsPitts(player)
-
-	// Find all junctions with passengers (or Splotter Designers)
-	let paxJunctions = []
-	for (let i = 0; i < networkJunctions.length; i++) {
-		if (store.junctions[networkJunctions[i]][rf.paxIdx] > 0 || pitts.getDesignerTransportJunction(store.jeroenStatus) === networkJunctions[i] || pitts.getDesignerTransportJunction(store.jorisStatus) === networkJunctions[i]) {
-			paxJunctions.push(networkJunctions[i])
-		}
-	}
-
-	if (paxJunctions.length === 0) {
-		store.context.turnEndingErrorMessage = i18n.global.t("actionArea.noPassengersOrDesignersNetwork")
-		if (store.context.historyObj.length === 0 || store.context.historyObj[store.context.historyObj.length - 1].length !== 1) store.context.historyObj.push([1])
-		return false
-	}
-
-	// Check if any passenger can reach a building with the desired type
-	// Use pre-computed eligibleJunctionsToVromPitts (set up in startPlayerTurn)
-	if (store.context.eligibleJunctionsToVromPitts.length === 0) {
-		store.context.turnEndingErrorMessage = i18n.global.t("actionArea.noPassengerReach")
-		if (store.context.historyObj.length === 0 || store.context.historyObj[store.context.historyObj.length - 1].length !== 1) store.context.historyObj.push([2])
-		return false
-	}
-
-	return true
-}
-
-// Pittsburgh VROM with side effect - sets up eligibleJunctionsToVromPitts
-// Call this once at start of VROM turn (from startPlayerTurn)
-export function setupPlayerVromPitts() {
+// Reasons: 1 - no passengers in the network, 2 - no building they can go to
+function cannotVrom(reason, message) {
 	const store = useModelStore()
-	const personal = usePersonalStore()
-	const player = currentPlayerObj()
-
-	let networkJunctions = [...player.playerJunctions]
-	if (personal.selectedBoard === rf.BOARD_PITTS) networkJunctions = model.getPlayerNetworkJunctionsPitts(player)
-
-	// Find all junctions with passengers (or Splotter Designers)
-	let paxJunctions = []
-	for (let i = 0; i < networkJunctions.length; i++) {
-		if (store.junctions[networkJunctions[i]][rf.paxIdx] > 0 || pitts.getDesignerTransportJunction(store.jeroenStatus) === networkJunctions[i] || pitts.getDesignerTransportJunction(store.jorisStatus) === networkJunctions[i]) {
-			paxJunctions.push(networkJunctions[i])
-		}
-	}
-
-	// Set up eligible junctions for Pittsburgh VROM
-	setUpPlayerVromPitts(paxJunctions, player, store)
+	store.context.turnEndingErrorMessage = i18n.global.t(message)
+	// Moves have several items, so if the last entry has a single item then the reason has already been added
+	const lastEntry = store.context.historyObj[store.context.historyObj.length - 1]
+	if (lastEntry?.length !== 1) store.context.historyObj.push([reason])
+	return false
 }
 
-function setUpPlayerVromPitts(paxJunctions, player, store) {
-	// Clear previous eligible junctions
-	store.context.eligibleJunctionsToVromPitts = []
+// Pittsburgh: all junctions in the player's network with passengers (or Splotter Designers)
+function getPaxJunctionsPitts(player) {
+	const store = useModelStore()
+	const designerJunctions = [store.jeroenStatus, store.jorisStatus].map(pitts.getDesignerStatusJunction)
+	return model.getConnectedJunctions(player, player.playerJunctions).filter((junction) => store.junctions[junction][rf.paxIdx] > 0 || designerJunctions.includes(junction))
+}
 
-	// For each passenger, check if they can reach a building with the desired type
-	for (const paxJunction of paxJunctions) {
-		if (canReachBuildingFromJunction(paxJunction, player, store)) {
-			store.context.eligibleJunctionsToVromPitts.push(paxJunction)
-		}
-	}
+// Pittsburgh: set up the junctions from which a passenger can reach a building of the desired type
+function setupPlayerVromPitts() {
+	const store = useModelStore()
+	const player = currentPlayerObj()
+	store.context.eligibleJunctionsToVromPitts = getPaxJunctionsPitts(player).filter((junction) => canReachBuildingFromJunction(junction, player, store))
 }
 
 // Can the given token at startJunction reach a building of the desired type (Pittsburgh-aware)?
@@ -146,8 +102,8 @@ export function canReachBuildingFromJunction(startJunction, player, store, token
 	//   (non convention-centre) desired building is in the network; when the convention centre is the
 	//   only desired stop, only the matching designer who has not yet visited it is an option
 	if (personal.selectedBoard === rf.BOARD_PITTS) {
-		const jeroenHere = pitts.getDesignerTransportJunction(store.jeroenStatus) === startJunction && store.jeroenStatus !== rf.DESIGNER_REMOVED
-		const jorisHere = pitts.getDesignerTransportJunction(store.jorisStatus) === startJunction && store.jorisStatus !== rf.DESIGNER_REMOVED
+		const jeroenHere = pitts.getDesignerStatusJunction(store.jeroenStatus) === startJunction && store.jeroenStatus !== rf.DESIGNER_REMOVED
+		const jorisHere = pitts.getDesignerStatusJunction(store.jorisStatus) === startJunction && store.jorisStatus !== rf.DESIGNER_REMOVED
 		const jeroenAllowed = tokenIdx === undefined || tokenIdx === rf.DESIGNER_JEROEN
 		const jorisAllowed = tokenIdx === undefined || tokenIdx === rf.DESIGNER_JORIS
 		const jeroenAttendedHere = jeroenHere && pitts.hasDesignerAttendedCon(store.jeroenStatus)
@@ -177,8 +133,6 @@ export function canReachBuildingFromJunction(startJunction, player, store, token
 // Pittsburgh map); success when `targetJunction` is reached (or, when none is given, when a junction
 // with an empty spot of the desired building type is reached)
 function reachableByBus(startJunction, targetJunction, player, store) {
-	const personal = usePersonalStore()
-
 	const visited = new Set()
 	const junctionsToVisit = [startJunction]
 
@@ -206,27 +160,11 @@ function reachableByBus(startJunction, targetJunction, player, store) {
 			const junctionsAtEnd = view.getJunctionsAtEndOfLine(lineID)
 			const otherJunction = junctionsAtEnd[0] === currentJunction ? junctionsAtEnd[1] : junctionsAtEnd[0]
 
-			// Check if this player has built this line
-			let canUseLine = store.lines[lineID].includes(player.colour)
-			
-			// Pittsburgh bridge usage: any player can use a bridge if it's connected to their network
-			if (personal.selectedBoard === rf.BOARD_PITTS && !canUseLine) {
-				if (rf.PITTS_BRIDGE_LINE_IDS.includes(lineID) && store.bridges.includes(lineID)) {
-					// Bridge is joined to the network if either end junction is reachable
-					if (visited.has(junctionsAtEnd[0]) || visited.has(junctionsAtEnd[1])) {
-						canUseLine = true
-					}
-				}
-			}
+			// Check if this player has built this line, or if it's a Pittsburgh bridge (which any player can use)
+			const canUseLine = store.lines[lineID].includes(player.colour) || store.bridges.includes(lineID)
 
-			if (canUseLine) {
-				// Check if movement is allowed (respect one-way streets)
-				if (canTravelOnLine(currentJunction, otherJunction)) {
-					if (!visited.has(otherJunction)) {
-						junctionsToVisit.push(otherJunction)
-					}
-				}
-			}
+			// Check if movement is allowed (respect one-way streets)
+			if (canUseLine && canTravelOnLine(currentJunction, otherJunction)) junctionsToVisit.push(otherJunction)
 		}
 	}
 
@@ -241,7 +179,7 @@ export function isJunctionReachableFrom(startJunction, targetJunction, player, s
 // Does the player's network contain a regular (non convention-centre) building of the desired type?
 // Convention-centre/airport spots stay empty (0) until occupied, so bare `desiredBuilding` values only match real buildings
 function playerHasRegularDesiredBuilding(player, store) {
-	const networkJunctions = model.getPlayerNetworkJunctionsPitts(player)
+	const networkJunctions = model.getConnectedJunctions(player, player.playerJunctions)
 	for (const junction of networkJunctions) {
 		for (let j = 0; j < store.junctions[junction].length - 1; j++) {
 			if (store.junctions[junction][j] === store.desiredBuilding) return true
@@ -275,19 +213,6 @@ function canTravelOnLine(fromJunction, toJunction) {
 	return true
 }
 
-/*
-function getEmptyBuildingSpots(checkAll) {
-	const store = useModelStore()
-	let ret = []
-	for (let i = 0; i < store.junctions.length; i++) {
-		for (let j = 0; j < store.junctions[i].length - 1; j++) {
-			if (store.junctions[i][j] === 0) ret.push([i, j])
-		}
-	}
-	if (checkAll) return ret
-	else return [...store.gameflow.fullTurnOrder]
-}
-*/
 export function currentPlayerIndex() {
 	const store = useModelStore()
 	if (store.gameflow.turnOrder.length > 0) return store.gameflow.turnOrder[0]
@@ -328,19 +253,31 @@ export function getPlayerByColour(colour) {
 
 export function getPlayerIndexFromColour(colour) {
 	const store = useModelStore()
-	let index = store.players.findIndex((object) => {
-		return object.colour === colour
-	})
-	return index
+	return store.players.findIndex((player) => player.colour === colour)
+}
+
+// The players who chose this phase's action, in the order their turns resolve
+function getPlayersForPhase() {
+	const store = useModelStore()
+	return store.actionAreaData[PHASE_ACTIONS[store.gameflow.phase]].filter((colour) => colour !== -1).map(getPlayerIndexFromColour)
 }
 
 export function canSkipPhase() {
 	const store = useModelStore()
-	if (store.gameflow.phase === rf.PHASE_LINE_EXPANSION && funcs.removeItemAll(store.actionAreaData[0], -1).length === 0) return true
-	if (store.gameflow.phase === rf.PHASE_ADD_PAX && funcs.removeItemAll(store.actionAreaData[2], -1).length === 0) return true
-	if (store.gameflow.phase === rf.PHASE_ADD_BLDGS && funcs.removeItemAll(store.actionAreaData[3], -1).length === 0) return true
-	if (store.gameflow.phase === rf.PHASE_VROM && funcs.removeItemAll(store.actionAreaData[5], -1).length === 0) return true
-	return false
+	return store.gameflow.phase in PHASE_ACTIONS && getPlayersForPhase().length === 0
+}
+
+export function setPhaseTurnOrder() {
+	const store = useModelStore()
+	store.gameflow.turnOrder = getPlayersForPhase()
+	store.gameflow.fullActionTurnOrder = [...store.gameflow.turnOrder]
+}
+
+// Lines are placed in turn order and then back in reverse. The last player places both of theirs in one turn, eg 1,2,3,4,3,2,1
+export function setSetupLinesTurnOrder() {
+	const store = useModelStore()
+	const { fullTurnOrder } = store.gameflow
+	store.gameflow.turnOrder = [...fullTurnOrder, ...[...fullTurnOrder].reverse().slice(1)]
 }
 
 export function startPlayerTurn() {
@@ -360,139 +297,127 @@ export function startPlayerTurn() {
 	// Choose Actions
 	// Line Expansion
 	else if (store.gameflow.phase === rf.PHASE_LINE_EXPANSION) {
-		store.context.linesLeftToPlace = model.maxBuses() - store.gameflow.turnOrder.length + 1 // + 60
-		if (store.players.length === 5) store.context.linesLeftToPlace++
-		//if (store.context.linesLeftToPlace <= 0) endPlayerTurn()
+		store.context.linesLeftToPlace = getPlacementsLeft()
 	}
 	// Add Pax
 	else if (store.gameflow.phase === rf.PHASE_ADD_PAX) {
-		store.context.passengersLeftToPlace = model.maxBuses() - (store.gameflow.fullActionTurnOrder.length - store.gameflow.turnOrder.length)
-		if (store.remainingPassengers <= 0 && (personal.selectedBoard !== rf.BOARD_PITTS || !pitts.canStillPlaceDesigner())) store.context.turnEndingErrorMessage = i18n.global.t("actionArea.noMorePassengers")
+		store.context.passengersLeftToPlace = getPassengersLeft()
+		if (!isAnyoneLeftToPlace(store.context.passengersLeftToPlace)) store.context.turnEndingErrorMessage = i18n.global.t("actionArea.noMorePassengers")
 	}
 	// Add Bldgs
 	else if (store.gameflow.phase === rf.PHASE_ADD_BLDGS) {
-		store.context.buildingsLeftToPlace = model.maxBuses() - store.gameflow.turnOrder.length + 1 // + 60
+		store.context.buildingsLeftToPlace = getPlacementsLeft()
 	}
 	// VROM
 	else if (store.gameflow.phase === rf.PHASE_VROM) {
 		store.context.remainingVroms = currentPlayerObj().buses
-		setupPlayerVromPitts()
+		if (personal.selectedBoard === rf.BOARD_PITTS) setupPlayerVromPitts()
 	}
 
 	// Save Reset
 	store.turnResetData = funcs.exportBUSmodel(false, true)
 }
 
-export function endPlayerChooseActionTurn() {
+// Line markers or buildings the current player can place - players later in the turn order can place more
+function getPlacementsLeft() {
+	const store = useModelStore()
+	const bonus = store.gameflow.phase === rf.PHASE_LINE_EXPANSION && store.players.length === 5 ? 1 : 0
+	return model.maxBuses() - store.gameflow.turnOrder.length + 1 + bonus
+}
+
+// Passengers the current player can place - players earlier in the turn order can place more
+function getPassengersLeft() {
+	const store = useModelStore()
+	return model.maxBuses() - (store.gameflow.fullActionTurnOrder.length - store.gameflow.turnOrder.length)
+}
+
+function skipPlayersUnableToPlace() {
+	const store = useModelStore()
+	while (store.gameflow.turnOrder.length > 0 && getPlacementsLeft() <= 0) {
+		model.addHistory(PHASE_HISTORY_TYPES[store.gameflow.phase], currentPlayerIndex(), [])
+		store.gameflow.turnOrder.shift()
+	}
+}
+
+// Pittsburgh: Splotter Designers can still be placed once the passengers have run out
+function isAnyoneLeftToPlace(passengersLeft) {
 	const store = useModelStore()
 	const personal = usePersonalStore()
-	// If action chose, rotate the turn order
+	return store.remainingPassengers > 0 || (personal.selectedBoard === rf.BOARD_PITTS && pitts.canStillPlaceDesigner(passengersLeft))
+}
+
+function skipPlayersUnableToAddPax() {
+	const store = useModelStore()
+	while (store.gameflow.turnOrder.length > 0) {
+		const passengersLeft = getPassengersLeft()
+		if (passengersLeft <= 0) model.addHistory(rf.HIST_ADD_PAX, currentPlayerIndex(), [])
+		// -1 shows that there are no passengers left to add
+		else if (!isAnyoneLeftToPlace(passengersLeft)) model.addHistory(rf.HIST_ADD_PAX, currentPlayerIndex(), [-1])
+		else return
+		store.gameflow.turnOrder.shift()
+	}
+}
+
+function skipPlayersUnableToVrom() {
+	const store = useModelStore()
+	// Everyone has at least one bus, so remainingVroms > 0
+	while (store.gameflow.turnOrder.length > 0 && !canPlayerVrom(true)) {
+		model.addHistory(rf.HIST_VROM, currentPlayerIndex(), [...store.context.historyObj])
+		store.resetVarsOnTurnEnd()
+		store.gameflow.turnOrder.shift()
+	}
+}
+
+export function endPlayerChooseActionTurn() {
+	const store = useModelStore()
+	const player = currentPlayerIndex()
+	// If action chosen, rotate the turn order
 	if (store.context.actionChosen) {
-		if (store.gameflow.phase === rf.PHASE_CHOOSE_ACTIONS) store.history.push([rf.HIST_CHOOSE_ACTION, store.gameflow.turnOrder[0], Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), [...store.context.historyObj]])
-		store.gameflow.turnOrder.push(store.gameflow.turnOrder.shift())
-		Bot.actionAnyBotMooves() // At end of player choosing an action
-		store.resetVarsOnTurnEnd()
+		model.addHistory(rf.HIST_CHOOSE_ACTION, player, [...store.context.historyObj])
+		store.gameflow.turnOrder.push(player)
 	}
-	// Else player has passed, so remove and check for next phase
-	else {
-		store.history.push([rf.HIST_CHOOSE_ACTION, store.gameflow.turnOrder[0], Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), [10]])
-		store.resetVarsOnTurnEnd()
-		store.gameflow.turnOrder.shift()
-		Bot.actionAnyBotMooves() // At end of player passing actions
-		if (store.gameflow.turnOrder.length === 0) endCurrentPhase()
-	}
+	// Else player has passed, so remove
+	else model.addHistory(rf.HIST_CHOOSE_ACTION, player, [10])
+	store.gameflow.turnOrder.shift()
+	store.resetVarsOnTurnEnd()
 
-	// Skip any players who have just used up their actions
-	while (store.gameflow.turnOrder.length > 0 && store.gameflow.phase === rf.PHASE_CHOOSE_ACTIONS && (store.players[store.gameflow.turnOrder[0]].remainingActions === 0 || store.players[store.gameflow.turnOrder[0]].passActionsFlag === true)) {
-		if (store.players[store.gameflow.turnOrder[0]].passActionsFlag === true) {
-			store.history.push([rf.HIST_CHOOSE_ACTION, store.gameflow.turnOrder[0], Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), [11]])
-			store.players[store.gameflow.turnOrder[0]].passActionsFlag = false
-		}
+	Bot.actionAnyBotMooves()
+
+	// Skip any players who are passing the rest of the phase, or who have used up their actions
+	while (store.gameflow.phase === rf.PHASE_CHOOSE_ACTIONS && store.gameflow.turnOrder.length > 0) {
+		const nextPlayer = currentPlayerObj()
+		if (nextPlayer.passActionsFlag) model.addHistory(rf.HIST_CHOOSE_ACTION, currentPlayerIndex(), [11])
+		else if (nextPlayer.remainingActions > 0) break
+		nextPlayer.passActionsFlag = false
 		store.gameflow.turnOrder.shift()
 	}
-
-	// Skip any players again -- THIS NEEDS TO BE HERE FOR SOME REASON
-	// SOMETHING TO DO WITH SOME PLAYERS SKIPPING AND OTHERS NOT, WHILST SOME HAVE 0 ACTIONS
-	// Skip any players who have just used up their actions
 
 	if (store.gameflow.turnOrder.length === 0) endCurrentPhase()
 	IO.saveGame(true)
-	//startPlayerTurn() // MOO
 }
 
 export function endPlayerTurn() {
 	const store = useModelStore()
-	const personal = usePersonalStore()
 	// history: [.., [HIST_ACTION, PLAYER_ID, TIMESTAMP, [PARAMS]], ... ]
-
-	if (store.gameflow.phase === rf.PHASE_SETUP_BLDGS) store.history.push([rf.HIST_ADD_BLDG, store.gameflow.turnOrder[0], Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), [...store.context.historyObj]])
-	else if (store.gameflow.phase === rf.PHASE_SETUP_LINES) store.history.push([rf.HIST_ADD_LINE, store.gameflow.turnOrder[0], Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), [...store.context.historyObj]])
-	else if (store.gameflow.phase === rf.PHASE_LINE_EXPANSION) store.history.push([rf.HIST_ADD_LINE, store.gameflow.turnOrder[0], Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), [...store.context.historyObj]])
-	else if (store.gameflow.phase === rf.PHASE_ADD_BLDGS) store.history.push([rf.HIST_ADD_BLDG, store.gameflow.turnOrder[0], Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), [...store.context.historyObj]])
-	else if (store.gameflow.phase === rf.PHASE_ADD_PAX) store.history.push([rf.HIST_ADD_PAX, store.gameflow.turnOrder[0], Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), [...store.context.historyObj]])
-	else if (store.gameflow.phase === rf.PHASE_ALTER_TIME) store.history.push([rf.HIST_ALTER_TIME, store.gameflow.turnOrder[0], Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), [...store.context.historyObj]])
-	else if (store.gameflow.phase === rf.PHASE_VROM) store.history.push([rf.HIST_VROM, store.gameflow.turnOrder[0], Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), [...store.context.historyObj]])
-
+	model.addHistory(PHASE_HISTORY_TYPES[store.gameflow.phase], currentPlayerIndex(), [...store.context.historyObj])
 	store.resetVarsOnTurnEnd()
 	store.gameflow.turnOrder.shift()
-	//Bot.updateTurnOrder()
-	// Skip players at start of player turn with low max buses
-	if (store.gameflow.phase === rf.PHASE_ADD_PAX && store.gameflow.turnOrder.length > 0) {
-		let actionsRemaining = 0
-		do {
-			actionsRemaining = model.maxBuses() - (store.gameflow.fullActionTurnOrder.length - store.gameflow.turnOrder.length)
-			if (actionsRemaining <= 0) {
-				store.history.push([rf.HIST_ADD_PAX, store.gameflow.turnOrder[0], Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), []])
-				store.gameflow.turnOrder.shift()
-				//Bot.updateTurnOrder()
-			}
-		} while (actionsRemaining <= 0 && store.gameflow.turnOrder.length > 0)
-	} else if (store.gameflow.phase === rf.PHASE_VROM) {
-		// Everyone has at least one bus, so remainingVroms > 0
-		while (store.gameflow.turnOrder.length > 0 && !canPlayerVrom(true)) {
-			store.history.push([rf.HIST_VROM, store.gameflow.turnOrder[0], Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), [...store.context.historyObj]])
-			store.resetVarsOnTurnEnd()
-			store.gameflow.turnOrder.shift()
-			// Bot.updateTurnOrder()
-			if (store.gameflow.turnOrder.length === 0) {
-				endCurrentPhase()
-				break
-				//return
-			}
-			//startPlayerTurn()
-		}
-	}
-	// Now skip players if there are no pax left to add (but not if they can still place a Designer at the Airport)
-	if (store.gameflow.phase === rf.PHASE_ADD_PAX && store.remainingPassengers <= 0 && store.gameflow.turnOrder.length > 0) {
-		do {
-			const paxCount = model.maxBuses() - (store.gameflow.fullActionTurnOrder.length - store.gameflow.turnOrder.length)
-			const canPlaceDesigner = personal.selectedBoard === rf.BOARD_PITTS && paxCount >= 2 && !pitts.designerArrivedThisRound() && (store.jeroenStatus === rf.DESIGNER_NOT_ARRIVED || store.jorisStatus === rf.DESIGNER_NOT_ARRIVED)
-			if (canPlaceDesigner) break
-			store.history.push([rf.HIST_ADD_PAX, store.gameflow.turnOrder[0], Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), [-1]])
-			store.gameflow.turnOrder.shift()
-		} while (store.gameflow.turnOrder.length > 0)
-	}
 
-	// Called at end of ALTER_TIME phase, so can check game end here
-	// EVALUATED EVERY TIME, BUT RUNS ONLY AT FIRST TIME - IE AFTER ALTER TIME
-	if (store.gameflow.turnOrder.length === 0) {
-		if (store.remainingTimeStones === 0) {
-			store.gameflow.gameEnded = 1
-			store.gameflow.phase = rf.PHASE_GAME_OVER
-			model.endGame()
-		} else {
-			endCurrentPhase()
-		}
-	} else {
-		// do nothing
-	}
-	if (store.gameflow.gameEnded === 0) Bot.actionAnyBotMooves()
+	if (store.gameflow.phase === rf.PHASE_ADD_PAX) skipPlayersUnableToAddPax()
+	else if (store.gameflow.phase === rf.PHASE_VROM) skipPlayersUnableToVrom()
+
+	// Taking the last time stone ends the game immediately
+	if (store.remainingTimeStones === 0) model.endGame(1)
+	else if (store.gameflow.turnOrder.length === 0) endCurrentPhase()
+	else Bot.actionAnyBotMooves()
 	IO.saveGame(true)
 } // End Player Turn
 
 export function endCurrentPhase() {
 	const store = useModelStore()
-	const personal = usePersonalStore()
+	// The game may have just ended while skipping players
+	if (store.gameflow.gameEnded > 0) return
+
 	// DO END PHASE STUFF
 	if (store.gameflow.phase === rf.PHASE_CHOOSE_ACTIONS) {
 		for (let i = 0; i < store.players.length; i++) store.players[i].passActionsFlag = false
@@ -505,173 +430,88 @@ export function endCurrentPhase() {
 	} while (canSkipPhase())
 
 	// SETUP NEW PHASE
-	if (store.gameflow.phase === rf.PHASE_SETUP_LINES) {
-		store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder].concat([...store.gameflow.fullTurnOrder].reverse())
-		store.gameflow.turnOrder.splice(store.players.length, 1)
-	}
+	if (store.gameflow.phase === rf.PHASE_SETUP_LINES) setSetupLinesTurnOrder()
 	// Phase choose actions
 	else if (store.gameflow.phase === rf.PHASE_CHOOSE_ACTIONS) {
 		store.gameflow.turn++
-		store.history.push([rf.HIST_NEW_TURN, -1, Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), [store.gameflow.turn]])
-		store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
-		// remove all non players
-		for (let i = store.gameflow.turnOrder.length - 1; i >= 0; i--) {
-			if (store.players[store.gameflow.turnOrder[i]].displayName === rf.BOT_NAME || store.players[store.gameflow.turnOrder[i]].remainingActions === 0) {
-				store.gameflow.turnOrder.splice(i, 1)
-			}
-		}
-		if (store.gameflow.gameEnded === 0) {
-			for (let i = 0; i < store.actionAreaData.length; i++) {
-				for (let j = 0; j < store.actionAreaData[i].length; j++) {
-					store.actionAreaData[i][j] = -1
-				}
-			}
-		}
+		model.addHistory(rf.HIST_NEW_TURN, -1, [store.gameflow.turn])
+		resetActionSelection()
 	}
-	// Phase Line Expansion
-	else if (store.gameflow.phase === rf.PHASE_LINE_EXPANSION) {
-		store.gameflow.turnOrder = funcs.removeItemAll([...store.actionAreaData[0]], -1)
-		// Swap colour number for array index number
-		for (let i = 0; i < store.gameflow.turnOrder.length; i++) store.gameflow.turnOrder[i] = getPlayerIndexFromColour(store.gameflow.turnOrder[i])
-		store.gameflow.fullActionTurnOrder = [...store.gameflow.turnOrder]
-		//Bot.updateTurnOrder()
+	// Phase Line Expansion and Phase Add Bldgs
+	else if (store.gameflow.phase === rf.PHASE_LINE_EXPANSION || store.gameflow.phase === rf.PHASE_ADD_BLDGS) {
+		setPhaseTurnOrder()
+		skipPlayersUnableToPlace()
 	}
 	// Phase Add Bus
 	else if (store.gameflow.phase === rf.PHASE_ADD_BUS) {
-		if (store.actionAreaData[1][0] !== -1) {
-			const busPlayer = getPlayerByColour(store.actionAreaData[1][0])
-			const addedBus = busPlayer.buses < 5
-			if (addedBus) {
-				busPlayer.buses++
-				store.context.lastBusPlayer = getPlayerIndexFromColour(store.actionAreaData[1][0])
-				store.context.lastBusIndex = busPlayer.buses
-			}
-			store.history.push([rf.HIST_ADD_BUS, getPlayerIndexFromColour(store.actionAreaData[1][0]), Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), [busPlayer.buses, addedBus ? 1 : 0]])
+		const [playerIndex] = getPlayersForPhase()
+		const player = store.players[playerIndex]
+		const addedBus = player.buses < 5
+		if (addedBus) {
+			player.buses++
+			store.context.lastBusPlayer = playerIndex
+			store.context.lastBusIndex = player.buses
 		}
+		model.addHistory(rf.HIST_ADD_BUS, playerIndex, [player.buses, addedBus ? 1 : 0])
+		// No one has a turn in this phase
 		endCurrentPhase()
-		// Re running this loop, so start turn after
 		return
 	}
 	// Phase Add Pax
 	else if (store.gameflow.phase === rf.PHASE_ADD_PAX) {
-		store.gameflow.turnOrder = funcs.removeItemAll([...store.actionAreaData[2]], -1)
-		// Swap colour number for array index number
-		for (let i = 0; i < store.gameflow.turnOrder.length; i++) store.gameflow.turnOrder[i] = getPlayerIndexFromColour(store.gameflow.turnOrder[i])
-		store.gameflow.fullActionTurnOrder = [...store.gameflow.turnOrder]
-		//Bot.updateTurnOrder()
-	}
-	// Phase Add Bldgs
-	else if (store.gameflow.phase === rf.PHASE_ADD_BLDGS) {
-		store.gameflow.turnOrder = funcs.removeItemAll([...store.actionAreaData[3]], -1)
-		// Swap colour number for array index number
-		for (let i = 0; i < store.gameflow.turnOrder.length; i++) store.gameflow.turnOrder[i] = getPlayerIndexFromColour(store.gameflow.turnOrder[i])
-		store.gameflow.fullActionTurnOrder = [...store.gameflow.turnOrder]
-		//Bot.updateTurnOrder()
+		setPhaseTurnOrder()
+		skipPlayersUnableToAddPax()
 	}
 	// Phase alter time
 	else if (store.gameflow.phase === rf.PHASE_ALTER_TIME) {
-		let botAlterTime = false
-		if (store.actionAreaData[4][0] !== -1) {
-			store.gameflow.turnOrder = [store.actionAreaData[4][0]]
-			store.gameflow.turnOrder[0] = getPlayerIndexFromColour(store.gameflow.turnOrder[0])
-			if (store.players[store.gameflow.turnOrder[0]].displayName === rf.BOT_NAME) botAlterTime = true
-			//Bot.updateTurnOrder()
-		}
-		if (botAlterTime || store.actionAreaData[4][0] === -1 || store.gameflow.turnOrder.length === 0) {
-			store.desiredBuilding++
-			if (store.desiredBuilding > rf.BLDG_PUB) store.desiredBuilding = rf.BLDG_HOME
-			store.history.push([rf.HIST_ALTER_TIME, -1, Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), [store.desiredBuilding]])
-			endCurrentPhase()
-			return
-		}
+		const stopTimeColour = store.actionAreaData[4][0]
+		if (stopTimeColour === -1) advanceTimeAutomatically()
+		else store.gameflow.turnOrder = [getPlayerIndexFromColour(stopTimeColour)]
 	}
 	// Phase VROM
 	else if (store.gameflow.phase === rf.PHASE_VROM) {
 		model.moveAllPassengersOntoCorrectBuilding(store.desiredBuilding)
-		store.gameflow.turnOrder = funcs.removeItemAll([...store.actionAreaData[5]], -1)
-		// Swap colour number for array index number
-		for (let i = 0; i < store.gameflow.turnOrder.length; i++) store.gameflow.turnOrder[i] = getPlayerIndexFromColour(store.gameflow.turnOrder[i])
-		store.gameflow.fullActionTurnOrder = [...store.gameflow.turnOrder]
-		//Bot.updateTurnOrder()
+		setPhaseTurnOrder()
+		skipPlayersUnableToVrom()
 	}
 	// Phase Change Start Player
 	else if (store.gameflow.phase === rf.PHASE_CHANGE_START_PLAYER) {
 		model.moveAllPassengersOntoJunctions()
-		// change start plasyer
-		if (store.actionAreaData[6][0] !== -1) {
-			let newStartPlayer = getPlayerIndexFromColour(store.actionAreaData[6][0])
-			var i = 0
-			do {
-				store.gameflow.fullTurnOrder.push(store.gameflow.fullTurnOrder.shift())
-				i++
-				if (i === 10) break
-			} while (store.gameflow.fullTurnOrder[0] !== newStartPlayer)
-			store.history.push([rf.HIST_STARTING_PLAYER, getPlayerIndexFromColour(store.actionAreaData[6][0]), Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), [...store.gameflow.fullTurnOrder]])
-		}
-		// Otherwise player to the left is now starting
-		else {
-			store.gameflow.fullTurnOrder.push(store.gameflow.fullTurnOrder.shift())
-			store.history.push([rf.HIST_STARTING_PLAYER, -1, Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), [...store.gameflow.fullTurnOrder]])
-		}
+		// -1 if no one chose the action
+		const newStartPlayer = getPlayerIndexFromColour(store.actionAreaData[6][0])
+		changeStartPlayer(newStartPlayer)
+		model.addHistory(rf.HIST_STARTING_PLAYER, newStartPlayer, [...store.gameflow.fullTurnOrder])
 
-		store.gameflow.phase = rf.PHASE_GAME_END_CHECK
 		// check game end
-		// No more building spots?
-		if (model.getEmptyBuildingSpots(true).length === 0) store.gameflow.gameEnded = 2
-		var eligiblePlayers = 0
-		for (let i = 0; i < store.players.length; i++) {
-			if (store.players[i].remainingActions > 0) eligiblePlayers++
-		}
-		if (eligiblePlayers <= 1) store.gameflow.gameEnded = 3
-		if (store.gameflow.gameEnded > 0) {
-			store.gameflow.phase = rf.PHASE_GAME_OVER
-			model.endGame()
-			return
-		} else endCurrentPhase()
+		store.gameflow.phase = rf.PHASE_GAME_END_CHECK
+		const gameEndReason = model.getRoundEndReason()
+		if (gameEndReason > 0) model.endGame(gameEndReason)
+		else endCurrentPhase()
+		return
 	}
 
-	// Skip players at START of new phase; someone at the end will always be able to play
-	if (store.gameflow.phase === rf.PHASE_LINE_EXPANSION || store.gameflow.phase === rf.PHASE_ADD_BLDGS) {
-		let actionsRemaining = 0
-		do {
-			if (store.gameflow.phase === rf.PHASE_LINE_EXPANSION) {
-				actionsRemaining = model.maxBuses() - store.gameflow.turnOrder.length + 1
-				if (store.players.length === 5) actionsRemaining++
-			} else if (store.gameflow.phase === rf.PHASE_ADD_BLDGS) actionsRemaining = model.maxBuses() - store.gameflow.turnOrder.length + 1
-			if (actionsRemaining <= 0) {
-				if (store.gameflow.phase === rf.PHASE_LINE_EXPANSION) store.history.push([rf.HIST_ADD_LINE, store.gameflow.turnOrder[0], Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), []])
-				else if (store.gameflow.phase === rf.PHASE_ADD_BLDGS) store.history.push([rf.HIST_ADD_BLDG, store.gameflow.turnOrder[0], Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), []])
-				store.gameflow.turnOrder.shift()
-				// Bot.updateTurnOrder()
-			}
-		} while (actionsRemaining <= 0)
-	} else if (store.gameflow.phase === rf.PHASE_VROM) {
-		// Everyone has at least one bus, so remainingVroms > 0
-		while (store.gameflow.turnOrder.length > 0 && !canPlayerVrom(true)) {
-			store.history.push([rf.HIST_VROM, store.gameflow.turnOrder[0], Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), [...store.context.historyObj]])
-			store.resetVarsOnTurnEnd()
-			store.gameflow.turnOrder.shift()
-			// Bot.updateTurnOrder()
-			if (store.gameflow.turnOrder.length === 0) {
-				endCurrentPhase()
-				return
-			}
-		}
-	}
-	// Now skip players if there are no pax left to add (but not if they can still place a Designer at the Airport)
-	else if (store.gameflow.phase === rf.PHASE_ADD_PAX && store.remainingPassengers <= 0 && store.gameflow.turnOrder.length > 0) {
-		do {
-			const paxCount = model.maxBuses() - (store.gameflow.fullActionTurnOrder.length - store.gameflow.turnOrder.length)
-			const canPlaceDesigner = personal.selectedBoard === rf.BOARD_PITTS && paxCount >= 2 && !pitts.designerArrivedThisRound() && (store.jeroenStatus === rf.DESIGNER_NOT_ARRIVED || store.jorisStatus === rf.DESIGNER_NOT_ARRIVED)
-			if (canPlaceDesigner) break
-			store.history.push([rf.HIST_ADD_PAX, store.gameflow.turnOrder[0], Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), [-1]])
-			store.gameflow.turnOrder.shift()
-			// Bot.updateTurnOrder()
-		} while (store.gameflow.turnOrder.length > 0)
-		if (store.gameflow.turnOrder.length === 0) {
-			endCurrentPhase()
-			return
-		}
-	}
+	// Also moves on to the next phase if there is no one left to play this one
 	Bot.actionAnyBotMooves()
 } // end current phase
+
+// Clear the action area, and give everyone who can still choose actions a turn
+export function resetActionSelection() {
+	const store = useModelStore()
+	store.gameflow.turnOrder = store.gameflow.fullTurnOrder.filter((index) => store.players[index].remainingActions > 0)
+	store.actionAreaData.forEach((row) => row.fill(-1))
+}
+
+// Time moves on by itself if there is no one to stop it
+export function advanceTimeAutomatically() {
+	const store = useModelStore()
+	model.advanceTime()
+	model.addHistory(rf.HIST_ALTER_TIME, -1, [store.desiredBuilding])
+}
+
+// If no one chose to be the starting player (-1), it moves to the player on the left
+export function changeStartPlayer(newStartPlayer) {
+	const store = useModelStore()
+	const { fullTurnOrder } = store.gameflow
+	const startPosition = newStartPlayer === -1 ? 1 : fullTurnOrder.indexOf(newStartPlayer)
+	store.gameflow.fullTurnOrder = [...fullTurnOrder.slice(startPosition), ...fullTurnOrder.slice(0, startPosition)]
+}

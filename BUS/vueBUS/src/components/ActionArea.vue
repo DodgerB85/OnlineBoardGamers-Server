@@ -138,8 +138,7 @@ function getBuildingImgBorder(bldgNum) {
 }
 function alterTime(stoppingTime) {
 	if (!stoppingTime) {
-		store.desiredBuilding++
-		if (store.desiredBuilding > rf.BLDG_PUB) store.desiredBuilding = rf.BLDG_HOME
+		model.advanceTime()
 		store.context.historyObj.push(store.desiredBuilding, 0)
 	} else {
 		controller.currentPlayerObj().timeStones++
@@ -196,8 +195,6 @@ function passKickout() {
 	personal.kickoutRequired = 0
 	personal.removeCurrentFlexTime = true
 	personal.removeCurrentFlexTimeName = controller.currentPlayerObj().name
-
-	if (store.gameflow.phase === rf.PHASE_CHOOSE_ACTIONS) controller.currentPlayerObj().remainingActions--
 
 	localEndPlayerTurn()
 }

@@ -4,6 +4,7 @@ import * as WS from "./BUSwebsocket"
 import * as Bot from "../js/BUSbot"
 import * as rf from "../js/BUSreference.js"
 import * as controller from "../js/BUScontroller.js"
+import * as replay from "../js/BUSreplay.js"
 import * as view from "../js/BUSview.js"
 
 import { useModelStore } from "../stores/BUSstore.js"
@@ -100,7 +101,7 @@ export async function saveGame(saveRewind) {
 		}
 		const data = await response.json()
 		if (data.syncError) {
-			failLoader(() => saveGame(saveRewind), i18n.global.t("io.olderVersion"))
+			failLoader(() => reloadGameData(), i18n.global.t("io.olderVersion"))
 			recoverFailedSave()
 			return
 		}
@@ -184,10 +185,16 @@ export async function saveBoardPreference(boardNumber) {
 }
 
 function applyGameData(data) {
+	const store = useModelStore()
 	const personal = usePersonalStore()
 	if (data.finishedGame) personal.finishedGame = true
 	if (data.seatPlayerNames) window.initData.seatPlayerNames = data.seatPlayerNames
 	if (data.myName) window.initData.name = data.myName
+	// Any open replay or half finished turn belongs to the old version of the game
+	replay.closeReplay()
+	const { errorText } = store.gameMessages
+	store.resetVarsOnTurnEnd()
+	store.gameMessages.errorText = errorText // Still explains why a save failed
 	funcs.importBUSmodel(data.gameData, personal.finishedGame, false)
 	resyncKickoutCountdown(data)
 	personal.latestUpdate = data.latestUpdate
@@ -217,6 +224,7 @@ export async function reloadGameData() {
 		}
 		const data = await response.json()
 		applyGameData(data)
+		saveFailed = false
 		clearLoader()
 		controller.startPlayerTurn()
 	} catch (error) {
@@ -390,6 +398,7 @@ export async function loadRewind() {
 			body: JSON.stringify({
 				action: "loadRewind",
 				gameID: personal.gameID,
+				latestUpdate: personal.latestUpdate,
 			}),
 			headers: { "X-CSRFToken": csrftoken },
 		})
@@ -399,34 +408,30 @@ export async function loadRewind() {
 		const data = await response.json()
 		if (data.syncError) {
 			store.performingRewind = false
-			failLoader(() => loadRewind(), i18n.global.t("io.olderVersion"))
+			failLoader(() => reloadGameData(), i18n.global.t("io.olderVersion"))
+			return
+		}
+		if (data.errorMessage) {
+			// Nothing changed, so the current turn carries on
+			store.rewindErrorText = data.errorMessage
+			store.performingRewind = false
+			clearLoader()
 			return
 		}
 		personal.latestUpdate = data.latestUpdate
-		// Hide the dropdown
-		if (data.errorMessage) {
-			store.rewindErrorText = data.errorMessage
-			store.performingRewind = false
-			controller.startPlayerTurn()
-		} else {
-			funcs.importBUSmodel(data.gameData, false, false)
+		store.resetVarsOnTurnEnd()
+		funcs.importBUSmodel(data.gameData, false, false)
+		model.addHistory(rf.HIST_REWIND, personal.pov, [])
 
-			store.history.push([rf.HIST_REWIND, personal.pov, Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), []])
+		// Re kick booted players
+		store.players.filter((player) => data.missingPlayers.includes(player.name)).forEach(model.replaceWithBot)
+		// The rewind may have gone back to one of their turns
+		Bot.actionAnyBotMooves()
+		store.performingRewind = false
 
-			// Re kick booted players
-			for (let i = 0; i < data.missingPlayers.length; i++) {
-				for (let j = 0; j < store.players.length; j++) {
-					if (store.players[j].name == data.missingPlayers[i]) {
-						store.players[j].displayName = rf.BOT_NAME
-						store.players[j].score = 0
-					}
-				}
-			}
-
-			// Send back to DB with another save
-			updateDataFromLoadRewind()
-		}
-		clearLoader()
+		// Send back to DB with another save
+		if (store.gameflow.gameEnded > 0) await saveGame(false)
+		else await updateDataFromLoadRewind()
 	} catch (error) {
 		console.error("Error rewinding data:", error)
 		store.performingRewind = false
@@ -458,6 +463,7 @@ async function updateDataFromLoadRewind() {
 				nextPlayer: [store.players[store.gameflow.turnOrder[0]].name], // USED > goes to currentPlayers
 				nextPlayerSeats: [store.gameflow.turnOrder[0]],
 				gameID: personal.gameID,
+				latestUpdate: personal.latestUpdate,
 				phase: store.gameflow.phase,
 				gameData: funcs.exportBUSmodel(false),
 			}),
@@ -467,19 +473,19 @@ async function updateDataFromLoadRewind() {
 			throw new Error("Network response was not ok")
 		}
 		const data = await response.json()
+		if (data.syncError) {
+			failLoader(() => reloadGameData(), i18n.global.t("io.olderVersion"))
+			return
+		}
 		personal.latestUpdate = data.latestUpdate
 		personal.secondsToNextKickout = data.secondsToNextKickout
 		clearLoader()
-		store.performingRewind = false
-		Bot.actionAnyBotMooves()
-		store.resetVarsOnTurnEnd()
 		controller.startPlayerTurn()
 
 		// BroadcasT UpDATE
 		WS.broadcastGameUpdate(wsConnecting)
 	} catch (error) {
 		console.error("Error updating data:", error)
-		store.performingRewind = false
 		controller.startPlayerTurn()
 		failLoader(() => updateDataFromLoadRewind(), i18n.global.t("io.updateError"))
 	}
@@ -491,7 +497,7 @@ export async function resign() {
 	const personal = usePersonalStore()
 
 	// Add history, and remove player
-	store.history.push([rf.HIST_RESIGN, store.gameflow.turnOrder[0], Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), []])
+	model.addHistory(rf.HIST_RESIGN, store.gameflow.turnOrder[0], [])
 	store.resetVarsOnTurnEnd()
 	store.gameflow.turnOrder.shift()
 
@@ -515,9 +521,7 @@ export async function resign() {
 			throw new Error("Network response was not ok")
 		}
 		//const data = await response.json()
-		clearLoader()
 		Bot.actionResign()
-		controller.startPlayerTurn()
 	} catch (error) {
 		console.error("Error resiging:", error)
 		failLoader(() => reloadGameData(), i18n.global.t("io.resignError"))
@@ -576,32 +580,12 @@ export async function saveGameDataAfterKickout() {
 		// Action the kick locally before the follow-up save, the way resign() does:
 		// until the kicked player leaves the turn order, saveGame still names them as
 		// nextPlayer and no player ends up is_current - the lobby's "no current player".
-		store.history.push([rf.HIST_KICKOUT, personal.pov, Math.round(new Date().getTime() / 1000 - personal.gameCreationTimestamp), [store.gameflow.turnOrder[0]]])
+		const kickedPlayer = store.gameflow.turnOrder[0]
+		model.addHistory(rf.HIST_KICKOUT, personal.pov, [kickedPlayer])
 		store.resetVarsOnTurnEnd()
-		store.players[store.gameflow.turnOrder[0]].displayName = rf.BOT_NAME
-		store.players[store.gameflow.turnOrder[0]].score = 0
-		store.players[store.gameflow.turnOrder[0]].remainingActions = 0
-		store.gameflow.turnOrder.shift()
-		// actionAnyBotMooves() returns early in PHASE_ADD_BUS / PHASE_ALTER_TIME,
-		// so an emptied turn order would otherwise reach saveGame unhandled
-		if (store.gameflow.turnOrder.length === 0) controller.endCurrentPhase()
-		// Now set the game to the next state
-		// Count non players and end game if only 1 left
-		var nbNonPlayers = 0
-		for (let i = 0; i < store.players.length; i++) if (store.players[i].displayName === rf.BOT_NAME) nbNonPlayers++
-
-		if (nbNonPlayers >= store.players.length - 1) {
-			// Only 1 player left, so end game
-			store.gameflow.phase = rf.PHASE_GAME_OVER
-			store.gameflow.gameEnded = 4
-			model.endGame()
-			saveGame(false)
-			return
-		} else {
-			Bot.actionAnyBotMooves()
-			saveGame(true)
-			controller.startPlayerTurn()
-		}
+		Bot.removePlayer(kickedPlayer)
+		Bot.actionAnyBotMooves()
+		saveGame(true)
 	} catch (error) {
 		console.error("Error kicking:", error)
 		failLoader(() => reloadGameData(), i18n.global.t("io.kickError"))
