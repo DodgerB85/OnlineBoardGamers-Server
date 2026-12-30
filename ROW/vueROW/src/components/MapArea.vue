@@ -367,10 +367,14 @@ function clickCity(idx, city) {
 	const atKc = g().atKansasCity()
 	// An extraordinary delivery has no income subphase, so no certificate choice applies.
 	const totals = atKc ? deliveryTotals(pd) : [0]
-	const cands = totals.map((total) => ({
-		label: t("row.map.deliveryOption", { certificates: total, income: deliveryIncome(name, total), transport: deliveryTransport(name) }),
-		run: () => controller.perform({ type: ActionType.DELIVER_TO_CITY, city: pd.city, certificates: total }),
-	}))
+	const cands = totals.map((total) => {
+		const income = deliveryIncome(name, total)
+		const transport = deliveryTransport(name)
+		return {
+			label: t("row.map.deliveryOption", { certificates: total, income, transport, net: income - transport }),
+			run: () => controller.perform({ type: ActionType.DELIVER_TO_CITY, city: pd.city, certificates: total }),
+		}
+	})
 	if (cands.length === 0) {
 		controller.perform({ type: ActionType.DELIVER_TO_CITY, city: pd.city, certificates: pd.certificates })
 		return
@@ -786,7 +790,8 @@ const cityDeliveryInfo = computed(() => {
 		const total = deliveryTotals(d)[0]
 		if (total === undefined) continue
 		const transport = deliveryTransport(d.city)
-		info.set(d.city, { transport, net: deliveryIncome(d.city, total) - transport })
+		const income = deliveryIncome(d.city, total)
+		info.set(d.city, { income, transport, net: income - transport })
 	}
 	return info
 })

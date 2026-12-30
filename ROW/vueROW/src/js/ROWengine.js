@@ -2167,7 +2167,7 @@ export class Game {
                 });
                 const cost = this.state.cattleMarket.buy(cards, action.cowboys, action.dollars);
                 for (const c of cards)
-                    ps.discardPile.unshift(c);
+                    ps.discardPile.unshift({ ...c, added: true });
                 ps.payDollars(cost.dollars);
                 ps.useCowboys(cost.cowboys);
                 return { immediate: [], actions: [], canUndo: true };
@@ -2350,6 +2350,7 @@ export class Game {
                     upgraded = { type: CattleType.SIMMENTAL, points: 5, value: 5 };
                 else
                     throw new ROWException(ROWError.CANNOT_UPGRADE_SIMMENTAL);
+                if (card.added) upgraded.added = true;
                 ps.hand.splice(idx, 1);
                 ps.gainCard(upgraded);
                 // Java discards the rest of the hand once no simmentals are left to upgrade.
@@ -2504,7 +2505,7 @@ export class Game {
             case ActionType.TAKE_BREEDING_VALUE_3_CATTLE_CARD: {
                 const card = (action.card ?? action.cattleCard);
                 this.state.cattleMarket.take(card);
-                ps.gainCard(card);
+                ps.gainCard({ ...card, added: true });
                 return null;
             }
             case ActionType.DRAW_2_CATTLE_CARDS: {

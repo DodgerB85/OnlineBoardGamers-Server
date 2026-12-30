@@ -233,7 +233,12 @@ def _row_hidden_for_viewer(request, game, *, reveal_all=False, current_name=None
                 players[gp.player.username] = gp.hiddenData
     else:
         players = {}
-    return {"common": common, "opening": opening, "players": players}
+    result = {"common": common, "opening": opening, "players": players}
+    # Other seats' draw/hand/discard are inspectable from the board, so send
+    # participants their deck blobs without exposing hidden history or turn state.
+    if user_gp and not (reveal_all or training_viewer or admin or finished):
+        result["decks"] = _row_all_player_hidden(game)
+    return result
 
 
 def _row_apply_saved_hidden(request, game, hidden, *, game_start=False, allow_all=False):

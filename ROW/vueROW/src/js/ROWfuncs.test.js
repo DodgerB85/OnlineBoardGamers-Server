@@ -213,6 +213,37 @@ describe("compact export", () => {
 		expect(restored.cattleMarket.drawStack.length).toBe(game.state.cattleMarket.drawStack.length)
 	})
 
+	it("merges other seats' deck blobs without exposing their hidden history", () => {
+		const { game, rng } = richGame()
+		const store = useModelStore()
+		store.game = game
+		const current = game.currentPlayer
+		const other = game.state.players.map((p) => p.name).find((name) => name !== current)
+		const otherBlob = exportROWmodel(game, rng, false, { alsoPlayers: [other] }).hiddenData.players[other]
+		const exported = exportROWmodel(game, rng)
+		const restored = importROWmodel(exported.gameData, {
+			playerName: current,
+			player: exported.hiddenData.player,
+			decks: { [current]: exported.hiddenData.player, [other]: otherBlob },
+		})
+		expect(restored.playerStates[other].hand).toEqual(game.playerState(other).hand)
+		expect(restored.playerStates[other].drawStack).toEqual(game.playerState(other).drawStack)
+		expect(restored.playerStates[other].discardPile).toEqual(game.playerState(other).discardPile)
+		expect(restored.hiddenHistory?.[other]).toBeUndefined()
+	})
+
+	it("keeps bought-card origin markers through the hidden export", () => {
+		const rng = new JavaRandom(5)
+		const game = Game.start(PLAYERS, defaultOptions("FIRST", { buildings: "BEGINNER" }), rng)
+		const current = game.currentPlayer
+		game.playerState(current).hand[0] = { ...game.playerState(current).hand[0], added: true }
+		useModelStore().game = game
+		const exported = exportROWmodel(game, rng)
+		const restored = importROWmodel(exported.gameData, exported.hiddenData)
+		const cards = [...restored.playerStates[current].hand, ...restored.playerStates[current].drawStack, ...restored.playerStates[current].discardPile]
+		expect(cards.some((card) => card?.added === true)).toBe(true)
+	})
+
 	it("does not save hidden nulls over a payload the viewer was not given", () => {
 		const { game, rng } = richGame()
 		const exported = exportROWmodel(game, rng)

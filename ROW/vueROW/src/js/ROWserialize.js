@@ -247,7 +247,8 @@ function compactCard(card) {
         if (type >= 0) {
             const value = card.value ?? rf.CATTLE_CARD_VALUE[card.type] ?? 0;
             const tuple = [rf.CARD_CATTLE, type, card.points ?? 0];
-            if (value !== rf.CATTLE_CARD_VALUE[card.type]) tuple.push(value);
+            if (value !== rf.CATTLE_CARD_VALUE[card.type] || card.added) tuple.push(value);
+            if (card.added) tuple.push(1);
             return tuple;
         }
         const objective = rf.OBJECTIVE_ID_VALUES.indexOf(card.id);
@@ -258,7 +259,9 @@ function compactCard(card) {
 function expandCard(card) {
     if (card?.[0] === rf.CARD_CATTLE) {
         const type = rf.CATTLE_TYPE_VALUES[card[1]];
-        return { type, points: card[2], value: card[3] ?? rf.CATTLE_CARD_VALUE[type] ?? 0 };
+        const expanded = { type, points: card[2], value: card[3] ?? rf.CATTLE_CARD_VALUE[type] ?? 0 };
+        if (card[4]) expanded.added = true;
+        return expanded;
     }
     if (card?.[0] === rf.CARD_OBJECTIVE) return OBJECTIVE_CARD_TYPES[rf.OBJECTIVE_ID_VALUES[card[1]]] ?? { id: rf.OBJECTIVE_ID_VALUES[card[1]] };
     if (card?.[0] === rf.CARD_STRING) return card[1];
@@ -968,6 +971,15 @@ export function applyCommonHidden(state, tuple) {
     if (state.kcSupply) state.kcSupply.piles = hidden.kcPiles;
     state.rngState = hidden.rngState;
     state.startingObjectiveCards = hidden.startingObjectiveCards;
+}
+/** Merge another seat's visible deck piles without its turn or hidden history. */
+export function applyPlayerDeck(state, playerName, tuple) {
+    const ps = state.playerStates?.[playerName];
+    if (!ps) return;
+    const hidden = expandPlayerHidden(tuple);
+    if (hidden.drawStack.some(Boolean)) ps.drawStack = hidden.drawStack;
+    if (hidden.hand.some(Boolean)) ps.hand = hidden.hand;
+    if (hidden.discardPile.some(Boolean)) ps.discardPile = hidden.discardPile;
 }
 export function applyPlayerHidden(state, playerName, tuple) {
     const ps = state.playerStates?.[playerName];

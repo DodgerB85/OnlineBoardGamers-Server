@@ -35,6 +35,39 @@ export function boardPlayersOrder() {
 	return [me, ...g.state.players.map(p => p.name).filter(n => n !== me)]
 }
 
+function deckDisplayOrder(a, b) {
+	return (a.value ?? 0) - (b.value ?? 0) || String(a.type ?? a.id ?? "").localeCompare(String(b.type ?? b.id ?? "")) || (a.points ?? 0) - (b.points ?? 0)
+}
+/**
+ * Group a player's cards for another player's deck dialog: base deck, bought
+ * cattle, and objectives not yet played. Origin flags on cards are exact; the
+ * public buy history fills in cards saved before origin flags existed.
+ */
+export function groupDeckCards(ps, zone, boughtCounts = {}) {
+	const all = [...(ps?.drawStack ?? []), ...(ps?.hand ?? []), ...(ps?.discardPile ?? [])].filter(Boolean)
+	const remaining = { ...boughtCounts }
+	const groupOf = new Map()
+	for (const card of all) {
+		if (isObjectiveCard(card)) groupOf.set(card, "objectives")
+		else if (card.added) {
+			groupOf.set(card, "bought")
+			if (remaining[card.type] > 0) remaining[card.type]--
+		}
+	}
+	for (const card of all) {
+		if (groupOf.has(card) || isObjectiveCard(card)) continue
+		if (remaining[card.type] > 0) {
+			groupOf.set(card, "bought")
+			remaining[card.type]--
+		} else groupOf.set(card, "base")
+	}
+	const cards = zone === "overall" ? all : [...(ps?.drawStack ?? []), ...(ps?.hand ?? [])].filter(Boolean)
+	const groups = { base: [], bought: [], objectives: [] }
+	for (const card of cards) groups[groupOf.get(card) ?? "base"].push(card)
+	for (const list of Object.values(groups)) list.sort(deckDisplayOrder)
+	return groups
+}
+
 /** Whether a card can be selected with the currently chosen card action. */
 export function canSelectCard(hand, card, selectedAction) {
 	if (!selectedAction) return false
