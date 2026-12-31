@@ -108,6 +108,13 @@ export function isSeatInactive(seat) {
 	return store.players[seat].displayName === rf.BOT_NAME
 }
 
+/** The turn-order seat `pov` acts for. Teams decide on conflict simultaneously, so any undecided team may answer. */
+export function activeSeatFor(pov) {
+	const { phase, turnOrder } = useModelStore().gameflow
+	if (isTeamGame() && rf.PHASE_CONFLICT_DECISIONS.includes(phase) && turnOrder.some((seat) => isSameTeam(seat, pov))) return leaderSeat(pov)
+	return turnOrder[0]
+}
+
 /** Can `pov` legally act as the active turn-order seat in this phase? */
 export function canPovPlayActive(pov, activeSeat, phase) {
 	if (!isTeamGame()) return pov === activeSeat

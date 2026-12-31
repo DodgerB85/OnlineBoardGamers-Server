@@ -823,7 +823,7 @@ def JCSdata(request, dataType=1):
         if request.user.is_authenticated:
             seat = pov_for_user(currentGame, request.user) if selected_seat is None else selected_seat
             data["deals"] = gameplay.deals_for(currentGame, seat)
-            if seat >= 0 and selected_seat is None and not gameplay.is_training(currentGame):
+            if seat >= 0 and selected_seat is None and not gameplay.is_training(currentGame) and "privateChat" in gameplay.starting_options(currentGame):
                 data["unreadMessages"] = unread_by_sender(request.user, currentGame.players.values("player"))
             data["privateCards"] = gameplay.private_cards(currentGame, seat)
             data["chatData"] = currentGame.chatData

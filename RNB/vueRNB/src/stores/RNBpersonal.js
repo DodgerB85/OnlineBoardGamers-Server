@@ -82,7 +82,7 @@ export const usePersonalStore = defineStore("personal", () => {
 		if (rf.ALL_PRE_PHASE_MAIN_PHASES.includes(store.gameflow.phase)) return true
 		if (teams.isTeamGame()) {
 			if (store.stackControl.loadedPreMove === true) return this.pov === store.gameflow.turnOrder[0]
-			return teams.canPovPlayActive(this.pov, store.gameflow.turnOrder[0], store.gameflow.phase)
+			return teams.canPovPlayActive(this.pov, teams.activeSeatFor(this.pov), store.gameflow.phase)
 		}
 		if (this.pov === store.gameflow.turnOrder[0]) return true
 		// If you loaded a pre move, you need to unlock before moving again

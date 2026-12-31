@@ -663,7 +663,8 @@ export async function saveConflictMove(saveRewind = true, overrideBKSN = null, o
 		for (let i = 0; i < store.gameflow.turnOrder.length; i++) {
 			const seat = store.gameflow.turnOrder[i]
 			const botsOnly = teams.isTeamGame() ? teams.teamMembers(teams.teamOf(seat)).every((member) => store.players[member].displayName === rf.BOT_NAME) : store.players[seat].displayName === rf.BOT_NAME
-			if (seat !== effectivePov && !botsOnly) {
+			// After a page load the order holds both teammates, and one answer covers the team
+			if (!teams.isSameTeam(seat, effectivePov) && !botsOnly) {
 				clientNextPlayerNames.push(store.players[seat].name)
 				clientNextPlayerSeats.push(seat)
 			}
@@ -887,6 +888,7 @@ export async function savePrePhaseConflict() {
 		phase: savingPhase,
 		conflictPreset: savedConflictPreset,
 	}
+	if (teams.isTeamGame()) conflictPresetMove.setAt = Date.now()
 	// Now reset the conflict choices
 	view.resetConflictPreferences()
 
@@ -1014,7 +1016,9 @@ export async function savePrePhaseMain() {
 				conflictPreset: [rf.CONFLICT_DECISION_NO_CONFLICT, 0, 0],
 			})
 	}
-	conflictPresetData = funcs.compressData64(conflictPresetMoves)
+	// Team mode saves the choice only when this member touched it, stamped so the last touched choice wins
+	if (teams.isTeamGame()) conflictPresetMoves.forEach((move) => (move.setAt = Date.now()))
+	if (!teams.isTeamGame() || store.conflictPresetTouched) conflictPresetData = funcs.compressData64(conflictPresetMoves)
 	// Finally, add any preset skip moves
 	if (rf.PHASE_BUILDINGS.includes(store.gameflow.phase)) {
 		if (store.conflictPreset.skipWonderPhaseDecision === rf.CONFLICT_SKIP_WONDER_PHASE_SKIP_ALL || store.conflictPreset.skipWonderPhaseDecision === rf.CONFLICT_SKIP_WONDER_PHASE_SKIP_WONDER_ONLY) {

@@ -96,3 +96,17 @@ test("the wall owner can still dock on their own coast", () => {
 	assert.ok(result, "owner can dock")
 	assert.ok(result.cost > 0, "docking costs a movement point")
 })
+
+test("a preset boat launch is rejected once another player's wall blocks the dock", () => {
+	const { store } = setupCoast(0)
+	const factoryLocation = [rf.LOCATION_LAND_VERTEX, 0, 0]
+	store.ALL_BUILDINGS.push({ id: 0, type: rf.BLDG_RAFT_FACTORY, location: factoryLocation, remainingConversions: 1 })
+	const launch = (transporterID, playerIndex) =>
+		stack.verifySingleStackAction({ action: rf.STACK_MANUAL_PRODUCTION, historyEntry: [rf.STACK_MANUAL_PRODUCTION, 0, transporterID, [0], [-3, 0]], playerIndex })
+	for (const ownerIndex of [0, 2]) {
+		store.ALL_TRANSPORTERS.push({ id: store.ALL_TRANSPORTERS.length, ownerIndex, type: rf.DONKEY, location: factoryLocation, remainingMoves: 3 })
+	}
+
+	assert.equal(launch(2, 2), 4, "a rival cannot launch through the wall")
+	assert.notEqual(launch(1, 0), 4, "the wall owner still can")
+})
