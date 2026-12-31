@@ -351,7 +351,7 @@ async function dealAct(operation, data) {
 		else restoreDraft(true); // my own deal
 	}
 }
-const privatePlayers = computed(() => (participant.value && !practice.value && !replay.value && init.selectedSeat == null
+const privatePlayers = computed(() => (init.startingOptions.includes("privateChat") && participant.value && !practice.value && !replay.value && init.selectedSeat == null
 	? init.playerNames.map((name, seat) => ({ name, seat })).filter(({ name }) => name && name !== init.name) : []));
 async function loadPrivate(name, body) {
 	const url = init.urls.privateChat.replace("USERNAME", encodeURIComponent(name));

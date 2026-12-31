@@ -50,6 +50,8 @@ def create_jcs_game(request):
     )
     if setup_draft:
         starting_options.append("setupDraft")
+    if "privateChat" in request.POST:
+        starting_options.append("privateChat")
     is_solo_game = max_players == 1
     game_status = "AVAILABLE"
     stats_exclude = False
