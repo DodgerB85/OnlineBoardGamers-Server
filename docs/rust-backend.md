@@ -202,7 +202,8 @@ JCS ships no Wasm. PPF ships Wasm only for its AI seats (`PPF/ai/README.md`):
   training runs, nets and CI). Pin the submodule to a release tag, never a
   branch commit. The OBG adapter (`lbr-web`) must be on the engine's `main`
   before tagging. Release order: engine PR → tag → move the submodule →
-  rebuild the assets → OBG PR.
+  rebuild the assets → OBG PR. A private engine repo needs a read-only CI token
+  with access to both repos in the `LBR_ENGINE_TOKEN` secret.
 
 **When the server loads a native module:**
 
