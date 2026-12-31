@@ -604,6 +604,9 @@ class JCSTurnTests(TestCase):
         for sender in (self.names[1], self.names[1], "outsider"):
             DirectMessage.objects.create(sender=User.objects.get(username=sender), recipient=me, body="hi")
         self.login_seat(0)
+        self.assertIsNone(unread())  # private chat is off unless chosen at setup
+        self.game.startingOptions = json.dumps([*json.loads(self.game.startingOptions or "[]"), "privateChat"])
+        self.game.save(update_fields=["startingOptions"])
         self.assertEqual(unread(), {self.names[1]: 2})
         self.login_seat(2)
         self.assertEqual(unread(), {})
@@ -1002,6 +1005,12 @@ class JCSSoloSetupTests(TestCase):
         state = gameplay.ensure_state(game)
         self.assertTrue(state["config"]["setupDraft"])
         self.assertEqual(state["config"]["players"], 3)
+
+    def test_private_chat_is_off_unless_checked(self):
+        off = self.create_solo(playerNumber="3", gameName="Table chat")
+        on = self.create_solo(playerNumber="3", gameName="Whispers", privateChat="on")
+        self.assertNotIn("privateChat", json.loads(off.startingOptions))
+        self.assertIn("privateChat", json.loads(on.startingOptions))
 
     def test_presenter_maps_crown_seat_and_names_for_solo(self):
         game = self.create_solo()

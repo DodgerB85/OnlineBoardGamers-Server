@@ -3,6 +3,8 @@ import { createPinia, setActivePinia } from "pinia"
 import { useModelStore } from "../stores/RNBstore.js"
 import * as rf from "./RNBreference.js"
 import * as teams from "./RNBteams.js"
+import * as controller from "./RNBcontroller.js"
+import { usePersonalStore } from "../stores/RNBpersonal.js"
 
 function addPlayers(store, count = 4) {
 	store.players.splice(0)
@@ -87,6 +89,26 @@ describe("RNB team helpers", () => {
 		expect(teams.teamLabel(1)).toBe("Team B")
 		expect(teams.playerLabel(0)).toBe("Player 0 (A)")
 		expect(teams.playerLabel(2)).toBe("Player 2 (B)")
+	})
+
+	test("every undecided team can answer a conflict decision, for itself", () => {
+		const store = useModelStore()
+		const personal = usePersonalStore()
+		store.gameflow.phase = rf.PHASE_CONFLICT_PRODUCTION_DECISION
+		// Team 0 has answered but, after a page load, its second seat still heads the order
+		store.gameflow.turnOrder = [1, 2, 3]
+		personal.pov = 3
+		expect(personal.canPlay()).toBe(true)
+		expect(controller.currentPlayerIndex()).toBe(2)
+		personal.trainingGame = true
+		expect(controller.currentPlayerIndex()).toBe(1)
+		personal.trainingGame = false
+		store.gameflow.turnOrder = [0]
+		expect(personal.canPlay()).toBe(false)
+		// Praying stays in strict order
+		store.gameflow.phase = rf.PHASE_CONFLICT_PRODUCTION_PRAYING
+		store.gameflow.turnOrder = [0, 2]
+		expect(personal.canPlay()).toBe(false)
 	})
 
 	test("compact export tail carries roster and moved locks, and restores them", () => {

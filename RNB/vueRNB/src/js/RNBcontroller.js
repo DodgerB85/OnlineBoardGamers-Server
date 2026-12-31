@@ -68,7 +68,8 @@ export function currentPlayerIndex() {
 	if (rf.ALL_PRE_PHASE_MAIN_PHASES.includes(store.gameflow.phase)) return personal.pov
 
 	if (teams.isTeamGame()) {
-		const activeSeat = store.gameflow.turnOrder[0]
+		// A practice game plays every seat in strict order
+		const activeSeat = personal.trainingGame ? store.gameflow.turnOrder[0] : teams.activeSeatFor(personal.pov)
 		if (Number.isInteger(activeSeat) && activeSeat >= 0 && activeSeat < store.players.length) return activeSeat
 		return personal.pov
 	}

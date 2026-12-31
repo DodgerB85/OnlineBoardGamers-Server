@@ -34,6 +34,7 @@ function initGameCreation(fillData, setupData = {}) {
 		}
 		document.getElementById("scenario").value = JCS_SCENARIOS.find((s) => startingOptions.includes(s)) || JCS_SCENARIOS[0]
 		document.getElementById("setupDraft").checked = startingOptions.includes("setupDraft")
+		document.getElementById("privateChat").checked = startingOptions.includes("privateChat")
 		document.getElementById("difficulty").value = JCS_DIFFICULTIES.find((d) => startingOptions.includes(d)) || "normal"
 	}
 }
