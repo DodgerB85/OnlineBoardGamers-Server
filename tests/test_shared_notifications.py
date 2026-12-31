@@ -18,7 +18,6 @@ from Lobby.sharedFunctions.sharedNotifications import (
     _SN_sendStuckTransactionNotification,
     is_admin_message_noise,
     shouldSendEmail,
-    shouldSendTurnWebhooksAndDiscord,
 )
 
 
@@ -95,7 +94,7 @@ class TestShouldSendEmail(TestCase):
         self.assertFalse(shouldSendEmail("yourTurnFactoryFix", self.user.username, unconfirmed, 10))
 
 
-class TestTurnExternalNotificationGate(TestCase):
+class TestTurnExternalNotifications(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="external_player", password="testpass123")
         self.profile = self.user.profile
@@ -105,46 +104,41 @@ class TestTurnExternalNotificationGate(TestCase):
         self.profile.discord_id = "discord-1"
         self.profile.save()
 
-    def test_follows_live_pace_and_your_turn_toggle(self):
-        self.assertFalse(shouldSendTurnWebhooksAndDiscord(self.profile, 10))
-        self.assertTrue(shouldSendTurnWebhooksAndDiscord(self.profile, 30))
-
-        self.profile.emailNotifications = json.dumps([0] + [1] * 10)
-        self.profile.save()
-        self.assertFalse(shouldSendTurnWebhooksAndDiscord(self.profile, 30))
-
-    def test_follows_the_email_pause(self):
-        now = round(time.time() / 60)
-        self.profile.stopEmailsUntil = now + 60
-        self.assertFalse(shouldSendTurnWebhooksAndDiscord(self.profile, 30))
-        self.profile.stopEmailsUntil = now - 60
-        self.assertTrue(shouldSendTurnWebhooksAndDiscord(self.profile, 30))
-        self.assertIsNone(self.profile.stopEmailsUntil)
-
     @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendEmail")
     @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendWebhooks")
     @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendDiscordDM")
-    def test_live_turn_skips_all_external_alerts(self, mock_discord, mock_webhooks, mock_email):
+    def test_live_turn_skips_email_but_still_sends_webhook_and_discord(self, mock_discord, mock_webhooks, mock_email):
         SN_sendNextTurnNotification("FCM", ["external_player"], 1, "Test Game", 1, 1, 10)
         mock_email.assert_not_called()
-        mock_webhooks.assert_not_called()
-        mock_discord.assert_not_called()
+        mock_webhooks.assert_called_once()
+        mock_discord.assert_called_once()
 
     @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendEmail")
     @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendWebhooks")
     @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendDiscordDM")
-    def test_turn_off_toggle_skips_all_external_alerts(self, mock_discord, mock_webhooks, mock_email):
+    def test_turn_off_toggle_skips_email_but_still_sends_webhook_and_discord(self, mock_discord, mock_webhooks, mock_email):
         self.profile.emailNotifications = json.dumps([0] + [1] * 10)
         self.profile.save()
         SN_sendNextTurnNotification("FCM", ["external_player"], 1, "Test Game", 1, 1, 30)
         mock_email.assert_not_called()
-        mock_webhooks.assert_not_called()
-        mock_discord.assert_not_called()
+        mock_webhooks.assert_called_once()
+        mock_discord.assert_called_once()
 
     @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendEmail")
     @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendWebhooks")
     @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendDiscordDM")
-    def test_async_turn_sends_webhook_and_discord_when_allowed(self, mock_discord, mock_webhooks, mock_email):
+    def test_email_pause_skips_email_but_still_sends_webhook_and_discord(self, mock_discord, mock_webhooks, mock_email):
+        self.profile.stopEmailsUntil = round(time.time() / 60) + 60
+        self.profile.save()
+        SN_sendNextTurnNotification("FCM", ["external_player"], 1, "Test Game", 1, 1, 30)
+        mock_email.assert_not_called()
+        mock_webhooks.assert_called_once()
+        mock_discord.assert_called_once()
+
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendEmail")
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendWebhooks")
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendDiscordDM")
+    def test_async_turn_sends_email_webhook_and_discord(self, mock_discord, mock_webhooks, mock_email):
         SN_sendNextTurnNotification("FCM", ["external_player"], 1, "Test Game", 1, 1, 30)
         mock_email.assert_called_once()
         mock_webhooks.assert_called_once()
