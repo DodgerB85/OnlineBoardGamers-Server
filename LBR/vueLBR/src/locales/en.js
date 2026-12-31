@@ -246,7 +246,6 @@ export default {
 		welcome: "Welcome to Land Between Rivers!",
 		shortPass: "Pass",
 		shortEndTurn: "End turn",
-		shortRefresh: "Refresh",
 		shortKick: "Kick",
 		shortLeave: "Resign",
 		shortRewind: "Rewind",
