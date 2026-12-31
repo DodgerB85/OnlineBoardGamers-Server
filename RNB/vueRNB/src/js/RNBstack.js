@@ -1969,7 +1969,6 @@ export function verifySingleStackAction(stackActionData, allowPairedCityBridge =
 	//**************************** END BUILDING ACTIONS **************************************************/
 	//**************************** PRODUCTION *********************************************** */
 	else if (action === rf.STACK_MANUAL_PRODUCTION) {
-		// TODO: make raft THEN someone builds wall to block it
 		// 	let stackAction = [rf.STACK_MANUAL_PRODUCTION, building.id, transporterID, [...stackLocation]]
 		let buildingID = stackAction[1]
 		const transporterID = stackAction[2]
@@ -1989,6 +1988,11 @@ export function verifySingleStackAction(stackActionData, allowPairedCityBridge =
 		// Allow ferry, in case of brackets hex
 		const validLocations = loc.getEligibleLocationsForInteractionWithinHexFromSingleLocation(transporterObj.location, true, "sbblg")
 		if (!util.includesArray(validLocations, landVertexLocation)) return 3
+		// A wall built after this move was preset can block the saved launch spot
+		if (rf.ALL_WATER_TRANSPORTER_BUILDINGS.includes(bldgObj.type) && stackAction.length > 4) {
+			const launchSpots = loc.getEligibleLocationsForInteractionWithinHexFromSingleLocation(bldgObj.location, false, playerIndex).filter(loc.isAnyWaterLocation).map(loc.getBucketLocationFromVertexLocation)
+			if (!util.includesArray(launchSpots, decompressWaterLocation(stackAction[4], true))) return 4
+		}
 
 		const bldgStats = model.getBuildingStatsFromBuildingID(buildingID)
 
