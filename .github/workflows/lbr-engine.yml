@@ -24,6 +24,7 @@ jobs:
         with:
           submodules: recursive
           fetch-depth: 0
+          token: ${{ secrets.LBR_ENGINE_TOKEN }}
 
       # A Dockerfile.prod change for another engine must not rebuild these assets.
       - id: scope
