@@ -269,6 +269,8 @@ test("envoy, votes, ship fitting and defence read from the position", () => {
 	assert.equal(describeOption({ amount: 2 }, who, "defenceChoice", defence), "Exhaust ally Sikhs");
 	assert.equal(describeOption({ amount: 0 }, who, "defenceChoice", defence), "Exhaust no ally");
 	assert.equal(describeOption({ amount: 3 }, who, "defenceChoice", { ...defence, defence_ask: { seat: 2, order: true } }), "Defend Bombay first");
+	assert.equal(decisionTitle("defenceChoice", { ...defence, defence_ask: { seat: 2, order: false, region: 3, need: 5 } }, who),
+		"Bombay is attacked with strength 5: choose which allies the Commander exhausts");
 });
 
 test("every engine decision Kind has a hint", () => {

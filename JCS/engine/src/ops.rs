@@ -365,13 +365,7 @@ impl State {
             // the Chairman proposes (or stops)
             if a == Action::Yes {
                 self.ctx.cur = self.ctx.cur.saturating_sub(1); // a Crown Chairman's bought requests
-                self.ctx.flag = true;
-                self.ctx.debt_yes.clear();
-                self.ctx.k = self.shares_of(ch);
-                self.ctx.list = (0..self.n())
-                    .filter(|&s| s != ch && self.shares_of(s) > 0)
-                    .map(|s| s as u32)
-                    .collect();
+                self.start_debt_poll(ch);
             } else {
                 self.ctx.j = 2;
             }
@@ -390,6 +384,26 @@ impl State {
             self.ctx.k = seats.into_iter().map(|x| self.shares_of(x)).sum();
         } else if a == Action::Yes {
             self.ctx.k += self.shares_of(s);
+        }
+        self.settle_debt_poll();
+    }
+
+    /// Ask the shareholders for one more Debt advance; the Chairman's own shares agree.
+    fn start_debt_poll(&mut self, chairman: u8) {
+        self.ctx.flag = true;
+        self.ctx.debt_yes.clear();
+        self.ctx.k = self.shares_of(chairman);
+        self.ctx.list = (0..self.n())
+            .filter(|&s| s != chairman && self.shares_of(s) > 0)
+            .map(|s| s as u32)
+            .collect();
+        self.settle_debt_poll();
+    }
+
+    /// Once a majority agrees, nobody else needs to be asked.
+    fn settle_debt_poll(&mut self) {
+        if self.rules_v21() && self.ctx.k * 2 > self.total_shares() {
+            self.ctx.list.clear();
         }
     }
 
@@ -413,14 +427,7 @@ impl State {
             } else {
                 // a consent poll, then back to allocating
                 self.ctx.flag2 = true;
-                self.ctx.flag = true;
-                let ch = self.chairman().unwrap();
-                self.ctx.debt_yes.clear();
-                self.ctx.k = self.shares_of(ch);
-                self.ctx.list = (0..self.n())
-                    .filter(|&s| s != ch && self.shares_of(s) > 0)
-                    .map(|s| s as u32)
-                    .collect();
+                self.start_debt_poll(self.chairman().unwrap());
                 self.ctx.j = 1;
             }
         }
@@ -932,10 +939,14 @@ impl State {
                 v.push(Action::BuyCompanyShip(z));
             }
         }
+        // rulebook: "spend funds in your treasury until it has at most £2 remaining"
+        if t <= 2 && !v.is_empty() {
+            v.push(Action::Done);
+        }
         v
     }
 
-    fn op_shipping(&mut self) -> bool {
+    pub(crate) fn op_shipping(&mut self) -> bool {
         let Some(h) = self.holder(Office::Shipping) else {
             self.op_next();
             return false;
@@ -953,7 +964,8 @@ impl State {
             kind: Kind::Shipping,
             proxy: None,
         };
-        if self.treasury[2] > 2 && !self.legal_shipping().is_empty() {
+        let may_stop_at = if self.rules_v21() { 1 } else { 2 };
+        if self.treasury[2] > may_stop_at && !self.legal_shipping().is_empty() {
             return true;
         }
         self.op_done(Office::Shipping);
@@ -989,7 +1001,7 @@ impl State {
                 }
                 zone
             }
-            _ => return,
+            _ => return self.op_done(Office::Shipping),
         };
         let crown_zone = if zone == CHINA {
             self.crown_holds(Office::China)

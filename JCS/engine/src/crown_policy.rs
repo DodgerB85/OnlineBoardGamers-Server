@@ -2629,7 +2629,7 @@ mod tests {
         let bribe = buy(PaidFavor::Bribe, 3);
         assert_eq!(s.legal_actions(), vec![bribe.clone(), Action::Done, Action::SkipFavors]);
         let s = s.apply(0, &bribe).unwrap();
-        assert_eq!(s.ctx.amounts, vec![2, 0, 0]);
+        assert_eq!(s.chairman(), Some(0));
     }
 
     #[test]
