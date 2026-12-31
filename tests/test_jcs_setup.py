@@ -246,6 +246,22 @@ class JCSTurnTests(TestCase):
             [actor],
         )
 
+    def test_stale_current_player_from_an_old_game_is_repaired(self):
+        actor = self.view()["actor"]
+        self.assertNotEqual(actor, 0)
+        self.game.players.update(is_current=False, remainingTurnOrder=None)
+        self.game.players.filter(seat_order=0).update(is_current=True, remainingTurnOrder=1)
+        self.login_seat(0)
+        with patch("Lobby.sharedFunctions.sharedFunctions.SF_kickoutRequired", return_value=2):
+            data = self.poll_view(0)
+        self.assertEqual((data["pausedSeat"], self.current()), (actor, [actor]))
+        # The show page repairs a stale save too.
+        self.game.players.update(is_current=False, remainingTurnOrder=None)
+        self.game.players.filter(seat_order=0).update(is_current=True, remainingTurnOrder=1)
+        page = self.client.get(reverse("JCS:showJCSgame", kwargs={"game_id": self.game.id}))
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(self.current(), [actor])
+
     def test_a_move_is_applied_and_the_current_player_follows_the_engine(self):
         result = self.view()
         self.login_seat(result["actor"])
