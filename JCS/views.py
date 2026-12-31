@@ -91,7 +91,8 @@ def showJCSgame(request, game_id=1, spoilerFree=False, replayStep=1):
     selected_seat, error = requested_seat(request, currentGame, request.GET.get("seat"))
     if error is not None:
         return error
-    gameplay.ensure_state(currentGame)
+    state = gameplay.ensure_state(currentGame)
+    sync_current_players(currentGame, presenter, state)
     aliases = gameplay.practice_display_names(currentGame)
     display = lambda names: [aliases.get(name, name) for name in names]
 
@@ -146,6 +147,16 @@ def showJCSgame(request, game_id=1, spoilerFree=False, replayStep=1):
     returnData["deals"] = [] if spoilerFree else gameplay.deals_for(currentGame, returnData["pov"])
     returnData["privateCards"] = gameplay.private_cards(currentGame, -1 if spoilerFree else returnData["pov"])
     return render(request, "JCS/showJCSgame.html", returnData)
+
+
+def sync_current_players(game, presenter, state):
+    """Repair old games whose saved current player no longer matches the engine."""
+    if game.gameStatus != "ACTIVE":
+        return
+    expected = gameplay.current_seats(game, state)
+    current = set(game.players.filter(is_current=True).values_list("seat_order", flat=True))
+    if current != set(expected):
+        presenter.setCurrentPlayersFromArrInTurnOrder(presenter.namesForSeats(expected), current_player_seats=expected)
 
 
 def seat_kickouts(presenter):
@@ -800,7 +811,8 @@ def JCSdata(request, dataType=1):
         return JsonResponse({"history": history["rows"], "last": history["last"]})
 
     presenter = cast("JCSpresenter", currentGame.presenter())
-    gameplay.ensure_state(currentGame)
+    state = gameplay.ensure_state(currentGame)
+    sync_current_players(currentGame, presenter, state)
 
     if dataType == 1:
         if currentGame.gameStatus == "FINISHED":

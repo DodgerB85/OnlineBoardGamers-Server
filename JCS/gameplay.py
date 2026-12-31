@@ -93,6 +93,17 @@ def waiting_planners(state, result, departed):
     return [seat for seat in result["planners"] if seat not in departed and str(seat) not in state.get("firmPlans", {})]
 
 
+def current_seats(game, state, result=None):
+    """Active seats the engine expects: firm planners, or the deciding seat."""
+    if game.gameStatus != "ACTIVE":
+        return []
+    result = rules_engine.run(state, -1) if result is None else result
+    if result["over"]:
+        return []
+    waiting = None if is_training(game) else waiting_planners(state, result, departed_seats(game))
+    return waiting or ([result["actor"]] if result["actor"] is not None else [])
+
+
 def play_departed(state, departed, practice=False):
     """Play on without a human: departed seats choose passively, and once every firm plan is in
     they are revealed together (a practice game has one human, who goes seat by seat instead).
