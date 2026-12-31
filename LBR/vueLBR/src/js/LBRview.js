@@ -331,7 +331,7 @@ export function historyRows(history, seatNames, welcomeTitle, numSeats = 1) {
 			else if (typeof raw.t === "number") elapsed = raw.t;
 		}
 		const action = historyEvent(raw);
-		if (action !== "start") {
+		if (action !== "start" && action !== "refresh") {
 			rows.push({
 				index,
 				seat: historySeat(raw),
@@ -410,8 +410,6 @@ export function historyTokens(rawEntry) {
 			return [{ text: t("history.shortDeclined") }];
 		case "warOrder":
 			return [{ text: t("history.shortOrder") }];
-		case "refresh":
-			return [{ text: t("history.shortRefresh") }];
 		case "kick":
 			return [{ text: t("history.shortKick") }];
 		case "leave":
