@@ -151,12 +151,11 @@ test("history rows synthesize the welcome card and mark turn and game boundaries
 		{ s: 1, a: "over", r: "treasures", turn: 2 },
 	];
 	const rows = historyRows(history, ["Ann", "Bob"], "Welcome!");
-	assert.deepEqual(rows.map((row) => row.index), [-1, 1, 2, 3, 4]);
+	assert.deepEqual(rows.map((row) => row.index), [-1, 1, 3, 4]);
 	assert.equal(rows[0].welcome, true);
 	assert.equal(rows[1].boundary, false);
-	assert.equal(rows[2].boundary, false);
+	assert.equal(rows[2].boundary, true);
 	assert.equal(rows[3].boundary, true);
-	assert.equal(rows[4].boundary, true);
 });
 
 test("compact history rows derive timestamps and turns from deltas and refreshes", () => {
@@ -178,6 +177,7 @@ test("compact history rows derive timestamps and turns from deltas and refreshes
 	assert.equal(kick.seat, 1);
 	assert.equal(kick.time, 766);
 	assert.equal(kick.turn, 2);
+	assert.equal(rows.some((row) => row.index === 2 || row.index === 4), false);
 	assert.deepEqual(rewind.parts, [{ text: en.history.shortRewind }]);
 	assert.equal(historyTitle(history[5], ["Ann", "Bob"]), "Ann rewound the game to here.");
 	assert.deepEqual(kick.parts, [{ text: en.history.shortKick }]);
@@ -198,8 +198,6 @@ test("history titles name icon-only colours and monuments", () => {
 test("history tokens use art and counts instead of prose", () => {
 	const tile = historyTokens({ s: 0, a: "tile", c: "R", p: 5 });
 	assert.deepEqual(tile, [{ tile: "R" }, { cell: 5 }]);
-	const refresh = historyRows([{ s: -1, a: "refresh", turn: 1 }], ["Ann"], "Welcome!")[1];
-	assert.equal(refresh.parts[0].text, en.history.shortRefresh);
 	const war = historyTokens({ s: 0, a: "war", c: "G", l: 1, n: 3, cells: [1] });
 	assert.deepEqual(war, [{ tile: "G" }, { leader: { seat: 1, colour: "G" } }, { text: "×3" }]);
 });
