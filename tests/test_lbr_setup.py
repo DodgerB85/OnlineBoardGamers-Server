@@ -207,13 +207,14 @@ class LBRCreationTests(TestCase):
         self.assertTrue(rematch.context["privateGame"])
         self.assertContains(rematch, "setupData.privateGame = true;")
 
-    def test_lobby_shows_the_land_between_rivers_countdown(self):
+    def test_lobby_shows_the_land_between_rivers_launch_link(self):
         lobby = self.client.get(reverse("index"))
-        self.assertContains(lobby, "newGameCountdown")
+        self.assertContains(lobby, f'href="{reverse("createLBRpage")}"')
         self.assertContains(lobby, "LBR/images/box.webp")
-        self.assertContains(lobby, "Coming Soon....")
-        self.assertContains(lobby, "Date.UTC(2027, 0, 1, 10, 0, 0)")
-        self.assertNotContains(lobby, "Click here to Play!")
+        self.assertContains(lobby, "Click here to Play!")
+        self.assertContains(lobby, "Click here to Play! Land Between Rivers")
+        self.assertNotContains(lobby, "newGameCountdown")
+        self.assertNotContains(lobby, "Coming Soon....")
 
     @override_settings(STORAGES=TEST_STORAGES)
     def test_create_and_show_pages_render(self):
@@ -586,7 +587,7 @@ class LBRTurnTests(TestCase):
         raw = json.loads(gzip.decompress(base64.b64decode(self.game.gameData)))
         self.assertIsInstance(raw, list)
         self.assertEqual(raw[0], rules_engine.STORAGE_VERSION)
-        self.assertEqual(len(raw), 26)
+        self.assertEqual(len(raw), 25)
         state = rules_engine.load(self.game.gameData)
         serialized = json.dumps(raw, separators=(",", ":"))
         self.assertLess(len(serialized), 2000)
@@ -603,7 +604,7 @@ class LBRTurnTests(TestCase):
         history = raw[rules_engine.HISTORY_SLOT]
         self.assertTrue(all(isinstance(row, list) and len(row) <= 4 for row in history))
         self.assertNotIn(rfLBR.HIST_REFRESH, [row[0] for row in history])
-        self.assertEqual(history[0], [rfLBR.HIST_START, -1, 0, self.game.maxPlayers])
+        self.assertEqual(history[0], [rfLBR.HIST_START, -1, 0])
         self.assertEqual(rules_engine.dump(state), self.game.gameData)
         rewind = json.loads(self.game.rewindData)
         self.assertTrue(rewind)
@@ -761,7 +762,7 @@ class LBRTurnTests(TestCase):
                     rules_engine.load(payload)
 
     def test_unknown_compact_storage_version_raises_engine_error(self):
-        packed = [999] + [None] * 25
+        packed = [999] + [None] * 24
         stored = base64.b64encode(gzip.compress(json.dumps(packed).encode("utf-8"), mtime=0)).decode("ascii")
         with self.assertRaises(rules_engine.EngineError):
             rules_engine.load(stored)
@@ -837,6 +838,9 @@ class LBRTurnTests(TestCase):
         self.game.refresh_from_db()
         committed = self.game.gameData
         latest = self.game.latestUpdate
+        receipt = rules_engine.load(committed)["lastActionID"]
+        self.assertEqual(len(receipt), 16)
+        int(receipt, 16)
 
         # The same request again, including its old latestUpdate, is a receipt.
         retry = self.client.post(reverse("LBR:processLBRturn"), payload, content_type="application/json")
@@ -1431,8 +1435,7 @@ class LBRTurnTests(TestCase):
         self.assertNotIn("seed", projected)
         self.assertEqual(sum(projected["bag"].values()), 0)
         self.assertGreater(projected["bagCount"], 0)
-        self.assertEqual(projected["history"][0][0], rfLBR.HIST_START)
-        self.assertEqual(projected["history"][0][3], self.game.maxPlayers)
+        self.assertEqual(projected["history"][0], [rfLBR.HIST_START, -1, 0])
 
         self.client.force_login(User.objects.get(username="outsider"))
         response = self.client.post(
@@ -1456,8 +1459,7 @@ class LBRTurnTests(TestCase):
         self.assertEqual(len(data["positions"]), len(data["history"]))
         self.assertEqual(sum(data["positions"][0]["players"][0]["hand"].values()), 6)
         self.assertEqual(sum(data["positions"][0]["players"][1]["hand"].values()), 0)
-        self.assertEqual(data["history"][0][0], rfLBR.HIST_START)
-        self.assertEqual(data["history"][0][3], self.game.maxPlayers)
+        self.assertEqual(data["history"][0], [rfLBR.HIST_START, -1, 0])
         self.assertNotIn("history", data["positions"][0])
 
 
@@ -1530,14 +1532,14 @@ class LBRSiteWiringTests(TestCase):
             {"s": -1, "a": "over", "r": "lastPlayer"},
         ])
         self.assertEqual(rows, [
-            [rfLBR.HIST_START, -1, 0, 2],
+            [rfLBR.HIST_START, -1, 0],
             [rfLBR.HISTORY_ACTION_CODES["tile"], 0, 0, (7 << 4) | (2 << 2) | 1],
             [rfLBR.HISTORY_ACTION_CODES["swap"], 0, 0, 1 | (1 << 16)],
             [rfLBR.HIST_OVER_LAST_PLAYER, -1, 0],
         ])
         decoded = lbr_history.decode_history(rows)
         self.assertNotIn("h", decoded[0])
-        self.assertEqual(decoded[0]["n"], 2)
+        self.assertNotIn("n", decoded[0])
         self.assertEqual((decoded[1]["c"], decoded[1]["p"], decoded[1]["x"]), ("G", 7, "war"))
         self.assertEqual(decoded[2]["t"], {"R": 1, "B": 0, "G": 1, "K": 0})
         self.assertNotIn("d", decoded[2])
@@ -1555,7 +1557,7 @@ class LBRSiteWiringTests(TestCase):
 
         pass_code = rfLBR.HISTORY_ACTION_CODES["pass"]
         history = [
-            [rfLBR.HIST_START, -1, 0, 2],
+            [rfLBR.HIST_START, -1, 0],
             [pass_code, 0, 0],
             [pass_code, 0, 0],
             [pass_code, 1, 0],
@@ -1606,13 +1608,13 @@ class LBRSiteWiringTests(TestCase):
         state["players"][seat]["hand"] = {"R": 0, "B": 0, "G": 0, "K": 0}
         played = rules_engine.apply_actions(state, seat, [{"type": "pass"}, {"type": "pass"}])
         self.assertNotIn(rfLBR.HIST_REFRESH, [row[0] for row in played["history"]])
-        self.assertEqual(played["history"][0], [rfLBR.HIST_START, -1, 0, 2])
+        self.assertEqual(played["history"][0], [rfLBR.HIST_START, -1, 0])
         saved = rules_engine.load(rules_engine.dump(played))
         self.assertNotIn(rfLBR.HIST_REFRESH, [row[0] for row in saved["history"]])
         self.assertNotIn("h", lbr_history.decode_entry(saved["history"][0]))
         projected = rules_engine.project(played, 0, (), False)
         self.assertNotIn(rfLBR.HIST_REFRESH, [row[0] for row in projected["history"]])
-        self.assertEqual(projected["history"][0], [rfLBR.HIST_START, -1, 0, 2])
+        self.assertEqual(projected["history"][0], [rfLBR.HIST_START, -1, 0])
 
     def test_history_event_is_appended_to_the_saved_state(self):
         from LBR.views import append_history_event
@@ -1626,6 +1628,12 @@ class LBRSiteWiringTests(TestCase):
         self.assertEqual(saved["history"][:-1], state["history"])
         self.assertEqual(saved["history"][-1], [rfLBR.HIST_KICK, 0, 1, 1])
         self.assertEqual(saved["v"], rules_engine.RULES_VERSION)
+
+    def test_kick_row_without_a_kicker_seat_survives_storage(self):
+        state = rules_engine.new_state(2, "default", False)
+        state["history"].append(lbr_history.encode_entry({"s": 0, "a": "kick", "b": -1}, 0))
+        loaded = rules_engine.load(rules_engine.dump(state))
+        self.assertEqual(loaded["history"][-1], [rfLBR.HIST_KICK, 0, 0])
 
     @override_settings(GAMES_IN_DEV={"LBR"}, SHOW_IN_DEV_GAME_TO={"dev"})
     def test_help_and_creation_work_by_link_while_the_game_is_unreleased(self):

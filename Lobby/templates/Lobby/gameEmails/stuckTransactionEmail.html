@@ -17,6 +17,12 @@
         {% url "KFW:showKFWgame" gameID as the_url %}
     {% elif game == "WEB" %}
         {% url "WEB:showWEBgame" gameID as the_url %}
+    {% elif game == "HEX" %}
+        {% url "HEX:showHEXgame" gameID as the_url %}
+    {% elif game == "BSL" %}
+        {% url "BSL:showBSLgame" gameID as the_url %}
+    {% elif game == "EST" %}
+        {% url "EST:showESTgame" gameID as the_url %}
     {% elif game == "RNB" %}
         {% url "RNB:showRNBgame" gameID as the_url %}
 {% elif game == "NTR" %}

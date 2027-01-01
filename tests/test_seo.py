@@ -23,6 +23,7 @@ class SeoTests(TestCase):
         self.assertIn("<loc>https://www.onlineboardgamers.com/ROW/help/</loc>", response.content.decode())
         self.assertIn("<loc>https://www.onlineboardgamers.com/UND/help/</loc>", response.content.decode())
         self.assertIn("<loc>https://www.onlineboardgamers.com/NTR/help/</loc>", response.content.decode())
+        self.assertContains(self.client.get("/llms.txt"), "https://www.onlineboardgamers.com/LBR/help/")
         self.assertContains(self.client.get("/llms.txt"), "https://www.onlineboardgamers.com/NTR/help/")
         self.assertContains(self.client.get("/llms.txt"), "https://www.onlineboardgamers.com/UND/help/")
 
@@ -34,6 +35,7 @@ class SeoTests(TestCase):
         self.assertNotIn("<loc>https://www.onlineboardgamers.com/ROW/help/</loc>", response.content.decode())
         self.assertNotIn("/NTR/help/", response.content.decode())
         self.assertNotIn("/UND/help/", response.content.decode())
+        self.assertNotContains(self.client.get("/llms.txt"), "/LBR/help/")
         self.assertNotContains(self.client.get("/llms.txt"), "/NTR/help/")
         self.assertNotContains(self.client.get("/llms.txt"), "/UND/help/")
 

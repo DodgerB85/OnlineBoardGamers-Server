@@ -25,7 +25,7 @@ except ImportError:  # pragma: no cover - deployment/build mistake
 RULES_VERSION = _native.rules_version() if _native else 3
 CELLS = 176
 STORAGE_VERSION = 3
-HISTORY_SLOT = 21
+HISTORY_SLOT = 20
 # Engine order of availableMonuments; the bitmask keeps it without strings.
 STORAGE_MONUMENTS = ("RG", "RB", "GB", "KR", "KG", "KB")
 PENDING_KINDS = ("treasure", "monument", "warOrder", "warSupport", "revoltSupport")
@@ -221,7 +221,6 @@ def _pack(state):
 
     display_names = state.get("displayNames")
     last_action_id = state.get("lastActionID")
-    follow_up = state.get("followUp")
     return [
         STORAGE_VERSION,
         state.get("v", RULES_VERSION),
@@ -241,7 +240,6 @@ def _pack(state):
         int(state.get("actionsUsed", 0) or 0),
         int(state.get("turnNumber", 1) or 1),
         _pack_pending(state.get("pending")),
-        0 if follow_up is None else follow_up,
         _pack_war(state.get("war")),
         _pack_revolt(state.get("revolt")),
         history,
@@ -285,8 +283,8 @@ def _validate_history(history, num_seats):
         raise _invalid_position()
     rows = []
     required_params = {
-        "start", "tile", "leader", "withdraw", "cat", "swap", "treasure",
-        "warOrder", "support", "monument", "war", "revolt", "evict", "kick",
+        "tile", "leader", "withdraw", "cat", "swap", "treasure",
+        "warOrder", "support", "monument", "war", "revolt", "evict",
     }
     for entry in history:
         if not isinstance(entry, (list, tuple)) or not 3 <= len(entry) <= 4:
@@ -302,7 +300,7 @@ def _validate_history(history, num_seats):
         if event in required_params:
             if not has_params:
                 raise _invalid_position()
-        elif has_params:
+        elif event != "kick" and has_params:
             raise _invalid_position()
         if has_params:
             params = entry[3]
@@ -316,8 +314,6 @@ def _validate_history(history, num_seats):
                 _require_int(params, 0, CELLS - 1)
             elif event == "swap":
                 _require_int(params, 0, 0xFFFFFFFF)
-            elif event == "start":
-                _require_int(params, 0, 4)
             elif event == "warOrder":
                 _require_int(params, 0, 3)
             elif event == "support":
@@ -435,12 +431,12 @@ def _unpack_war(packed, num_seats):
 
 
 def _unpack(packed):
-    if not isinstance(packed, list) or len(packed) != 26 or packed[0] != STORAGE_VERSION:
+    if not isinstance(packed, list) or len(packed) != 25 or packed[0] != STORAGE_VERSION:
         raise EngineError("The saved position has an unsupported format.")
     (
         _, version, num_seats, map_code, finish_round, tiles, leaders, treasures,
         catastrophes, unification, monuments, available_mask, players, bag,
-        active_seat, actions_used, turn_number, pending, follow_up, war, revolt,
+        active_seat, actions_used, turn_number, pending, war, revolt,
         history, display_names, last_action_id, seed, rng,
     ) = packed
     version = _require_int(version, 0)
@@ -550,11 +546,6 @@ def _unpack(packed):
     pending = _optional(pending)
     if pending is not None:
         state["pending"] = _unpack_pending(pending, num_seats)
-    follow_up = _optional(follow_up)
-    if follow_up is not None:
-        if not isinstance(follow_up, (dict, list)):
-            raise _invalid_position()
-        state["followUp"] = follow_up
     war = _optional(war)
     if war is not None:
         state["war"] = _unpack_war(war, num_seats)
@@ -595,7 +586,7 @@ def _stored_packed(stored):
         packed = json.loads(raw)
     except (TypeError, ValueError, UnicodeDecodeError, IndexError, KeyError, AttributeError, OverflowError) as error:
         raise EngineError("The saved position is not valid.") from error
-    if not isinstance(packed, list) or len(packed) != 26 or packed[0] != STORAGE_VERSION:
+    if not isinstance(packed, list) or len(packed) != 25 or packed[0] != STORAGE_VERSION:
         raise EngineError("The saved position has an unsupported format.")
     return packed
 

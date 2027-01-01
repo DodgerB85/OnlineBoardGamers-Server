@@ -39,6 +39,9 @@ from Lobby.sharedFunctions.sharedRefs import (
     SR_getCNSstartingOptionsHTML,
     SR_getDDLstartingOptionsHTML,
     SR_getFCMstartingOptionsHTML,
+    SR_getHEXstartingOptionsHTML,
+    SR_getBSLstartingOptionsHTML,
+    SR_getESTstartingOptionsHTML,
     SR_getHLCstartingOptionsHTML,
     SR_getINDstartingOptionsHTML,
     SR_getKFWstartingOptionsHTML,
@@ -306,6 +309,12 @@ def SF_serializeGame(game, user, player_context):
         startingOptionsHTML = SR_getKFWstartingOptionsHTML(startingOptionsArr)
     if game_code == "WEB":
         startingOptionsHTML = SR_getWEBstartingOptionsHTML(startingOptionsArr)
+    if game_code == "HEX":
+        startingOptionsHTML = SR_getHEXstartingOptionsHTML(startingOptionsArr)
+    if game_code == "BSL":
+        startingOptionsHTML = SR_getBSLstartingOptionsHTML(startingOptionsArr)
+    if game_code == "EST":
+        startingOptionsHTML = SR_getESTstartingOptionsHTML(startingOptionsArr)
     if game_code == "ROW":
         startingOptionsHTML = SR_getROWstartingOptionsHTML(startingOptionsArr)
     if game_code == "UND":
