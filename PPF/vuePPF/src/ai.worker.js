@@ -1,4 +1,4 @@
-// Runs the trained net's search for an AI seat off the page thread.
+// Runs the policy net's search for an AI seat off the page thread.
 // The Wasm engine and the weights load once, on the first request.
 let ai;
 
