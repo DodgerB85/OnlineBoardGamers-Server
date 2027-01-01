@@ -550,6 +550,8 @@ const computedTotalNeutralBricks = computed(() => {
 })
 
 const computedMaxNeutralBricks = computed(() => {
+	const customTurnLimit = personal.soloGame ? store.mapData.setupData.TL || 0 : 0
+	if (customTurnLimit > 0) return customTurnLimit
 	if (store.CUSTOM_RULES.includes(rf.CR_USE_ONLY_28_NEUTRAL_BRICKS)) return 28
 	if (personal.soloGame) return 20
 	return 33
