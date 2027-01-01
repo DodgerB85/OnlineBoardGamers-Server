@@ -1,8 +1,9 @@
 import json
 import time
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import translation
 
 import RNB.RNBconstants as rfRNB
@@ -10,11 +11,13 @@ from Lobby.models import Game, GamePlayer, Profile, User
 from Lobby.sharedFunctions.sharedNotifications import (
     SN_localizedPositionText,
     SN_send24HourTimedOutReminderEmail,
+    SN_sendDiscordDM,
     SN_sendFixNextTurnNotification,
     SN_sendNextTurnNotification,
     SN_sendPendingRNBturnNotification,
     SN_sendReminderEmail,
     SN_sendReminderExpiredEmail,
+    SN_sendWebhooks,
     _SN_sendStuckTransactionNotification,
     is_admin_message_noise,
     shouldSendEmail,
@@ -143,6 +146,38 @@ class TestTurnExternalNotifications(TestCase):
         mock_email.assert_called_once()
         mock_webhooks.assert_called_once()
         mock_discord.assert_called_once()
+
+
+@override_settings(DEBUG=False)
+class TestDiscordDeliveryFailures(TestCase):
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendAdminErrorMessage")
+    @patch("Lobby.sharedFunctions.sharedNotifications.config", return_value=False)
+    @patch("Lobby.sharedFunctions.sharedNotifications.requests.Session.post")
+    def test_discord_webhook_failure_reports_status(self, mock_post, mock_config, mock_admin):
+        profile = SimpleNamespace(
+            user=SimpleNamespace(username="webhook_user"),
+            webhooks='[["DC","https://discord.com/api/webhooks/123/token",""]]',
+        )
+        mock_post.return_value = SimpleNamespace(ok=False, status_code=404, text='{"message": "Unknown Webhook"}')
+
+        SN_sendWebhooks(profile, "Your turn", "Open", "https://example.com/")
+
+        mock_admin.assert_called_once()
+        self.assertIn("HTTP 404", mock_admin.call_args.args[0])
+
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendAdminErrorMessage")
+    @patch("Lobby.sharedFunctions.sharedNotifications.config", return_value="bot-token")
+    @patch("Lobby.sharedFunctions.sharedNotifications.requests.post")
+    def test_discord_dm_message_failure_reports_status(self, mock_post, mock_config, mock_admin):
+        channel_resp = SimpleNamespace(status_code=200, json=lambda: {"id": "channel"})
+        message_resp = SimpleNamespace(ok=False, status_code=403, text='{"message": "Cannot send messages to this user"}')
+        mock_post.side_effect = [channel_resp, message_resp]
+
+        SN_sendDiscordDM("123456789012345678", "Your turn", "Open", "https://example.com/")
+
+        self.assertEqual(mock_post.call_count, 2)
+        mock_admin.assert_called_once()
+        self.assertIn("HTTP 403", mock_admin.call_args.args[0])
 
 
 class TestReminderContent(TestCase):

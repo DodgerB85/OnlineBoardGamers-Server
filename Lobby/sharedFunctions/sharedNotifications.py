@@ -2016,7 +2016,9 @@ def SN_sendWebhooks(profile, messageText, urlText, urlRaw):
                     mention = f"<@{w_id}>\n" if w_id else ""
                     # Wrap urlRaw in < > to suppress the auto-embed
                     content = f"{mention}{messageText}\n[{urlText}](<{urlRaw}>)"
-                    session.post(w_url, json={"content": content}, timeout=10)
+                    response = session.post(w_url, json={"content": content}, timeout=10)
+                    if not response.ok:
+                        SN_sendAdminErrorMessage(f"Webhook failed ({w_type}) for user {profile.user.username}: HTTP {response.status_code} {response.text[:200]}")
                 # Slack
                 elif w_type == "SL":
                     mention = f"<@{w_id}>\n" if w_id else ""
@@ -2066,7 +2068,9 @@ def SN_sendDiscordDM(discordID, message_text, urlText, urlRaw):
         channel_id = channel_resp.json()["id"]
 
         # 3. SEND THE MESSAGE
-        requests.post(f"https://discord.com/api/v10/channels/{channel_id}/messages", json={"content": complete_message}, headers=headers, timeout=10)
+        message_resp = requests.post(f"https://discord.com/api/v10/channels/{channel_id}/messages", json={"content": complete_message}, headers=headers, timeout=10)
+        if not message_resp.ok:
+            SN_sendAdminErrorMessage(f"Discord DM failed for id: ({discordID}): HTTP {message_resp.status_code} {message_resp.text[:200]}")
     else:
         SN_sendAdminErrorMessage(f"Discord DM failed for id: ({discordID}): {channel_resp.text}")
 
