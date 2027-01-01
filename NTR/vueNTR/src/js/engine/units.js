@@ -46,13 +46,17 @@ export function isOnMap(piece) {
   return piece.position !== undefined
 }
 
-/** A copy of the state as the viewer sees it: the faces they may not see are removed. Browser-side projection, for tests and review. */
+/** A copy of the state as the viewer sees it: the faces and plans they may not see are removed. Browser-side projection, for tests and review. */
 export function viewFor(state, viewerPlayerId) {
   const view = structuredClone(state)
   for (const unit of view.units) {
     if (unit.playerId !== viewerPlayerId) {
       delete unit.face
     }
+  }
+  for (const field of ['attackPlan', 'defensePlan']) {
+    const plan = view.attack?.[field]
+    if (plan && plan.playerId !== viewerPlayerId) delete view.attack[field]
   }
   return view
 }

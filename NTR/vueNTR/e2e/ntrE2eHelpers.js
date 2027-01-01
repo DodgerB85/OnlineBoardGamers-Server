@@ -69,13 +69,13 @@ export function initData(overrides = {}) {
   }
 }
 
-// Build a saved position with one French and two Allied units facing each other, through the browser's own Vite modules.
-export async function buildBattleGameData(page, teamRules = 'shared') {
+// Build a saved position with a small battle set up, through the browser's own Vite modules.
+export async function buildBattleGameData(page, teamRules = 'shared', options = {}) {
   await page.route('**/static/fixture.html', (route) =>
     route.fulfill({ status: 200, contentType: 'text/html', body: '<!DOCTYPE html><html><body></body></html>' })
   )
   await page.goto(`${BASE_URL}fixture.html`)
-  return page.evaluate(async (rules) => {
+  return page.evaluate(async ({ rules, wide, otherTeammate }) => {
     const engine = await import('/static/js/engine/index.js')
     const harness = await import('/static/js/engine/harness.js')
     const save = await import('/static/js/NTRsave.js')
@@ -113,13 +113,25 @@ export async function buildBattleGameData(page, teamRules = 'shared') {
         state = hydrated.dehydrate()
       },
     }
-    harness.arrangeBattlefield(target, [
-      { id: 'F-unit', side: Side.French, face: harness.infantry(3), locale: 95, commanderId: 'davout' },
-      { id: 'A-unit', side: Side.Allied, face: harness.infantry(3), locale: 108, commanderId: 'langeron' },
-      { id: 'A-idle', side: Side.Allied, face: harness.infantry(1), locale: 108, commanderId: 'langeron' },
-    ])
+    const placements = wide
+      ? [
+          { id: 'F-one', side: Side.French, face: harness.infantry(3), locale: 93, commanderId: 'davout' },
+          { id: 'F-two', side: Side.French, face: harness.infantry(2), locale: 93, commanderId: 'davout' },
+          { id: 'A-one', side: Side.Allied, face: harness.infantry(2), locale: 94, commanderId: 'langeron' },
+          { id: 'A-two', side: Side.Allied, face: harness.infantry(2), locale: 94, commanderId: 'langeron' },
+          { id: 'A-three', side: Side.Allied, face: harness.cavalry(2), locale: 94, commanderId: 'langeron' },
+        ]
+      : [
+          { id: 'F-unit', side: Side.French, face: harness.infantry(3), locale: 95, commanderId: 'davout' },
+          ...(otherTeammate
+            ? [{ id: 'F-other', side: Side.French, face: harness.infantry(2), locale: 95, commanderId: 'lannes' }]
+            : []),
+          { id: 'A-unit', side: Side.Allied, face: harness.infantry(3), locale: 108, commanderId: 'langeron' },
+          { id: 'A-idle', side: Side.Allied, face: harness.infantry(1), locale: 108, commanderId: 'langeron' },
+        ]
+    harness.arrangeBattlefield(target, placements)
     return save.exportSave(state, actions)
-  }, teamRules)
+  }, { rules: teamRules, wide: false, otherTeammate: false, ...options })
 }
 
 export async function openGame(page, overrides = {}) {

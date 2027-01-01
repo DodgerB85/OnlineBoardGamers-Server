@@ -205,6 +205,14 @@ function doRetreat() {
       </div>
     </div>
 
+    <div v-if="mine && (picks || machine === MachineState.DefenseResponse || machine === MachineState.DefenseDeclaration || machine === MachineState.CounterAttackDecision)" class="mapPickLegend">
+      <span><i class="pickDot eligible"></i>{{ t('attack.mapEligible') }}</span>
+      <span><i class="pickDot picked"></i>{{ t('attack.mapPicked') }}</span>
+      <span v-if="machine === MachineState.AttackDeclaration || machine === MachineState.DefenseDeclaration"><i class="pickDot leader"></i>{{ t('attack.mapLeader') }}</span>
+      <span v-if="machine === MachineState.CounterAttackDecision"><i class="pickDot counter"></i>{{ t('attack.mapCounter') }}</span>
+      <span v-if="machine === MachineState.AttackDeclaration && needsTarget"><i class="pickDot target"></i>{{ t('attack.mapTarget') }}</span>
+    </div>
+
     <p v-if="!mine" class="hint waiting">{{ t('attack.waiting', { side: sideName(state.activePlayerIds[0]) }) }}</p>
 
     <!-- Defense response: defend with reserve pieces, or retreat -->
@@ -412,6 +420,13 @@ function doRetreat() {
 .attackProgress { margin-top: 6px; font-size: 11px; color: #555; }
 .progressTrack { height: 5px; margin-top: 2px; border-radius: 3px; background: #e3d8c2; overflow: hidden; }
 .progressFill { height: 100%; border-radius: 3px; background: #c0392b; transition: width .2s ease; }
+.mapPickLegend { display: flex; flex-wrap: wrap; gap: 3px 8px; margin: 0 0 6px; font-size: 11px; color: #555; }
+.pickDot { display: inline-block; width: 9px; height: 9px; margin-right: 3px; border: 2px solid; border-radius: 2px; vertical-align: middle; }
+.pickDot.eligible { border-color: #fff; background: #ffd400; box-shadow: 0 0 0 1px #b8a230; }
+.pickDot.picked { border-color: #ffd400; background: #fff9e9; }
+.pickDot.leader { border-color: #16a085; background: #e8f8f4; }
+.pickDot.counter { border-color: #e67e22; background: #fdf0e6; }
+.pickDot.target { border-color: #c0392b; background: #fdecea; }
 .hint { margin: 4px 0; color: #555; font-size: 13px; }
 .waiting { text-align: center; }
 .step { margin-top: 6px; }

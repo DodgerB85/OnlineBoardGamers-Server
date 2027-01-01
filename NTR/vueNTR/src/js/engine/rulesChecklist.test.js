@@ -6,7 +6,7 @@ import { ActionType } from './actions.js'
 import { MachineState } from './states.js'
 import { CommandKind } from './attackTypes.js'
 import { FeintEnd } from './attackDeclaration.js'
-import { alliedTurn, artillery, infantry, TestGame } from './harness.js'
+import { alliedTurn, artillery, frenchTurn, infantry, TestGame } from './harness.js'
 import { viewFor, visibleFace } from './units.js'
 import { suggestedDeployment } from './suggestedDeployment.js'
 import { applyActionDetailed } from './index.js'
@@ -100,6 +100,54 @@ describe('rule 18 checklist: deep ties at the Santon', () => {
   })
 })
 
+describe('rule 11 checklist: attack control and counter-attacks', () => {
+  it('keeps the attack actors on its steps until it resolves', () => {
+    const game = frenchTurn([
+      { id: 'F-inf', side: Side.French, face: infantry(3), locale: 95 },
+      { id: 'A-inf', side: Side.Allied, face: infantry(2), locale: 108 },
+    ])
+    const french = game.playerOf(Side.French)
+    const allied = game.playerOf(Side.Allied)
+    game.act(ActionType.ThreatenAttack, french, { approach: approach(95, 108) })
+    expect(game.state.machineState).toBe(MachineState.DefenseResponse)
+    expect(game.validActionTypes(french)).toEqual([])
+    expect([...game.validActionTypes(allied)].sort()).toEqual([ActionType.DeclareDefense, ActionType.Retreat].sort())
+  })
+
+  it('does not let artillery counter-attack, while the defender may decline', () => {
+    const game = frenchTurn([
+      { id: 'F-inf', side: Side.French, face: infantry(3), locale: 95 },
+      { id: 'A-inf', side: Side.Allied, face: infantry(2), locale: 108, commanderId: 'langeron' },
+      { id: 'A-gun', side: Side.Allied, face: artillery(), locale: 108, commanderId: 'langeron' },
+    ])
+    const french = game.playerOf(Side.French)
+    const allied = game.playerOf(Side.Allied)
+    game.act(ActionType.ThreatenAttack, french, { approach: approach(95, 108) })
+    game.act(ActionType.DeclareDefense, allied, { unitIds: ['A-inf', 'A-gun'] })
+    game.act(ActionType.PressAttack, french)
+    game.act(ActionType.LeadDefense, allied, { leaderIds: ['A-inf'] })
+    game.act(ActionType.DeclareAttack, french, {
+      orders: [{ kind: CommandKind.Unit, unitIds: ['F-inf'] }],
+      wide: false,
+      leaderIds: ['F-inf'],
+    })
+    expect(game.state.machineState).toBe(MachineState.CounterAttackDecision)
+    expect(() => game.act(ActionType.CounterAttack, allied, { unitIds: ['A-gun'] })).toThrow(/Artillery cannot counter-attack/)
+    game.act(ActionType.CounterAttack, allied, { unitIds: [] })
+    expect(game.state.machineState).toBe(MachineState.Retreating)
+  })
+
+  it('forces blocking pieces to defend rather than retreat before combat', () => {
+    const game = frenchTurn([
+      { id: 'F-inf', side: Side.French, face: infantry(3), locale: 95 },
+      { id: 'A-block', side: Side.Allied, face: infantry(2), locale: 108, facing: 95 },
+    ])
+    game.act(ActionType.ThreatenAttack, game.playerOf(Side.French), { approach: approach(95, 108) })
+    expect(game.state.machineState).toBe(MachineState.FeintDecision)
+    expect(game.state.attack.defendingUnitIds).toEqual(['A-block'])
+  })
+})
+
 describe('rule 12 checklist: artillery and retreats', () => {
   it('destroys retreating artillery even when no loss is assigned to it', () => {
     const game = alliedTurn([
@@ -127,6 +175,20 @@ describe('rule 12 checklist: artillery and retreats', () => {
 })
 
 describe('rule 7 checklist: shown faces and the fixed battery', () => {
+  it('keeps an attack plan private to the attacker in the viewer projection', () => {
+    const game = frenchTurn([
+      { id: 'F-inf', side: Side.French, face: infantry(3), locale: 95 },
+      { id: 'A-inf', side: Side.Allied, face: infantry(2), locale: 108 },
+    ])
+    const french = game.playerOf(Side.French)
+    const allied = game.playerOf(Side.Allied)
+    const plan = { kind: CommandKind.Unit, unitIds: ['F-inf'] }
+    game.act(ActionType.ThreatenAttack, french, { approach: approach(95, 108), plan })
+    expect(viewFor(game.state, french).attack.attackPlan).toEqual({ playerId: french, order: plan })
+    expect(viewFor(game.state, allied).attack).not.toHaveProperty('attackPlan')
+    expect(viewFor(game.state, undefined).attack).not.toHaveProperty('attackPlan')
+  })
+
   it('shows the fixed battery face-up to both players from deployment', () => {
     const game = new TestGame()
     game.deploy(Side.Allied)

@@ -272,6 +272,11 @@ export const en = {
   },
 
   attack: {
+    mapEligible: 'Eligible',
+    mapPicked: 'Picked',
+    mapLeader: 'Leader',
+    mapCounter: 'Counter-attack',
+    mapTarget: 'Strike target',
     attackers: 'Attacking units',
     retreatSummary: 'Retreat summary',
     retreatTotal: 'Steps lost: {steps}',

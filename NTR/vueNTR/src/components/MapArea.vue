@@ -163,7 +163,18 @@ const isSelected = (piece) => {
 const isPicked = (piece) => pickedIds.value.has(piece.id)
 const isEligible = (piece) => attackEligible.value.has(piece.id)
 const leaderIds = computed(() => new Set([...(store.draft.leaders ?? []), ...(store.draft.lead ?? [])]))
+const counterIds = computed(() => new Set(store.draft.counter ?? []))
 const isLeader = (piece) => leaderIds.value.has(piece.id)
+const isCounter = (piece) => counterIds.value.has(piece.id)
+const targetId = computed(() => {
+  const engineState = store.engineState
+  const attack = engineState?.attack
+  if (machine.value !== MachineState.AttackDeclaration || !attack || attack.defenseLeaderIds?.length !== 2) return null
+  const wide = (store.draft.wide ?? true) && AUSTERLITZ.approach(attack.attackApproach).wide
+  if (wide) return null
+  return store.draft.target ?? attack.defenseLeaderIds[0]
+})
+const isTarget = (piece) => targetId.value !== null && targetId.value === piece.id
 const isRevealed = (piece) => piece.kind === 'unit' && (piece.mine ? piece.seen : piece.type !== '?')
 const colourOf = (piece) => view.getMoraleColor(piece.side.toLowerCase())
 
@@ -614,12 +625,12 @@ async function saveBoardImage() {
           <g :transform="scaleTransform(group)">
             <rect class="groupHit" :x="group.hit.x" :y="group.hit.y" :width="group.hit.w" :height="group.hit.h" rx="4" />
             <g v-for="bar in group.bars" :key="bar.piece.id" class="unit" @click.stop="pick(group, bar.piece)">
-              <rect class="bar" :class="{ selected: isSelected(bar.piece), picked: isPicked(bar.piece), attackPick: isEligible(bar.piece), attackPicked: isEligible(bar.piece) && isPicked(bar.piece), attackLeader: isLeader(bar.piece), historyGlow: store.historyHighlights.unitIds.includes(bar.piece.id) }" :x="bar.x - FILL_W / 2" :y="bar.y - BAR_H / 2" :width="FILL_W" :height="BAR_H" rx="1.5" :fill="colourOf(bar.piece)" />
+              <rect class="bar" :class="{ selected: isSelected(bar.piece), picked: isPicked(bar.piece), attackPick: isEligible(bar.piece), attackPicked: isEligible(bar.piece) && isPicked(bar.piece), attackLeader: isLeader(bar.piece), attackCounter: isCounter(bar.piece), attackTarget: isTarget(bar.piece), historyGlow: store.historyHighlights.unitIds.includes(bar.piece.id) }" :x="bar.x - FILL_W / 2" :y="bar.y - BAR_H / 2" :width="FILL_W" :height="BAR_H" rx="1.5" :fill="colourOf(bar.piece)" />
               <circle v-if="bar.piece.moved" class="markMoved" :cx="bar.x" :cy="bar.y - 22" r="4.5" />
               <circle v-if="isRevealed(bar.piece)" class="markRevealed" :cx="bar.x" :cy="bar.y" r="4.5" />
               <rect v-if="bar.piece.fixed" class="markFixed" :x="bar.x - FILL_W / 2" :y="bar.y + BAR_H / 2 - 11" :width="FILL_W" height="10" rx="2" />
             </g>
-            <circle v-for="commander in group.commanders" :key="commander.piece.id" class="commander" :class="{ selected: isSelected(commander.piece), attackPick: isEligible(commander.piece), attackPicked: isEligible(commander.piece) && isPicked(commander.piece), attackLeader: isLeader(commander.piece), historyGlow: store.historyHighlights.commanderIds.includes(commander.piece.id) }" :cx="commander.x" :cy="commander.y" r="11" :fill="colourOf(commander.piece)" @click.stop="pick(group, commander.piece)"><title>{{ nameOf({ commander: commander.piece }) }}</title></circle>
+            <circle v-for="commander in group.commanders" :key="commander.piece.id" class="commander" :class="{ selected: isSelected(commander.piece), attackPick: isEligible(commander.piece), attackPicked: isEligible(commander.piece) && isPicked(commander.piece), attackLeader: isLeader(commander.piece), attackCounter: isCounter(commander.piece), attackTarget: isTarget(commander.piece), historyGlow: store.historyHighlights.commanderIds.includes(commander.piece.id) }" :cx="commander.x" :cy="commander.y" r="11" :fill="colourOf(commander.piece)" @click.stop="pick(group, commander.piece)"><title>{{ nameOf({ commander: commander.piece }) }}</title></circle>
             <text v-for="label in group.labels" :key="label.text + label.y" class="groupName" :class="{ detachedName: label.detached }" :transform="`translate(${label.x} ${label.y}) rotate(${-90 - orientation.angle})`" text-anchor="middle" :fill="view.getMoraleColor(label.side.toLowerCase())">{{ label.text }}</text>
           </g>
         </g>
@@ -796,11 +807,15 @@ async function saveBoardImage() {
 .bar.attackPick { stroke: rgba(255, 255, 255, .98); stroke-width: calc(4 * var(--gpx)); filter: drop-shadow(0 0 calc(2.5 * var(--gpx)) #ffd400); }
 .bar.attackPicked { stroke: #ffd400; stroke-width: calc(5 * var(--gpx)); }
 .bar.attackLeader { stroke: #16a085; stroke-width: calc(5 * var(--gpx)); filter: drop-shadow(0 0 calc(2.5 * var(--gpx)) #16a085); }
+.bar.attackCounter { stroke: #e67e22; stroke-width: calc(5 * var(--gpx)); filter: drop-shadow(0 0 calc(2.5 * var(--gpx)) #e67e22); }
+.bar.attackTarget { stroke: #c0392b; stroke-width: calc(5 * var(--gpx)); filter: drop-shadow(0 0 calc(2.5 * var(--gpx)) #c0392b); }
 .commander { stroke: #fff; stroke-width: calc(1.8 * var(--gpx)); filter: drop-shadow(0 calc(1 * var(--gpx)) calc(1.2 * var(--gpx)) rgba(0, 0, 0, .45)); }
 .commander.selected { stroke: #ff9f1a; stroke-width: calc(3 * var(--gpx)); }
 .commander.attackPick { stroke: #fff; stroke-width: calc(4 * var(--gpx)); filter: drop-shadow(0 0 calc(2.5 * var(--gpx)) #ffd400); }
 .commander.attackPicked { stroke: #ffd400; stroke-width: calc(5 * var(--gpx)); }
 .commander.attackLeader { stroke: #16a085; stroke-width: calc(5 * var(--gpx)); filter: drop-shadow(0 0 calc(2.5 * var(--gpx)) #16a085); }
+.commander.attackCounter { stroke: #e67e22; stroke-width: calc(5 * var(--gpx)); filter: drop-shadow(0 0 calc(2.5 * var(--gpx)) #e67e22); }
+.commander.attackTarget { stroke: #c0392b; stroke-width: calc(5 * var(--gpx)); filter: drop-shadow(0 0 calc(2.5 * var(--gpx)) #c0392b); }
 .groupName { font-family: Georgia, serif; font-style: italic; font-weight: bold; font-size: 20px; pointer-events: none; paint-order: stroke; stroke: rgba(255, 255, 255, .92); stroke-width: calc(3.2 * var(--gpx)); stroke-linejoin: round; }
 .groupName.detachedName { font-style: normal; font-weight: bold; font-size: 26px; stroke-width: calc(4 * var(--gpx)); }
 .markMoved { fill: #111; stroke: #fff; stroke-width: calc(1 * var(--gpx)); }
