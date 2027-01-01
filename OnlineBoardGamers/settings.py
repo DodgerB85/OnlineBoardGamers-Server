@@ -119,6 +119,10 @@ CSRF_FAILURE_VIEW = "Lobby.views.csrf_failure"
 
 SITE_ID = 1
 
+# Alpha games kept out of the public checkout; enable them only when their
+# source directory is present locally.
+OPTIONAL_GAME_APPS = ("HEX", "BSL", "EST")
+
 INSTALLED_APPS = [
     # 'FCM.apps.FCMConfig',
     # 'Lobby.apps.LobbyConfig',
@@ -148,9 +152,7 @@ INSTALLED_APPS = [
     "JCS",
     "TGT",
     "WEB",
-    "HEX",
-    "BSL",
-    "EST",
+    *[app for app in OPTIONAL_GAME_APPS if (BASE_DIR / app).is_dir()],
     "RNB",
     "URR",
     "DDL",
@@ -174,7 +176,9 @@ def game_stage(game_dir):
 # Game apps are the ones named by their three-letter game code.
 GAME_STAGES = {app: game_stage(BASE_DIR / app) for app in INSTALLED_APPS if len(app) == 3 and app.isupper()}
 # Hidden from public lists; beta games still show in the lobby and in their own create-page section.
-GAMES_IN_DEV = frozenset(code for code, stage in GAME_STAGES.items() if stage != "RELEASED")
+GAMES_IN_DEV = frozenset(code for code, stage in GAME_STAGES.items() if stage != "RELEASED") | frozenset(
+    code for code in OPTIONAL_GAME_APPS if code not in GAME_STAGES
+)
 
 APPEND_SLASH = True
 

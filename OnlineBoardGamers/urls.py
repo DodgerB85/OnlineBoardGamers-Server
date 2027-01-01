@@ -88,9 +88,11 @@ urlpatterns = [
     path("JCS/", include("JCS.urls")),
     path("TGT/", include("TGT.urls")),
     path("WEB/", include("WEB.urls")),
-    path("HEX/", include("HEX.urls")),
-    path("BSL/", include("BSL.urls")),
-    path("EST/", include("EST.urls")),
+    *[
+        path(f"{code}/", include(f"{code}.urls"))
+        for code in settings.OPTIONAL_GAME_APPS
+        if code in settings.INSTALLED_APPS
+    ],
     path("RNB/", include("RNB.urls")),
     path("LBR/", include("LBR.urls")),
     path("NTR/", include("NTR.urls")),
