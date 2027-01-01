@@ -4574,8 +4574,10 @@ def testWebhook(request):
             message += "<@" + notification[2] + ">\n"
         message += gettext("This is a test message from Online Board Gamers")
         try:
-            requests.post("" + notification[1], data={"content": message}, timeout=5)
+            response = requests.post(notification[1], json={"content": message}, timeout=5)
         except requests.exceptions.RequestException:
+            return JsonResponse({"errorMessage": gettext("Webhook test failed"), "type": 0})
+        if not response.ok:
             return JsonResponse({"errorMessage": gettext("Webhook test failed"), "type": 0})
         return JsonResponse({"response": "ok", "type": 0})
 

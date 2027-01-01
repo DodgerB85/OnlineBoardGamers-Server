@@ -96,6 +96,38 @@ class OtherWebhookViewTests(TestCase):
         mock_post.assert_not_called()
 
 
+class DiscordWebhookViewTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("discord-webhook-user", "dw@example.com", "pw")
+        self.client.force_login(self.user)
+
+    @patch("Lobby.views.requests.post")
+    def test_test_discord_webhook_rejects_failed_response(self, mock_post):
+        mock_post.return_value.ok = False
+        response = self.client.put(
+            reverse("testWebhook"),
+            data=json.dumps({"notification": ["Discord", "https://discord.com/api/webhooks/123/token", ""]}),
+            content_type="application/json",
+        )
+
+        self.assertIn("errorMessage", response.json())
+        self.assertEqual(
+            mock_post.call_args.kwargs["json"],
+            {"content": "This is a test message from Online Board Gamers"},
+        )
+
+    @patch("Lobby.views.requests.post")
+    def test_test_discord_webhook_accepts_ok_response(self, mock_post):
+        mock_post.return_value.ok = True
+        response = self.client.put(
+            reverse("testWebhook"),
+            data=json.dumps({"notification": ["Discord", "https://discord.com/api/webhooks/123/token", ""]}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.json(), {"response": "ok", "type": 0})
+
+
 @override_settings(DEBUG=False)
 class OtherWebhookDeliveryTests(TestCase):
     @patch("Lobby.sharedFunctions.sharedNotifications.config", return_value=False)
