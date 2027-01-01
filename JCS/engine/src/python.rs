@@ -253,7 +253,9 @@ fn redact_public_options(state: &State) -> Vec<Action> {
 }
 
 fn seat_view(state: &State, seat: u8) -> Value {
-    let mut view = json!(state.view(Some(seat)));
+    let mut seen = state.view(Some(seat));
+    seen.log.clear(); // the latest results are added below
+    let mut view = json!(seen);
     let deciding = state.decision.seat == Some(seat);
     let seated = usize::from(seat) < state.players.len() && !state.is_over();
     view["options"] = json!(if deciding { state.legal_actions() } else { vec![] });
@@ -306,7 +308,6 @@ fn seat_view(state: &State, seat: u8) -> Value {
         view["tradeShips"] = json!(state.ships_in_zone(state.pres_in_progress()));
     }
     view["aiCard"] = json!(ai_card(state));
-    view["log"] = json!([]);
     // only the player whose planned step failed is told on the table; History has the round
     if let Some(failed) = view["firm_failed"].as_array_mut() {
         failed.retain(|f| f["seat"] == json!(seat));
@@ -633,18 +634,18 @@ fn decision_row(state: &State, seat: u8, action: &Action, viewer: u8, time: Opti
     };
     // The bits of the position, as this viewer saw it when choosing, that history labels read
     // (office being filled, dial and law, dice): a few fields instead of the whole replay.
-    let mut seen = json!(state.view(Some(viewer)));
-    let mut before = json!({"ctx": seen["ctx"].take(), "dial": seen["dial"].take(), "vote": seen["vote"].take(), "decision": seen["decision"].take()});
+    let seen = state.view(Some(viewer));
+    let mut before = json!({"ctx": seen.ctx, "dial": seen.dial, "vote": seen.vote, "decision": seen.decision});
     if state.decision.kind == crate::action::Kind::DeployExhaust {
         before["deploy"] = json!({"force": state.ctx.cur, "strength": state.empire_strength(state.ctx.target)});
     }
     if matches!(state.decision.kind, crate::action::Kind::MergeDrop | crate::action::Kind::FirmConsent) {
-        for field in ["firm_prop", "merge_returns", "merge_excess"] {
-            before[field] = seen[field].take();
-        }
+        before["firm_prop"] = json!(seen.firm_prop);
+        before["merge_returns"] = json!(seen.merge_returns);
+        before["merge_excess"] = json!(seen.merge_excess);
     }
     if state.decision.kind == crate::action::Kind::FirmClash {
-        before["firm_round"] = seen["firm_round"].take();
+        before["firm_round"] = json!(seen.firm_round);
     }
     // a reveal is everyone's move
     let seat = if matches!(action, Action::FirmPlans(_)) { None } else { Some(seat) };

@@ -1748,3 +1748,147 @@ fn version_11_saves_keep_the_shipping_deploy_and_merger_rules_they_were_played_u
         assert_eq!(s.ctx.tried.is_empty(), legacy);
     }
 }
+
+/// Who `s` waits for, and with which question.
+fn asked(s: &State) -> (Option<u8>, Kind) {
+    (s.decision.seat, s.decision.kind)
+}
+
+#[test]
+fn a_prize_box_choice_does_not_swallow_the_next_purchase() {
+    let mut s = game();
+    s.prizes = Default::default();
+    s.prizes[1] = vec![0];
+    s.prizes[3] = vec![0];
+    s.prison = vec![0; (FAMILY - s.pieces_out(0)) as usize];
+    s.pending_take = vec![(0, 1)];
+    s.phase = Phase::Family;
+    s.bm_seen.push(Phase::Family);
+    s.ctx = Ctx::default();
+    s.ctx.i = s.family_order().iter().position(|&seat| seat == 0).unwrap();
+    s.ctx.j = 1;
+    s.ctx.n = 1; // a second writer is still to be bought
+    s.ctx.cards = vec![0];
+    s.ctx.a = Some(Action::Family(FamAct::Writer));
+    s.advance();
+    assert_eq!(asked(&s), (Some(0), Kind::TakePiece));
+    let s = s.apply(0, &Action::FromPrize(1)).unwrap();
+    assert_eq!(asked(&s), (Some(0), Kind::FamilyBuy));
+}
+
+#[test]
+fn a_position_with_nothing_to_do_yet_keeps_its_turn() {
+    // rulebook: "The Trade action can be taken anytime during a Presidency's operations"
+    let mut s = game();
+    s.regions[BOMBAY as usize].ctrl = Some(0);
+    s.offices[Office::Governor(BOMBAY).ix()].holder = Some(2);
+    s.offices[Office::President(0).ix()].holder = Some(1);
+    s.treasury[Office::President(0).ix()] = 0; // no trade until the Governor brings in a Tax
+    s.ctx = Ctx::default();
+    s.ctx.j = 1;
+    s.ctx.pos = vec![1000, BOMBAY as u32];
+    assert!(s.op_presidency(0));
+    assert_eq!(asked(&s), (Some(2), Kind::Administer));
+    assert_eq!(s.ctx.pos, vec![1000]);
+}
+
+#[test]
+fn a_deploy_given_up_before_the_roll_readies_its_pieces() {
+    let mut s = game();
+    s.phase = Phase::Operation;
+    s.ctx = Ctx::default();
+    s.ctx.i = 4;
+    s.armies[0].officers = vec![(1, false)];
+    s.armies[0].regiments = 1;
+    s.do_deploy_target(Action::Region(BOMBAY));
+    s.do_deploy_exhaust(Action::Exhaust(Unit::Officer(1)));
+    s.do_deploy_exhaust(Action::Exhaust(Unit::Regiment));
+    assert_eq!(s.ready_units(0), vec![]);
+    s.do_deploy_exhaust(Action::Done);
+    assert_eq!(s.ready_units(0).len(), 2);
+    assert_eq!(s.ctx.j, 22, "the Commander may pick another region");
+}
+
+#[test]
+fn the_last_two_pounds_of_shipping_are_optional() {
+    // rulebook: "spend funds in your treasury until it has at most £2 remaining"
+    let mut s = game();
+    s.offices[Office::Shipping.ix()].holder = Some(1);
+    s.decide(1, Kind::Shipping);
+    s.treasury[Office::Shipping.ix()] = 3;
+    assert!(!s.legal_shipping().contains(&Action::Done));
+    s.treasury[Office::Shipping.ix()] = 2;
+    assert!(s.legal_shipping().contains(&Action::Done));
+    assert!(s.op_shipping(), "a lease costs £2: the Manager is asked");
+}
+
+#[test]
+fn a_debt_vote_ends_with_the_majority() {
+    let mut s = game();
+    s.offices[Office::Chairman.ix()].holder = Some(0);
+    s.court = vec![0, 0, 1, 2, 3]; // the Chairman's own 3 shares of 6 are no majority yet
+    s.ctx = Ctx::default();
+    s.decide(0, Kind::DebtConsent);
+    s.do_debt_consent(Action::Yes);
+    assert_eq!(s.ctx.list, vec![1, 2, 3]);
+    s.do_debt_consent(Action::Yes);
+    assert!(s.ctx.list.is_empty(), "4 of 6 agree: nobody else is asked");
+}
+
+#[test]
+fn a_takeover_is_settled_by_the_majority_and_a_refusal_is_no_pass() {
+    let mut s = game();
+    s.deregulated = true;
+    s.firms = vec![Some(firm(vec![0, 1, 1, 2, 3], None)), None, None, None];
+    s.pm = 1;
+    s.phase = Phase::Firms;
+    s.bm_seen.push(Phase::Firms);
+    s.ctx = Ctx::default();
+    s.decide(1, Kind::FirmsAct);
+    s.do_firms_act(Action::Takeover { manager: 0 });
+    s.advance();
+    assert_eq!(asked(&s), (Some(0), Kind::FirmConsent));
+    let agreed = s.apply(0, &Action::Yes).unwrap();
+    assert!(agreed.manager_of(1).is_some(), "3 of 5 shares agree");
+    let mut refused = s;
+    for seat in [0, 2, 3] {
+        refused = refused.apply(seat, &Action::No).unwrap();
+    }
+    assert!(refused.manager_of(1).is_none());
+    assert_eq!((asked(&refused), refused.ctx.k), ((Some(1), Kind::FirmsAct), 0));
+}
+
+#[test]
+fn an_automatic_defence_exhausts_no_more_than_it_needs() {
+    // rulebook "Mounting Defense": exhaust pieces "equal to the strength"
+    let mut s = game();
+    let ally = (0..7)
+        .find(|&i| s.ally_army(i) == 0 && data().allies[i].strength == 2)
+        .unwrap();
+    s.regions[BOMBAY as usize].ctrl = Some(0);
+    s.ally_active[ally] = 1;
+    s.armies[0].regiments = 1;
+    s.armies[0].exhausted_regiments = 0;
+    s.armies[0].officers.clear();
+    let attack = crate::events::Atk {
+        region: BOMBAY,
+        strength: 2, // the regiment alone is too weak, the ally alone is enough
+        attacker: None,
+        tower: None,
+    };
+    assert!(!s.attack_company(attack, &mut [false; REGIONS]));
+    assert_eq!((s.ally_active[ally], s.armies[0].regiments), (2, 1));
+}
+
+#[test]
+fn the_elephant_leaves_a_region_freed_by_a_secondary_rebellion() {
+    // rulebook "Elephant Redirect": it stays fully within a region only while the Company controls it
+    let mut s = game();
+    s.regions[BOMBAY as usize].ctrl = Some(0);
+    s.regions[MADRAS as usize].ctrl = Some(1);
+    s.regions[MADRAS as usize].unrest = 9;
+    s.elephant = Elephant { tail: MADRAS, head: None };
+    s.foreign_in(vec![BOMBAY], Some(0), &mut [false; REGIONS]);
+    assert!(s.regions[MADRAS as usize].ctrl.is_none());
+    assert!(s.elephant.head.is_some());
+}

@@ -465,9 +465,18 @@ impl State {
                 }
                 // Chairman election: players with shares declare support.
                 10 => {
+                    let total = self.court.len() as u32;
+                    // a candidate may have given away their last Court share since declaring support
+                    let win = (0..self.n()).find(|&c| {
+                        self.court.contains(&c) && self.ctx.amounts[c as usize] * 2 > total
+                    });
+                    // rulebook: "As soon as a candidate has the required number of supporting
+                    // Company shares, the election is over"
+                    let settled = win.is_some() && self.rules_v21();
                     // a seat without a share waits behind the others: a trade may bring it one
                     let votes = |&k: &usize| self.shares_of(self.ctx.list[k] as u8) > 0;
-                    if let Some(k) = (self.ctx.i..self.ctx.list.len()).find(votes) {
+                    let next = (self.ctx.i..self.ctx.list.len()).find(votes);
+                    if let Some(k) = next.filter(|_| !settled) {
                         let voter = self.ctx.list.remove(k);
                         self.ctx.list.insert(self.ctx.i, voter);
                         self.decide(voter as u8, Kind::ChairmanSupport);
@@ -475,11 +484,6 @@ impl State {
                     }
                     // the count is over: shares may change hands again (support_declared)
                     self.ctx.i = self.ctx.list.len();
-                    let total = self.court.len() as u32;
-                    // a candidate may have given away their last Court share since declaring support
-                    let win = (0..self.n()).find(|&c| {
-                        self.court.contains(&c) && self.ctx.amounts[c as usize] * 2 > total
-                    });
                     match win {
                         Some(c) => {
                             let by = if self.rules_v15() && Some(c) == self.crown {

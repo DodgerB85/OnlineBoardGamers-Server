@@ -464,6 +464,16 @@ impl State {
         if !shuffled {
             self.tile_discard.push(t);
         }
+        self.march_if_freed(shape);
+    }
+
+    /// A secondary Rebellion may free the region the Elephant stood in: it marches on.
+    fn march_if_freed(&mut self, shape: Option<u8>) {
+        let e = self.elephant;
+        let freed = e.head.is_none() && self.regions[e.tail as usize].ctrl.is_none();
+        if freed && self.rules_v21() {
+            self.march(None, shape);
+        }
     }
 
     /// Rulebook "Crisis": the Elephant's tail attacks the region it faces.
@@ -583,6 +593,7 @@ impl State {
                 self.march(None, shape);
             }
         }
+        self.march_if_freed(shape);
     }
 
     // ------------------------------------------------------------ attacks on the Company
@@ -680,13 +691,18 @@ impl State {
             return false;
         }
         let masks = self.defence_masks(p, need);
-        let mut chosen = None;
-        if met && masks.len() > 1 && self.phase == Phase::Events {
-            match self.pick(p, false, masks) {
-                Some(m) => chosen = Some(m),
-                None => return false,
-            }
-        }
+        let chosen = if masks.len() > 1 && self.phase == Phase::Events {
+            let Some(mask) = self.pick(p, false, masks) else {
+                let q = self.defence_ask.as_mut().unwrap();
+                q.region = Some(r);
+                q.need = need;
+                return false;
+            };
+            Some(mask)
+        } else {
+            // older games spent the units first, and then an ally on top when one was needed
+            masks.first().copied().filter(|_| self.rules_v21())
+        };
         if let Some(mask) = chosen {
             for (k, i) in self.active_allies(p).into_iter().enumerate() {
                 if mask >> k & 1 == 1 {
@@ -773,6 +789,7 @@ impl State {
             pieces: vec![],
             selected: vec![],
             need: 0,
+            region: None,
         });
         None
     }

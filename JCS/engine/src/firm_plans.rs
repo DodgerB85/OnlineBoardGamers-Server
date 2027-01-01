@@ -146,6 +146,12 @@ impl State {
         let first = (seat, step.clone());
         let mut clash = vec![first.clone()];
         let round = self.firm_round.as_ref().unwrap();
+        // a pair is ruled on once: crossed plans could otherwise swap places for ever (older games
+        // asked again, and a Crown decider never stopped)
+        let limit = if self.rules_v21() { 1 } else { 100 };
+        let ruled = |winner: &(u8, Action), loser: &(u8, Action)| {
+            round.settled.iter().filter(|(first, lost)| first == winner && lost == loser).count()
+        };
         let mut after = None;
         for (other, steps) in round.plans.iter().filter(|(other, _)| *other != seat) {
             let after = after.get_or_insert_with(|| self.try_firm_plan(seat, std::slice::from_ref(step)).0);
@@ -153,7 +159,7 @@ impl State {
             let then = after.try_firm_plan(*other, steps).1;
             for i in then.into_iter().filter(|i| !now.contains(i)) {
                 let lost = (*other, steps[i].clone());
-                if round.settled.contains(&(first.clone(), lost.clone())) {
+                if ruled(&first, &lost) > 0 || ruled(&lost, &first) >= limit {
                     continue;
                 }
                 clash.push(lost);
@@ -419,6 +425,37 @@ mod tests {
         let s = s.apply(1, &Action::Yes).unwrap();
         assert_eq!(s.firms[0].as_ref().unwrap().shares.len(), 10);
         assert!(s.firm_failed.is_empty());
+    }
+
+    #[test]
+    fn crossed_plans_are_ruled_on_once_a_pair() {
+        let mut s = game();
+        for ship in [3, 4] {
+            s.sy_owner[ship] = Some(2);
+            s.ships[ship].loc = ShipLoc::Zone(0);
+        }
+        let buy = |manager, ship| Action::Buyback { manager, ship };
+        let plans: [(u8, &[Action]); 2] = [(1, &[buy(1, 3), buy(1, 4)]), (0, &[buy(0, 4), buy(0, 3)])];
+        let s = reveal(&s, &plans);
+        assert_eq!(asked(&s), (Some(1), Kind::FirmClash));
+        let s = s.apply(1, &Action::Seat(0)).unwrap();
+        assert_eq!(asked(&s), (Some(1), Kind::FirmClash), "about the other ship");
+        let s = s.apply(1, &Action::Seat(1)).unwrap();
+        assert_eq!(asked(&s), (Some(2), Kind::FirmConsent));
+    }
+
+    #[test]
+    fn a_plan_names_the_prize_box_a_piece_comes_from() {
+        let mut s = game();
+        s.prizes = Default::default();
+        s.prizes[1] = vec![2];
+        s.prizes[3] = vec![2];
+        s.prison = vec![2; (FAMILY - s.pieces_out(2)) as usize];
+        let after = reveal(&s, &[(2, &[invest(0, 2), Action::FromPrize(3)])]);
+        assert_eq!(asked(&after), (Some(0), Kind::FirmConsent));
+        let after = after.apply(0, &Action::Yes).unwrap();
+        assert_eq!((after.prizes[1].len(), after.prizes[3].len()), (1, 0));
+        assert_eq!(asked(&after).1, Kind::FirmsAct);
     }
 
     #[test]

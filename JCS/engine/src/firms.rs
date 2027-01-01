@@ -88,13 +88,17 @@ impl State {
                     self.firm_ask.clear();
                     self.firm_yes = SHARE_LIMIT as u32;
                 }
+                let (a, who) = self.firm_prop.clone().unwrap();
+                let agreed = self.consents_enough(&a, who);
+                // a takeover is settled as soon as a majority agrees
+                let settled = self.rules_v21() && agreed && matches!(a, Action::Takeover { .. });
                 // consents in order; any "no" cancels, except in a takeover (do_firm_consent)
-                if let Some(&s) = self.firm_ask.first() {
+                if let Some(&s) = self.firm_ask.first().filter(|_| !settled) {
                     self.decide(s, Kind::FirmConsent);
                     return true;
                 }
-                let (a, who) = self.firm_prop.take().unwrap();
-                let agreed = self.consents_enough(&a, who);
+                self.firm_prop = None;
+                self.firm_ask.clear();
                 if agreed && self.still_possible(&a, who) {
                     self.exec_firm(who, &a);
                     if self.rules_v20() && Some(who) != self.crown {
@@ -102,13 +106,16 @@ impl State {
                     }
                     self.ctx.k = 0;
                     self.ctx.n += 1;
+                    // the plan names the prize box next: ask before the plan goes on
+                    if self.rules_v21() && !self.pending_take.is_empty() {
+                        return false;
+                    }
                 } else {
                     if agreed {
                         self.report_failed(who, a, None);
                     }
                     // a takeover without a majority is dropped
-                    self.ctx.k += 1;
-                    self.ctx.i += 1;
+                    self.proposal_refused(who);
                 }
                 continue;
             }
@@ -288,6 +295,14 @@ impl State {
         self.firm_yes = 0;
     }
 
+    /// A player may try something else: a refusal is no pass (it was one in older games).
+    fn proposal_refused(&mut self, who: u8) {
+        if !self.rules_v21() || Some(who) == self.crown {
+            self.ctx.k += 1;
+            self.ctx.i += 1;
+        }
+    }
+
     /// Seats whose consent a proposal by `s` needs.
     fn firm_consent_seats(&self, a: &Action, s: u8) -> Vec<u8> {
         match a {
@@ -358,14 +373,13 @@ impl State {
             }
         } else if !matches!(self.firm_prop, Some((Action::Takeover { .. }, _))) {
             // any "no" cancels, except in a takeover where shares decide
-            self.firm_prop = None;
+            let (_, who) = self.firm_prop.take().unwrap();
             self.merge_returns.clear();
             self.merge_primary = None;
             self.firm_ask.clear();
             // (an emergency merger in Revenue is dropped by its own step)
             if self.phase == Phase::Firms {
-                self.ctx.k += 1;
-                self.ctx.i += 1;
+                self.proposal_refused(who);
             }
         }
     }
