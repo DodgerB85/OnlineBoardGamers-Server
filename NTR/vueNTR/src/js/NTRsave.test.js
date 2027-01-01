@@ -88,6 +88,19 @@ describe('NTR save', () => {
     expect(handoffSeats(next)).toEqual([2, 3])
   })
 
+  it('advances full rule 19 team play one senior seat at a time', () => {
+    const state = openingState('dec_02', 7, { teamSize: 2, teamRules: 'full' })
+    expect(state.teamRules).toBe('full')
+    expect(handoffSeats(state)).toEqual([0])
+    const next = applyAction(state, {
+      type: ActionType.DeployArmy,
+      playerId: '0',
+      seat: 0,
+      deployment: suggestedDeployment(new Game(state), Side.Allied),
+    })
+    expect(handoffSeats(next)).toEqual([2])
+  })
+
   it('replays bids, a pass and the side choice from the configured opening', () => {
     const opening = openingState('dec_02', 7, { sideSelection: SideSelection.Auction })
     const actions = [

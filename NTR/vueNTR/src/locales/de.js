@@ -106,6 +106,9 @@ export const de = {
     allied: 'Verbündete',
     french: 'Franzosen',
     objective: 'Ziel',
+    objectives: 'Ziele',
+    saveImage: 'Kartenbild speichern',
+    savingImage: 'Bild wird gespeichert...',
     fogged: 'Nebel des Krieges',
   },
   units: {
@@ -246,7 +249,22 @@ export const de = {
     total: 'Kosten',
     initial: 'Anfangsergebnis',
   },
+  account: {
+    AttackLeaders: 'Angriffsanführer',
+    InfantryAgainstBlockers: 'Infanterie gegen Sperrstellung',
+    ApproachPenalty: 'Zugangsabzug',
+    DefenseLeaders: 'Verteidigungsanführer',
+    GuardAttack: 'Gardeangriff',
+    ArtilleryLeads: 'Artillerie führt',
+    CounterAttack: 'Gegenangriff',
+  },
+
   attack: {
+    initialAccount: 'Zusammensetzung des Anfangsergebnisses',
+    finalResult: 'Endergebnis {result}',
+    attackerWins: 'Angreifer gewinnt',
+    defenderWins: 'Verteidiger gewinnt',
+    stepOf: 'Schritt {current} von {total}',
     across: '{side} greift über {approach} an',
     guardAttack: 'Gardeangriff: Er kann kein Scheinangriff sein, und jeder führende Verteidiger mit Stärke eins oder zwei zählt eins weniger.',
     defenders: 'Verteidigende Einheiten',

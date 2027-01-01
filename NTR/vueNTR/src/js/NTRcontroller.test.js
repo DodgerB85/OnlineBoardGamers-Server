@@ -131,4 +131,14 @@ describe('NTR controller', () => {
     expect(view).toMatchObject({ x: 0, y: 0 })
     delete globalThis.document.getElementById
   })
+
+  it('centres a board point in the turned board view', () => {
+    const store = start()
+    model.initGame()
+    globalThis.document.getElementById = () => ({ getBoundingClientRect: () => ({ width: 500, height: 700 }) })
+    store.viewSettings.mapAids.orientation = 'allies'
+    expect(controller.panMapToPoint({ x: 2550, y: 3300 }, 2)).toBe(true)
+    expect(store.viewSettings.mapView).toEqual({ x: -250, y: -350, scale: 2 })
+    delete globalThis.document.getElementById
+  })
 })

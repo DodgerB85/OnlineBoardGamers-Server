@@ -14,6 +14,7 @@ export const LOCALES = Object.fromEntries(Object.entries(board.locales).map(([id
   position: { x: l.reserve[0], y: l.reserve[1] },
   entry: l.entry,
   capacity: l.capacity,
+  stars: l.objectives ?? [],
 }]))
 
 // All printed border bars, for the map-aid layer. Engine ids differ; these are only for drawing.
@@ -34,6 +35,13 @@ export function orientationView(orientation) {
     return { width: BOARD_SIZE.height, height: BOARD_SIZE.width, angle: -90, transform: `translate(0 ${BOARD_SIZE.width}) rotate(-90)` }
   }
   return { width: BOARD_SIZE.width, height: BOARD_SIZE.height, angle: 0, transform: 'translate(0 0)' }
+}
+
+/** A board point in the turned view box (same transform as orientationView). */
+export function orientationPoint(orientation, point) {
+  if (orientation === 'allies') return { x: BOARD_SIZE.height - point.y, y: point.x }
+  if (orientation === 'french') return { x: point.y, y: BOARD_SIZE.width - point.x }
+  return { x: point.x, y: point.y }
 }
 
 // The engine numbers each side of a border; the board draws one line per border (key "a-b", a < b).

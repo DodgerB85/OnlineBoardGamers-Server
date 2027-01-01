@@ -7,6 +7,7 @@ import { Game, emptyTurnLimits } from './gameState.js'
 import { newPlayerState } from './playerState.js'
 import { seedRng } from './rng.js'
 import { SideSelection, assignSides, maxBidFor, normalizeHandicap } from './sides.js'
+import { TeamRules, assertTeamAction, buildTeamPlay } from './teamRules.js'
 import { attackPerformers } from './attack.js'
 import { stateHandlers, validActionsForPlayer } from './stateHandlers.js'
 import { IllegalPlay } from './legality.js'
@@ -17,18 +18,29 @@ export { MachineState } from './states.js'
 export { Scenario } from './timeTrack.js'
 export { Side } from './pieces.js'
 export { SideSelection, MAX_BID } from './sides.js'
+export { TeamRules } from './teamRules.js'
 export { visibleFace, viewFor } from './units.js'
 export { FeintEnd } from './attackDeclaration.js'
 export { gameProgress } from './progression.js'
 export { IllegalPlay }
 
 /** Random: playerIds[0] commands the Allies, who move first. Otherwise sides wait on a choice or auction. Deterministic for a given seed. */
-export function createGame({ scenario = Scenario.December2, playerIds, seed, santon = false, sideSelection = SideSelection.Random, handicap, teamSize = 1 }) {
+export function createGame({
+  scenario = Scenario.December2,
+  playerIds,
+  seed,
+  santon = false,
+  sideSelection = SideSelection.Random,
+  handicap,
+  teamSize = 1,
+  teamRules = TeamRules.Shared
+}) {
   if (!Object.values(Scenario).includes(scenario)) throw new Error(`Unknown scenario ${scenario}`)
   if (!Array.isArray(playerIds) || playerIds.length !== 2 || playerIds[0] === playerIds[1]) {
     throw new Error('Napoleon’s Triumph is a two-player game')
   }
   if (!Number.isInteger(teamSize) || teamSize < 1 || teamSize > 4) throw new Error(`Unknown team size ${teamSize}`)
+  if (!Object.values(TeamRules).includes(teamRules)) throw new Error(`Unknown team rules ${teamRules}`)
   if (seed === undefined) throw new Error('A seed is needed so the game can be replayed')
   if (!Object.values(SideSelection).includes(sideSelection)) throw new Error(`Unknown side selection ${sideSelection}`)
   const moraleHandicap = normalizeHandicap(handicap)
@@ -38,6 +50,8 @@ export function createGame({ scenario = Scenario.December2, playerIds, seed, san
     scenario,
     santon: santon === true,
     teamSize,
+    teamRules,
+    ...(teamSize > 1 && teamRules === TeamRules.Full ? { teamPlay: buildTeamPlay(teamSize) } : {}),
     sideSelection,
     handicap: moraleHandicap,
     maxBid: maxBidFor(moraleHandicap),
@@ -83,6 +97,7 @@ function performOne(game, action, source) {
   if (!validActionsForPlayer(game, playerId).includes(type)) {
     throw new IllegalPlay(`${playerId} cannot play ${type} in ${game.machineState}`)
   }
+  assertTeamAction(game, action)
   const hidden = game.unitsHiddenFrom(playerId).map((unit) => unit.id)
   game.revealed = false
   const metadata = perform(game, action)

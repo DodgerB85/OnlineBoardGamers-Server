@@ -30,6 +30,7 @@ function initGameCreation(fillData, setupData = {}) {
 		}
 
 		document.getElementById("playerNumber").value = setupData.playerNumber
+		if (startingOptions.includes(14)) document.getElementById("teamRules").value = "full"
 		selectPlayers()
 
 		for (var i = 0; i < setupData.playerNames.length; i++) {
@@ -77,6 +78,8 @@ function selectPlayers() {
 	}
 
 	var maxPlayers = parseInt(playerNumber.value)
+	var teamRulesRow = document.getElementById("teamRulesRow")
+	if (teamRulesRow) teamRulesRow.style.display = !practice && maxPlayers > 2 ? "flex" : "none"
 	for (var i = 2; i <= 8; i++) {
 		var row = document.getElementById("selPlayer" + i)
 		var input = document.getElementById("player" + i)

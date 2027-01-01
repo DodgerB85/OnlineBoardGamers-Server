@@ -12,6 +12,7 @@ import { VictoryKind } from './gameState.js'
 import { canCommandAMove } from './orders.js'
 import { beginRound, finishTurn } from './turns.js'
 import { declareVictory, marginalVictor } from './victory.js'
+import { advanceTeamSeat } from './teamRules.js'
 
 const turnPlayer = (game) => game.turnPlayerId
 const sideChooser = (game) => game.sideChoice.actorId
@@ -60,6 +61,10 @@ export const stateHandlers = {
     onAction(game, action) {
       if (action.type !== ActionType.EndTurn) {
         return playMachineState(game)
+      }
+      // Full rule 19: each teammate takes a sub-turn in seniority order before the side's turn ends.
+      if (advanceTeamSeat(game)) {
+        return MachineState.Commanding
       }
       if (finishTurn(game)) {
         return game.revealedRide ? MachineState.RideRevealed : MachineState.Commanding

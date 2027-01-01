@@ -163,6 +163,9 @@ function findReplayPosition() {
                 {{ t("history.report.final", { result: entry.report.finalResult, side: sideLabel(sideForSeat(entry.report.attackerWon ? entry.report.attacker : 1 - entry.report.attacker)) }) }}
               </div>
               <div v-else-if="entry.report.initialResult !== undefined" class="reportLine">{{ t("cost.initial") }}: {{ entry.report.initialResult }}</div>
+              <div v-if="entry.report.account?.length" class="reportLine">
+                <span v-for="(term, i) in entry.report.account" :key="'acc' + i" class="accountTerm">{{ t("account." + term.kind) }} {{ term.value > 0 ? "+" + term.value : term.value }}</span>
+              </div>
               <template v-for="seat in [0, 1]" :key="'loss' + seat">
                 <div v-if="entry.report.losses?.some((loss) => loss.seat === seat)" class="reportLine">
                   <span>{{ sideLabel(sideForSeat(seat)) }} {{ t("history.report.lossesLabel") }}</span>
@@ -210,6 +213,7 @@ input:focus-visible + .slider { outline: 2px solid black; outline-offset: 2px; }
 .historyPlayerName { display: inline-block; flex-shrink: 0; white-space: nowrap; color: white; border: 1px solid black; padding: 0 5px; font-size: 12px; line-height: 1.4; }
 .historyReport { margin-top: 3px; padding-top: 3px; border-top: 1px solid #c8d8e4; display: flex; flex-direction: column; gap: 2px; }
 .reportLine { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: #334; }
+.accountTerm { padding: 0 3px; border: 1px solid #c8d8e4; border-radius: 2px; white-space: nowrap; }
 .lossItem { display: inline-flex; align-items: center; gap: 2px; margin-right: 4px; }
 .finalCard { border: 2px solid #333; border-radius: 4px; background: #fff9e9; padding: 6px 8px; text-align: left; }
 .finalTitle { font-weight: bold; margin-bottom: 4px; }

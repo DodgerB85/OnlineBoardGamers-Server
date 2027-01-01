@@ -4355,6 +4355,11 @@ class NTRpresenter(GamePresenter):
         startingOptions = get_starting_options(self.gameObj.startingOptions)
         team_play = rfNTR.SO_TEAM_PLAY in startingOptions
         team_size = max(1, self.gameObj.maxPlayers // 2) if team_play else 1
+        try:
+            team_rules = json.loads(self.gameObj.startingMap or "{}").get("teamRules", "shared")
+        except (ValueError, TypeError):
+            team_rules = "shared"
+        full_team_rules = team_play and team_rules == "full"
         if not team_play and rfNTR.SO_CREATOR_ALLIES in startingOptions:
             game_players.sort(key=lambda gp: gp.player_id != self.gameObj.creator_id)
         elif not team_play and rfNTR.SO_CREATOR_FRENCH in startingOptions:
@@ -4363,8 +4368,13 @@ class NTRpresenter(GamePresenter):
         for idx, gp in enumerate(game_players):
             gp.seat_order = idx
             gp.remainingTurnOrder = idx + 1
-            # In team play every seat of the first team shares the opening turn.
-            gp.is_current = idx < team_size if team_play else idx == 0
+            # Shared-command teams open with every seat; full rule 19 starts with the senior seat only.
+            if full_team_rules:
+                gp.is_current = idx == 0
+            elif team_play:
+                gp.is_current = idx < team_size
+            else:
+                gp.is_current = idx == 0
 
         GamePlayer.objects.bulk_update(game_players, ["seat_order", "is_current", "remainingTurnOrder"])
 

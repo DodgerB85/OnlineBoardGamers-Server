@@ -116,7 +116,28 @@ class NTRCreationTests(TestCase):
         self.assertNotIn(rfNTR.SO_SIDE_MORALE_AUCTION, starting_options)
         starting_map = json.loads(created.startingMap)
         self.assertEqual(starting_map["teamSize"], 2)
+        self.assertEqual(starting_map["teamRules"], "shared")
         self.assertEqual(starting_map["sideSelection"], "random")
+        self.assertNotIn(rfNTR.SO_TEAM_FULL, starting_options)
+
+    def test_full_rule_19_team_rules_is_stored(self):
+        self.client.post(
+            reverse("NTR:createNTRgame"),
+            base_post(playerNumber="4", player2="invited", player3="extra", player4="extra2", teamRules="full"),
+        )
+
+        created = Game.objects.get(gameCode="NTR")
+        starting_options = json.loads(created.startingOptions)
+        self.assertIn(rfNTR.SO_TEAM_PLAY, starting_options)
+        self.assertIn(rfNTR.SO_TEAM_FULL, starting_options)
+        self.assertEqual(json.loads(created.startingMap)["teamRules"], "full")
+
+    def test_team_rules_are_ignored_for_a_two_player_game(self):
+        self.client.post(reverse("NTR:createNTRgame"), base_post(teamRules="full"))
+
+        created = Game.objects.get(gameCode="NTR")
+        self.assertNotIn(rfNTR.SO_TEAM_FULL, json.loads(created.startingOptions))
+        self.assertEqual(json.loads(created.startingMap)["teamRules"], "shared")
 
     def test_practice_game_is_two_seats(self):
         response = self.client.post(
@@ -632,3 +653,42 @@ class NTRJoinTests(TestCase):
                 game.presenter().startGame(Mock(user=self.joiner))
                 self.assertEqual(game.players.get(player=self.creator).seat_order, seat)
                 self.assertTrue(game.players.get(seat_order=0).is_current)
+
+
+class NTRTeamStartTests(TestCase):
+    def setUp(self):
+        self.patcher = patch("django_q.tasks.async_task")
+        self.patcher.start()
+        self.addCleanup(self.patcher.stop)
+        self.schedule_patcher = patch("django_q.tasks.schedule")
+        self.schedule_patcher.start()
+        self.addCleanup(self.schedule_patcher.stop)
+        self.users = [User.objects.create_user(username=f"team{i}", password="pw") for i in range(4)]
+
+    def start_team_game(self, team_rules):
+        self.client.force_login(self.users[0])
+        self.client.post(
+            reverse("NTR:createNTRgame"),
+            base_post(playerNumber="4", player2="team1", player3="team2", player4="team3", teamRules=team_rules),
+        )
+        game = Game.objects.get(gameCode="NTR")
+        for user in self.users[1:]:
+            self.client.force_login(user)
+            self.client.post(
+                reverse("joinGame", kwargs={"gameType": "NTR"}),
+                data=json.dumps({"gameID": game.id, "source": "ajax", "action": ""}),
+                content_type="application/json",
+            )
+        game.refresh_from_db()
+        return game
+
+    def test_full_rule_19_opens_with_the_senior_seat_only(self):
+        game = self.start_team_game("full")
+        self.assertEqual(game.gameStatus, "ACTIVE")
+        self.assertEqual(list(game.players.filter(is_current=True).values_list("seat_order", flat=True)), [0])
+        self.assertEqual(len(game.presenter().getArrayOfIsCurrentPlayers()), 1)
+
+    def test_shared_command_opens_with_the_whole_first_team(self):
+        game = self.start_team_game("shared")
+        self.assertEqual(game.gameStatus, "ACTIVE")
+        self.assertEqual(sorted(game.players.filter(is_current=True).values_list("seat_order", flat=True)), [0, 1])

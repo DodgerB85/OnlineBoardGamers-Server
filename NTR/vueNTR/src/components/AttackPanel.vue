@@ -19,6 +19,18 @@ const store = useModelStore()
 const state = computed(() => store.engineState)
 const attack = computed(() => state.value.attack)
 const machine = computed(() => state.value.machineState)
+const attackSteps = [
+  MachineState.DefenseResponse,
+  MachineState.FeintDecision,
+  MachineState.DefenseDeclaration,
+  MachineState.AttackDeclaration,
+  MachineState.CounterAttackDecision,
+  MachineState.ResolvingAttack,
+  MachineState.Retreating,
+  MachineState.Occupying,
+]
+const attackStepIndex = computed(() => Math.max(0, attackSteps.indexOf(machine.value)))
+const attackStepCount = computed(() => attackSteps.length)
 const me = computed(() => store.viewerId)
 const mine = computed(() => store.myMove && state.value.activePlayerIds.includes(me.value))
 const valid = computed(() => (mine.value ? validActionTypes(state.value, me.value) : []))
@@ -167,6 +179,12 @@ function doRetreat() {
         <UnitBlock v-for="id in standing(attack.attackLeaderIds)" :key="'al' + id" :face="faceOf(id)" :side="sideFor(unitById(id)?.playerId)" size="sm" />
       </div>
       <div v-if="attack.feint">{{ t('attack.feinted') }}</div>
+      <div class="attackProgress">
+        <span>{{ t('attack.stepOf', { current: attackStepIndex + 1, total: attackStepCount }) }}</span>
+        <div class="progressTrack" aria-hidden="true">
+          <div class="progressFill" :style="{ width: `${((attackStepIndex + 1) / attackStepCount) * 100}%` }"></div>
+        </div>
+      </div>
     </div>
 
     <p v-if="!mine" class="hint waiting">{{ t('attack.waiting', { side: sideName(state.activePlayerIds[0]) }) }}</p>
@@ -364,6 +382,9 @@ function doRetreat() {
 .attackPanel { text-align: left; font-size: 14px; }
 .summary { padding: 5px 7px; margin-bottom: 8px; background: #fbeeee; border-radius: 4px; font-size: 13px; }
 .summaryUnits { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 3px; }
+.attackProgress { margin-top: 6px; font-size: 11px; color: #555; }
+.progressTrack { height: 5px; margin-top: 2px; border-radius: 3px; background: #e3d8c2; overflow: hidden; }
+.progressFill { height: 100%; border-radius: 3px; background: #c0392b; transition: width .2s ease; }
 .hint { margin: 4px 0; color: #555; font-size: 13px; }
 .waiting { text-align: center; }
 .step { margin-top: 6px; }

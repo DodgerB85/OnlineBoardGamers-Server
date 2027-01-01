@@ -23,6 +23,7 @@ export const useModelStore = defineStore('model', () => {
   const sideSelection = ref(SideSelection.Random)
   const handicap = ref({ allied: 0, french: 0 })
   const teamSize = ref(1)
+  const teamRules = ref('shared')
   const practice = ref(false) // one user plays both seats
 
   // Engine position (plain JSON) and the actions applied from the opening state.
@@ -48,7 +49,7 @@ export const useModelStore = defineStore('model', () => {
     isSendingChat: false,
     isSavingNotes: false,
     mapView: { x: 0, y: 0, scale: 1 },
-    mapAids: { orientation: 'north', localeNumbers: false, capacities: false, approachBars: false, hideUnits: false, turnMoves: false },
+    mapAids: { orientation: 'north', localeNumbers: false, capacities: false, objectives: false, approachBars: false, hideUnits: false, turnMoves: false },
     generatingReplay: false,
     replayProgress: 0,
     replayAtBottom: false,
@@ -169,7 +170,7 @@ export const useModelStore = defineStore('model', () => {
     // State
     gameID, gameName, gameData, finishedGame,
     latestUpdate, pov, players, playerNames, currentPlayers,
-    scenario, santon, sideSelection, handicap, teamSize, practice, engineState, actions, savedActions, undoStack, replayState,
+    scenario, santon, sideSelection, handicap, teamSize, teamRules, practice, engineState, actions, savedActions, undoStack, replayState,
     viewSettings, secondsToNextKickout, kickoutRequired, kickoutFlexiData,
     deleteVotesData, statsExcludeVotesData, chatData, connected, notes, replayIndex,
     historyHighlights, clearHistoryHighlights,
