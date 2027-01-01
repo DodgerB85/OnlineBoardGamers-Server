@@ -12,10 +12,12 @@ import SetupPanel from './SetupPanel.vue'
 import CommandPanel from './CommandPanel.vue'
 import AttackPanel from './AttackPanel.vue'
 import GameOverPanel from './GameOverPanel.vue'
+import PregamePanel from './PregamePanel.vue'
 
 const store = useModelStore()
 
 const state = computed(() => store.engineState)
+const pregame = computed(() => [MachineState.Bidding, MachineState.ChoosingSide].includes(state.value.machineState))
 const setup = computed(() => [MachineState.AlliedSetup, MachineState.FrenchSetup].includes(state.value.machineState))
 const commanding = computed(() => [MachineState.Commanding, MachineState.EndingRide, MachineState.RideRevealed].includes(state.value.machineState))
 const canUndo = computed(() => store.undoStack.length > 0 && !store.viewSettings.showLoader)
@@ -73,21 +75,24 @@ async function resign() {
     </template>
 
     <template v-else>
-      <div v-if="!store.myMove && !state.attack" class="notYourTurn">
+      <div v-if="!store.myMove && !state.attack && !pregame" class="notYourTurn">
         <span v-if="actingNames">{{ actingNames }}</span>
         <span v-if="store.pov >= 0"> — {{ t('action.waiting') }}</span>
       </div>
       <div v-if="errorText" class="gameError" role="alert">{{ errorText }}</div>
 
-      <AttackPanel v-if="state.attack" />
+      <PregamePanel v-if="pregame" />
+      <AttackPanel v-else-if="state.attack" />
       <template v-else-if="store.myMove">
         <SetupPanel v-if="setup" />
         <CommandPanel v-else-if="commanding" />
       </template>
 
       <div v-if="store.myMove" class="actionButtons">
-        <button type="button" class="actionsLineButton" @click="controller.undo" :disabled="!canUndo">{{ t('action.undo') }}</button>
-        <button type="button" class="actionsLineButton" @click="controller.reset" :disabled="!canUndo">{{ t('action.reset') }}</button>
+        <template v-if="!pregame">
+          <button type="button" class="actionsLineButton" @click="controller.undo" :disabled="!canUndo">{{ t('action.undo') }}</button>
+          <button type="button" class="actionsLineButton" @click="controller.reset" :disabled="!canUndo">{{ t('action.reset') }}</button>
+        </template>
         <button v-if="store.canResign" type="button" class="actionsLineButton resignButton" @click="store.viewSettings.showResignPanel = !store.viewSettings.showResignPanel">{{ t('resign.title') }}</button>
       </div>
     </template>

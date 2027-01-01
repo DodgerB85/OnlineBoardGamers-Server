@@ -3,25 +3,33 @@ import { useModelStore } from '../stores/NTRstore'
 import { t } from '../i18n'
 import { STARTING_MORALE } from '../js/engine/pieces.js'
 import { computed } from 'vue'
-import { roundInfo } from '../js/NTRui'
+import { roundInfo, sideKey, sideOfSeat, startingMoraleOf } from '../js/NTRui'
 import * as view from '../js/NTRview'
 
 const store = useModelStore()
+const state = computed(() => store.viewState)
 
-const round = computed(() => (store.viewState ? roundInfo(store.viewState) : null))
-
-function getMoralePercent(side) {
-  return Math.max(0, (store.board.morale[side] / STARTING_MORALE[side === 'allied' ? 'Allied' : 'French']) * 100)
+const round = computed(() => (state.value ? roundInfo(state.value) : null))
+const sideOf = (seat) => sideKey(sideOfSeat(state.value, seat))
+const sideColor = (seat) => {
+  const side = sideOf(seat)
+  return side ? view.getMoraleColor(side) : '#95a5a6'
 }
+const moraleLabel = (seat) => (sideOf(seat) === 'allied' ? t('player.alliedMorale') : sideOf(seat) === 'french' ? t('player.frenchMorale') : '')
 
-const sideOf = (seat) => (seat === 0 ? 'allied' : 'french')
+function getMoralePercent(seat) {
+  const side = sideOf(seat)
+  if (!side) return 0
+  const start = startingMoraleOf(state.value, seat) || STARTING_MORALE[side === 'allied' ? 'Allied' : 'French']
+  return Math.max(0, (store.board.morale[side] / start) * 100)
+}
 </script>
 
 <template>
   <div id="playerTable" class="playerTable">
     <div v-if="round && !store.isGameOver" class="roundLine">{{ t('command.round', { number: round.number, total: round.total, label: round.label }) }}<span v-if="round.night"> · {{ t('command.night') }}</span></div>
     <div class="playerRow" v-for="(player, idx) in store.players" :key="idx" :class="['player' + idx, sideOf(idx), { acting: store.activeSeats.includes(idx) && !store.isGameOver }]">
-      <div class="playerColor" :style="{ backgroundColor: view.getMoraleColor(sideOf(idx)) }"></div>
+      <div class="playerColor" :style="{ backgroundColor: sideColor(idx) }"></div>
       <div class="playerInfo">
         <div class="playerName">
           {{ player.name || player.username }}
@@ -29,15 +37,16 @@ const sideOf = (seat) => (seat === 0 ? 'allied' : 'french')
           <span v-if="player.username === 'NtrBot'" class="missingBadge">{{ t('player.missing') }}</span>
           <span v-if="store.activeSeats.includes(idx) && !store.isGameOver && store.viewerSeat !== idx" class="actingBadge">{{ t('player.acting') }}</span>
         </div>
-        <div class="playerCorps">{{ t('map.' + sideOf(idx)) }}</div>
+        <div class="playerCorps">{{ sideOf(idx) ? t('map.' + sideOf(idx)) : t('player.choosingSides') }}</div>
       </div>
-      <div class="playerMorale" :class="sideOf(idx)">
-        <div class="moraleLabel">{{ idx === 0 ? t('player.alliedMorale') : t('player.frenchMorale') }}</div>
+      <div v-if="sideOf(idx)" class="playerMorale" :class="sideOf(idx)">
+        <div class="moraleLabel">{{ moraleLabel(idx) }}</div>
         <div class="moraleBar">
-          <div class="moraleFill" :style="{ width: getMoralePercent(sideOf(idx)) + '%', backgroundColor: view.getMoraleColor(sideOf(idx)) }"></div>
+          <div class="moraleFill" :style="{ width: getMoralePercent(idx) + '%', backgroundColor: sideColor(idx) }"></div>
         </div>
         <div class="moraleValue">{{ store.board.morale[sideOf(idx)] }}</div>
       </div>
+      <div v-else class="playerMorale pending">—</div>
     </div>
 
   </div>

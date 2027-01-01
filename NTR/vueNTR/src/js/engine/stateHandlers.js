@@ -3,6 +3,7 @@
 // forcedAction, if it returns {type, ...payload}, is applied at once as a System action by the same player's authority.
 import { ActionType } from './actions.js'
 import { Side } from './pieces.js'
+import { MAX_BID, SideSelection } from './sides.js'
 import { MachineState } from './states.js'
 import { canAttachAUnit } from './attach.js'
 import { attackHandlers } from './attack.js'
@@ -13,6 +14,8 @@ import { beginRound, finishTurn } from './turns.js'
 import { declareVictory, marginalVictor } from './victory.js'
 
 const turnPlayer = (game) => game.turnPlayerId
+const sideChooser = (game) => game.sideChoice.actorId
+const otherPlayer = (game, playerId) => game.players.find((player) => player.playerId !== playerId).playerId
 
 const setupHandler = (side, next) =>
   stepHandler({
@@ -22,6 +25,21 @@ const setupHandler = (side, next) =>
   })
 
 export const stateHandlers = {
+  [MachineState.Bidding]: stepHandler({
+    actions: [{ type: ActionType.PlaceBid, allowed: (game) => game.sideChoice.highBid < MAX_BID }, { type: ActionType.PassBid }],
+    actor: sideChooser,
+    onAction(game, action) {
+      game.sideChoice.actorId = otherPlayer(game, game.sideChoice.actorId)
+      return action.type === ActionType.PassBid ? MachineState.ChoosingSide : MachineState.Bidding
+    }
+  }),
+
+  [MachineState.ChoosingSide]: stepHandler({
+    actions: [{ type: ActionType.ChooseSide, allowed: (game) => game.sideChoice.mode !== SideSelection.Auction || game.sideChoice.highBid <= MAX_BID }],
+    actor: sideChooser,
+    onAction: () => MachineState.AlliedSetup
+  }),
+
   [MachineState.AlliedSetup]: setupHandler(Side.Allied, MachineState.FrenchSetup),
   [MachineState.FrenchSetup]: setupHandler(Side.French, MachineState.Commanding),
 

@@ -3,14 +3,15 @@
 Plain JS, no Vue, no store. Client owns the rules; the server only stores the JSON state. Tests: `npx vitest run src/js/engine`.
 
 ## API (index.js)
-`createGame({scenario, playerIds:[allied, french], seed})` -> state. `applyAction(state, action)` -> new state (input untouched; throws Error,
+`createGame({scenario, playerIds:[allied, french], seed, santon?, sideSelection?})` -> state. `sideSelection` is `SideSelection.Random` (default; player 0 commands the Allies), `Choose` or `Auction`; those two open in `ChoosingSide` or `Bidding` with no sides assigned yet. `MAX_BID` and `SideSelection` are exported. `applyAction(state, action)` -> new state (input untouched; throws Error,
 IllegalPlay for rules refusals). `applyActionDetailed` -> `{state, actions, revealsInfo}`; `actions` = the action then forced System steps,
 each `{...action, source:'User'|'System', metadata?, revealsInfo}`. `currentMachineState`, `activePlayers`, `validActionTypes(state, playerId)`,
 `isUndoBarrier(state, action)`, `gameProgress(state)`, `visibleFace(state, unit, viewer)`, `viewFor(state, viewer)` (hides others' faces).
 
 ## State (plain JSON; see gameState.js and units.js headers)
-`{scenario, machineState, activePlayerIds, players[{playerId, side, morale, moraleLost, ..., armyDisplay, artilleryFire}], turnPlayerId,
-rounds:{count, open}, units[], commanders[], frenchReinforcementsEntered, limits, attack?, roadMarch?, revealedRide?, victory?, winningPlayerIds, rng}`.
+`{scenario, santon, sideSelection, machineState, activePlayerIds, players[{playerId, side, morale, startingMorale, moraleLost, ..., armyDisplay, artilleryFire}], turnPlayerId,
+rounds:{count, open}, units[], commanders[], frenchReinforcementsEntered, limits, attack?, roadMarch?, revealedRide?, victory?, winningPlayerIds, rng, sideChoice?}`.
+`sideChoice` exists only before setup: `{mode, actorId, highBid, highBidderId?}`; once a side is chosen it is removed and both players have their side, starting morale and armies.
 Faces stay in state (`unit.face`, `unit.shown` = what the enemy saw); hiding is the browser's job. `rng` is the seeded generator (rng.js).
 
 ## Layout (flat, one file per module)
@@ -25,8 +26,9 @@ A rule function takes `state`, which is a `Game`: `new Game(plain)` deep-copies,
 `game.dehydrate()` gives plain JSON. Validate with `legal(cond, reason)` before mutating. Set `game.revealed = true` for an action that cannot be undone.
 
 ## Action format
-`{type, playerId, ...payload}` with `type` from ActionType (Move `{order, to}`, DeployArmy `{deployment}`,
+`{type, playerId, ...payload}` with `type` from ActionType (ChooseSide `{side}`, PlaceBid `{amount}`, PassBid `{}`, Move `{order, to}`, DeployArmy `{deployment}`,
 Attach `{commanderId, unitId}`, EndTurn/AcknowledgeReveal/StayInReserve `{}`). A turn needs `state.machineState`'s handler to list the type for that player.
+Pre-game: `Bidding` acts for `sideChoice.actorId` with PlaceBid/PassBid (passing hands the side choice to the other player); `ChoosingSide` acts for the chooser with ChooseSide. Bidding alternates the bidder; the first bidder is the first player. A bid is 1..MAX_BID and higher than the standing bid; the chosen side must keep at least 1 morale.
 
 ## The attack chain (rules 11 and 12; attack.js)
 `ThreatenAttack {approach, guardUnitId?, plan?}` (only from Commanding, not at night) creates `state.attack`; from then on `state.machineState` is read from
@@ -53,6 +55,6 @@ state returns to Commanding (or EndingRide if cavalry has ridden to the end of i
 Metadata of a processed action: DeclareAttack, CounterAttack, AssignLosses carry `{losses, penalties, initialResult?, account?, finalResult?, attackerWon?, loserId?,
 moraleLost?, demoralizedId?}`; Retreat `{losses, penalties, fromLocale, beforeCombat, demoralized}`. The action that ends an attack adds `endedAttack` (the attack
 without plan, orders, pending). Taking back is the client's: `isUndoBarrier` says when an action has shown an enemy block (a LeadDefense that turns a leader
-face-up, losses on a hidden block, ...). Not ported: the Santon (state.santon is false), morale auction, team play, the server's visibility projection.
-Tests: attack.test.js, roadAttack, guardAttack, wideAttack, combat, regroup, artilleryReady, attackEnd, and scenarios.test.js (the UI repo's 14 build-scenarios positions,
+face-up, losses on a hidden block, ...). Not ported: team play and the server's visibility projection. Rule 18 (the Santon) is enabled by `santon: true`; its setup, leader, reserve-penalty and artillery-bar branches are live. Rule 17 side choice and morale auction are `Choose` and `Auction` side selection.
+Tests: attack.test.js, roadAttack, guardAttack, wideAttack, combat, regroup, artilleryReady, attackEnd, santon.test.js, sideChoice.test.js, and scenarios.test.js (the UI repo's 14 build-scenarios positions,
 compared with scenarios.golden.json, which holds the key fields of the UI's generated src/scenarios/*.json).

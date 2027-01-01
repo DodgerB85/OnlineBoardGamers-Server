@@ -8,7 +8,7 @@ import { commanderDefinition } from '../js/engine/pieces.js'
 import UnitBlock from './UnitBlock.vue'
 import {
   ActionType, CommandKind, MachineState, arrivalLabel, arrivalRound, attachOptions, approachName, commandsLeftOf, effectiveSelection,
-  errorText, guardCandidates, localeName, orderOf, previewAction, routeLabel,
+  errorText, guardCandidates, localeName, orderOf, previewAction, routeLabel, sideKey, sideOfSeat,
 } from '../js/NTRui'
 import { validActionTypes } from '../js/engine/index.js'
 
@@ -21,7 +21,11 @@ const sel = computed(() => effectiveSelection(state.value, store.selection))
 const riding = computed(() => state.value.machineState === MachineState.EndingRide)
 const confirmingEnd = ref(false)
 
-const mySide = computed(() => (store.players[store.pov]?.side ?? (store.pov === 0 ? 'Allied' : 'French')).toLowerCase())
+const mySide = computed(() => sideKey(sideOfSeat(state.value, store.viewerSeat)) ?? 'allied')
+const sideName = (seat) => {
+  const key = sideKey(sideOfSeat(state.value, seat))
+  return key ? t('map.' + key) : ''
+}
 const nameOf = (id) => commanderDefinition(id).name
 const unitById = (id) => state.value.units.find((unit) => unit.id === id)
 const unitLabel = (unit) => {
@@ -115,7 +119,7 @@ function endTurn() {
           </select>
         </label>
         <div v-if="threatPreview && !threatPreview.ok" class="problem" role="alert">{{ errorText(threatPreview.error, t) }}</div>
-        <div v-else-if="threatPreview && threatPreview.moraleDelta.some((delta) => delta !== 0)" class="cost">{{ t('cost.morale') }}: {{ threatPreview.moraleDelta.map((delta, seat) => `${seat === 0 ? t('map.allied') : t('map.french')} ${delta}`).join(', ') }}</div>
+        <div v-else-if="threatPreview && threatPreview.moraleDelta.some((delta) => delta !== 0)" class="cost">{{ t('cost.morale') }}: {{ threatPreview.moraleDelta.map((delta, seat) => `${sideName(seat)} ${delta}`).join(', ') }}</div>
         <button type="button" class="actionsLineButton" :disabled="!threatPreview?.ok" @click="threaten">{{ t('command.threaten') }}</button>
       </div>
 

@@ -9,6 +9,9 @@ export const de = {
     finalScore: 'Endstand',
     empty: 'Noch kein Verlauf',
     actions: {
+      ChooseSide: 'wählte eine Seite',
+      PlaceBid: 'gab ein Gebot ab',
+      PassBid: 'passte beim Gebot',
       DeployArmy: 'hat die Armee aufgestellt',
       Move: 'hat bewegt',
       Attach: 'hat eine Einheit einem Kommandeur zugeordnet',
@@ -64,6 +67,7 @@ export const de = {
     kicked: ' (Rausgeworfen)',
     alliedMorale: 'Verbündete Moral',
     frenchMorale: 'Französische Moral',
+    choosingSides: 'Seitenwahl',
   },
   action: {
     undo: 'Rückgängig',
@@ -121,7 +125,10 @@ export const de = {
     Decisive: 'Entscheidender Sieg',
     Marginal: 'Knapper Sieg',
   },
+  pregame: { bidHint: 'Biete eine ganze Zahl von {min} bis {max}.', highBid: 'Höchstes Gebot', noBid: 'noch kein Gebot', waitingBid: '{name} bietet.', bid: 'Bieten', pass: 'Passen', wonAuction: '{name} gewinnt die Auktion mit {bid} und wählt nun eine Seite.', chooseHint: '{name} wählt eine Seite.', waitingChoose: 'Warte, bis {name} eine Seite wählt.', commandSide: 'Die {side} befehligen — Startmoral {morale}', bidApplies: 'Das gewonnene Gebot von {bid} wird von der gewählten Armee abgezogen.' },
   step: {
+    Bidding: 'Moralauktion',
+    ChoosingSide: 'Seite wählen',
     AlliedSetup: 'Aufstellung der Verbündeten',
     FrenchSetup: 'Aufstellung der Franzosen',
     Commanding: 'Befehlen',
@@ -144,6 +151,9 @@ export const de = {
     },
   },
   err: {
+    bid: 'Prüfe das Gebot: eine ganze Zahl über dem höchsten Gebot und innerhalb der Grenze.',
+    sideChoice: 'Diese Seite oder dieses Gebot kann nicht gewählt werden.',
+    santon: 'Das ist auf dem Santon nicht erlaubt.',
     noCommands: 'Kein Befehl mehr für diese Bewegung.',
     full: 'Dieses Gebiet fasst nicht so viele Einheiten.',
     lastUnit: 'Ein Kommandeur muss mindestens eine Einheit behalten.',
@@ -190,6 +200,7 @@ export const de = {
     withCorps: 'bei seinem Korps',
     battery: 'Feste Batterie',
     batteryBlocks: 'Feste Batterie sperrt',
+    santonReserve: 'Auf dem Santon in Reserve: kann über jeden seiner Zugänge führen.',
     confirm: 'Aufstellung bestätigen',
   },
   command: {

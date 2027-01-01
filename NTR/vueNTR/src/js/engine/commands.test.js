@@ -1,4 +1,4 @@
-// Not ported: 'the morale auction' and 'the first player choosing the army' (sides are fixed by seat).
+// Side choice and the morale auction are covered in sideChoice.test.js.
 import { describe, expect, it } from 'vitest'
 import { Side, STARTING_MORALE } from './pieces.js'
 import { ActionType } from './actions.js'

@@ -72,7 +72,7 @@ function copyToClipboard() {
     <div id="popup" class="popup">{{ copyMessage }}</div>
     <div class="replayActionLine">
       <div class="replaySummary">
-        <span v-if="shownEntry" class="historyPlayerName" :style="{ backgroundColor: view.getMoraleColor(shownEntry.side.toLowerCase()) }">{{ shownEntry.player }}</span>
+        <span v-if="shownEntry" class="historyPlayerName" :style="{ backgroundColor: shownEntry.side ? view.getMoraleColor(shownEntry.side) : '#777' }">{{ shownEntry.player }}</span>
         <span>{{ action }}</span>
       </div>
     </div>

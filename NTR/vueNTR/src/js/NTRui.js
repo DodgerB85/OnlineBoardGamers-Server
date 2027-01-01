@@ -11,7 +11,7 @@ import { retreatingUnits, retreatLossGroups, retreatRoom } from './engine/retrea
 import { roadWake, sameRoadWake, validateMove } from './engine/movement.js'
 import { hasUsableCommand, corpsCommandsLeft, independentCommandsLeft } from './engine/orders.js'
 import { validateAttach } from './engine/attach.js'
-import { UnitType, commandersOf, commanderDefinition, Side, MAX_CORPS_UNITS } from './engine/pieces.js'
+import { UnitType, commandersOf, commanderDefinition, Side, MAX_CORPS_UNITS, STARTING_MORALE } from './engine/pieces.js'
 import { validateDetachedPosition, MAX_FRENCH_DETACHMENTS } from './engine/setup.js'
 import { suggestedDeployment } from './engine/suggestedDeployment.js'
 import { inReserve } from './engine/units.js'
@@ -30,6 +30,18 @@ const ok = (check) => {
 
 export const emptySelection = () => ({ kind: CommandKind.Corps, commanderId: null, units: [], threat: null, route: null })
 
+/** A seat's army comes from the engine position, not its seat number (a side choice or auction can swap them). */
+export function sideOfPlayer(state, playerId) {
+  return state?.players?.find((player) => player.playerId === String(playerId))?.side
+}
+export const sideOfSeat = (state, seat) => sideOfPlayer(state, seat)
+export const sideKey = (side) => (side === Side.Allied ? 'allied' : side === Side.French ? 'french' : undefined)
+export const playerOfSide = (state, side) => state?.players?.find((player) => player.side === side)
+export const startingMoraleOf = (state, playerId) => {
+  const player = state?.players?.find((candidate) => candidate.playerId === String(playerId))
+  return player?.startingMorale || (player?.side ? STARTING_MORALE[player.side] : 0)
+}
+
 // ---------------------------------------------------------------------------------------------
 // One title for the status banner and the action panel: the i18n key of the step being played.
 // ---------------------------------------------------------------------------------------------
@@ -43,6 +55,9 @@ export function stepKey(state) {
 // matched here, the rest are shown after a translated prefix. shortcut: ~25 patterns of ~220 reasons; add patterns when players report English refusals.
 // ---------------------------------------------------------------------------------------------
 const REASONS = [
+  [/chosen at a bid|No side choice|Choose the Allies or the French/, 'err.sideChoice'],
+  [/bid|auction/i, 'err.bid'],
+  [/Santon/, 'err.santon'],
   [/Too many (attack|defense) leading units/, 'err.leadersTooMany'],
   [/Paired leading units must be of the same type/, 'err.leadersSameType'],
   [/Guard infantry cannot be paired/, 'err.leadersGuardPair'],
@@ -117,9 +132,12 @@ export function combatReport(before, { state: after, actions }) {
   }
 }
 
-export function reportLines(report, t) {
+export function reportLines(report, t, state) {
   if (!report) return []
-  const side = (seat) => (seat === 0 ? t('map.allied') : t('map.french'))
+  const side = (seat) => {
+    const key = state ? sideKey(sideOfSeat(state, seat)) : undefined
+    return t('map.' + (key ?? (seat === 0 ? 'allied' : 'french')))
+  }
   const glyphs = (faces) => faces.map(faceGlyph).join(' ')
   const lines = []
   if (report.leaders.length) lines.push(t('history.report.leaders', { units: glyphs(report.leaders) }))

@@ -31,7 +31,7 @@ async function startReplay() {
   store.clearHistoryHighlights()
   try {
     await yieldForPaint()
-    const opened = openingState(store.scenario, store.gameID)
+    const opened = openingState(store.scenario, store.gameID, { santon: store.santon, sideSelection: store.sideSelection })
     const built = await rebuildPositionsWithProgress(opened, store.actions, (progress) => {
       if (token === generation) store.viewSettings.replayProgress = progress
     })
@@ -95,7 +95,13 @@ function positionsForHistory() {
   if (positions.length) return positions
   const key = `${store.gameID}|${store.scenario}|${store.actions.length}`
   if (!liveCache || liveCache.key !== key) {
-    liveCache = { key, positions: rebuildPositions(openingState(store.scenario, store.gameID), store.actions) }
+    liveCache = {
+      key,
+      positions: rebuildPositions(
+        openingState(store.scenario, store.gameID, { santon: store.santon, sideSelection: store.sideSelection }),
+        store.actions
+      ),
+    }
   }
   return liveCache.positions
 }

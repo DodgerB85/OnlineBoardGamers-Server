@@ -67,6 +67,8 @@ def create_ntr_game(
         game_pace = 30
         kickout_duration = 50
         starting_options = json.loads(tournamentObj.startingOptions) if tournamentObj.startingOptions != "" else []
+        # Seating decides the armies in a tournament, never a side choice or auction.
+        starting_options = [option for option in starting_options if option not in rfNTR.SIDE_CHOICE_OPTIONS]
 
         game_status = "ACTIVE"
 
@@ -91,8 +93,11 @@ def create_ntr_game(
         starting_options.append(scenario if scenario in rfNTR.SCENARIO_SLUGS else rfNTR.DEFAULT_SCENARIO)
 
         sides = request.POST.get("sides", "")
-        if sides in [str(option) for option in rfNTR.CREATOR_SIDE_OPTIONS]:
+        if sides in [str(option) for option in rfNTR.CREATOR_SIDE_OPTIONS + rfNTR.SIDE_CHOICE_OPTIONS]:
             starting_options.append(int(sides))
+
+        if "santonRule" in request.POST:
+            starting_options.append(rfNTR.SO_SANTON_FORT)
 
         if is_training_game:
             starting_options.append(rf.SO_TRAINING_GAME)
@@ -126,10 +131,18 @@ def create_ntr_game(
     # The client builds the opening position from this, and reads the option set
     # from startingOptions afterwards.
     scenario_option = next((option for option in starting_options if option in rfNTR.SCENARIO_SLUGS), rfNTR.DEFAULT_SCENARIO)
+    side_selection = "random"
+    if not (is_main_tournament or is_mini_tournament):
+        if rfNTR.SO_SIDE_MORALE_AUCTION in starting_options:
+            side_selection = "auction"
+        elif rfNTR.SO_SIDE_FIRST_CHOOSES in starting_options:
+            side_selection = "choose"
     starting_map = json.dumps(
         {
             "scenario": rfNTR.SCENARIO_SLUGS[scenario_option],
             "version": 1,
+            "santon": rfNTR.SO_SANTON_FORT in starting_options,
+            "sideSelection": side_selection,
             # Practice aliases: {SHADOW username: chosen name}
             "displayNames": display_names,
         }

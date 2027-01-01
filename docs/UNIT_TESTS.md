@@ -88,7 +88,7 @@ panel-top offset and keyboard semantics. Backend ROW coverage is in
 
 ## NTR checks
 
-Run `npm test` from `NTR/vueNTR/` (Vitest: rules engine, save/replay and UI helpers). Backend NTR coverage is in `manage.py test tests.test_ntr_setup`.
+Run `npm test` from `NTR/vueNTR/` (Vitest: rules engine, save/replay and UI helpers, including the Santon rule, first-player side choice and the morale auction). Backend NTR coverage is in `manage.py test tests.test_ntr_setup` (including the optional-rule creation options and tournament seat precedence).
 
 ## DDL checks
 

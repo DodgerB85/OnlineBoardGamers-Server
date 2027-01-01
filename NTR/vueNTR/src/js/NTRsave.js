@@ -1,14 +1,20 @@
 // NTRsave.js - Pure helpers between the engine and the server: opening state, save format, replay and handoff.
-// No Vue, no store. A seat's engine player id is the seat number as a string ('0' commands the Allies, '1' the French).
+// No Vue, no store. A seat's engine player id is the seat number as a string.
 
-import { createGame, applyAction, activePlayers, MachineState } from './engine/index.js'
+import { createGame, applyAction, activePlayers, MachineState, SideSelection } from './engine/index.js'
 import { SCENARIO_ENGINE, SAVE_VERSION } from './NTRreference'
 
 export const playerIdOfSeat = (seat) => String(seat)
 
-// The opening position is a function of the scenario and the game id, so every client and the replay agree on it.
-export function openingState(scenario, gameID) {
-  return createGame({ scenario: SCENARIO_ENGINE[scenario] ?? SCENARIO_ENGINE.dec_01, playerIds: [playerIdOfSeat(0), playerIdOfSeat(1)], seed: gameID })
+// The opening position is a function of the game configuration and id, so every client and the replay agree on it.
+export function openingState(scenario, gameID, options = {}) {
+  return createGame({
+    scenario: SCENARIO_ENGINE[scenario] ?? SCENARIO_ENGINE.dec_01,
+    playerIds: [playerIdOfSeat(0), playerIdOfSeat(1)],
+    seed: gameID,
+    santon: options.santon === true,
+    sideSelection: options.sideSelection ?? SideSelection.Random,
+  })
 }
 
 // shortcut: plain JSON, uncompressed; add gzip when late-game saves measure large.
@@ -106,9 +112,13 @@ export const handoffSeats = (state) => activePlayers(state).map(Number)
 
 const sameSeats = (a, b) => a.length === b.length && a.every((seat) => b.includes(seat))
 
-/** The server's current player changes (or the game ends) between these two positions: that is a save point. */
+/** The server's current player changes, the game ends, or sides are chosen: that is a save point. */
 export function isSavePoint(before, after) {
-  return after.machineState === MachineState.EndOfGame || !sameSeats(handoffSeats(before), handoffSeats(after))
+  return (
+    after.machineState === MachineState.EndOfGame ||
+    (before.machineState === MachineState.ChoosingSide && after.machineState !== MachineState.ChoosingSide) ||
+    !sameSeats(handoffSeats(before), handoffSeats(after))
+  )
 }
 
 /** Fields of a FINISHED save: winners by username and seat, then the losers. */

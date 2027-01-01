@@ -2,9 +2,10 @@
 
 import { useModelStore } from '../stores/NTRstore'
 import { usePersonalStore } from '../stores/NTRpersonal'
-import { emptySelection } from './NTRui'
+import { emptySelection, sideKey, sideOfSeat } from './NTRui'
 import * as rf from './NTRreference'
 import { importSave, openingState, winnerSeatsOf } from './NTRsave'
+import { SideSelection } from './engine/index.js'
 
 export function initGame() {
   const store = useModelStore()
@@ -30,6 +31,8 @@ export function initGame() {
   try {
     const startingMap = typeof d.startingMap === 'string' ? JSON.parse(d.startingMap) : d.startingMap
     store.scenario = startingMap?.scenario || 'dec_01'
+    store.santon = startingMap?.santon === true
+    store.sideSelection = Object.values(SideSelection).includes(startingMap?.sideSelection) ? startingMap.sideSelection : SideSelection.Random
   } catch (e) {
     console.warn('Failed to parse startingMap:', e)
   }
@@ -45,14 +48,9 @@ export function decodeChat(data) {
   return JSON.parse(pako.ungzip(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)), { to: 'string' }))
 }
 
-// Seat order decides the side: seat 0 is the Allies.
+// Seat names only: the side each player commands lives in the engine state.
 export function buildPlayers(playerNames) {
-  return playerNames.map((name, seat) => ({
-    name,
-    username: name,
-    seat,
-    side: seat === 0 ? rf.SIDE_ALLIED : rf.SIDE_FRENCH,
-  }))
+  return playerNames.map((name, seat) => ({ name, username: name, seat }))
 }
 
 // Replace the local position with the server's (or the opening one for a game nobody has saved yet).
@@ -63,11 +61,14 @@ export function loadPosition(gameData) {
   store.draft = {}
   store.undoStack = []
   store.replayState = null
-  const save = gameData ? importSave(gameData) : { engineState: openingState(store.scenario, store.gameID), actions: [] }
+  const save = gameData
+    ? importSave(gameData)
+    : { engineState: openingState(store.scenario, store.gameID, { santon: store.santon, sideSelection: store.sideSelection }), actions: [] }
   store.engineState = save.engineState
   store.actions = save.actions
   store.savedActions = store.actions.length
   store.gameData = gameData
-  store.victory = store.engineState.victory ? { winner: winnerSeatsOf(store.engineState)[0] === 0 ? rf.SIDE_ALLIED : rf.SIDE_FRENCH } : null
+  const winnerSide = store.engineState.victory ? sideKey(sideOfSeat(store.engineState, winnerSeatsOf(store.engineState)[0])) : undefined
+  store.victory = winnerSide ? { winner: winnerSide } : null
   if (store.victory) store.finishedGame = true
 }

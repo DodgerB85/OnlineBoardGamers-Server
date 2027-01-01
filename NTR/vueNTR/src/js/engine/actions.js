@@ -1,5 +1,7 @@
-// PlaceBid, PassBid and ChooseSide are not ported.
 export const ActionType = {
+  ChooseSide: 'ChooseSide',
+  PlaceBid: 'PlaceBid',
+  PassBid: 'PassBid',
   DeployArmy: 'DeployArmy',
   Move: 'Move',
   Attach: 'Attach',

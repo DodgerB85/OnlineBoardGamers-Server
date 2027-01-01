@@ -142,7 +142,7 @@ describe('what a preview may tell (rule 7)', () => {
     const report = combatReport(before, result)
     expect(report).toMatchObject({ leaders: [artillery()], finalResult: 1, attackerWon: true, losses: [{ seat: 0, face: infantry(2), steps: 1 }], morale: [-1, 0] })
     const t = (key, params) => `${key}${params ? JSON.stringify(params) : ''}`
-    expect(reportLines(report, t)).toEqual([
+    expect(reportLines(report, t, before)).toEqual([
       'history.report.leaders{"units":"A1"}',
       'history.report.final{"result":1,"side":"map.french"}',
       'history.report.losses{"side":"map.allied","units":"I2 −1"}',

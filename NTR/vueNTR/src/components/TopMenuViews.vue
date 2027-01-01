@@ -2,6 +2,7 @@
 import BugReportForm from "../../../../Lobby/static/Lobby/common/BugReportForm.vue"
 import * as view from "../js/NTRview"
 import * as IO from "../backend/NTR_IO"
+import { sideKey, sideOfSeat } from "../js/NTRui"
 
 import { computed, ref } from "vue"
 import { t } from "../i18n"
@@ -52,7 +53,8 @@ function playerIndexByName(name) {
 }
 
 function sideColour(index) {
-	return view.getMoraleColor(store.players[index].side.toLowerCase())
+	const side = sideKey(sideOfSeat(store.engineState, index))
+	return side ? view.getMoraleColor(side) : "#7f8c8d"
 }
 
 function playerStyle(name) {
