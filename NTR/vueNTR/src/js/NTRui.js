@@ -34,11 +34,29 @@ export const emptySelection = () => ({ kind: CommandKind.Corps, commanderId: nul
 export function sideOfPlayer(state, playerId) {
   return state?.players?.find((player) => player.playerId === String(playerId))?.side
 }
-export const sideOfSeat = (state, seat) => sideOfPlayer(state, seat)
+/** In team play the first half of the seats commands the Allies, the second half the French. */
+export function sideOfSeat(state, seat) {
+  const size = state?.teamSize ?? 1
+  if (size > 1) return Number(seat) < size ? Side.Allied : Side.French
+  return sideOfPlayer(state, seat)
+}
+/** The engine's side-owner player id used for a seat's actions and hidden faces. */
+export function enginePlayerIdForSeat(state, seat) {
+  const size = state?.teamSize ?? 1
+  if (size > 1) {
+    const side = Number(seat) < size ? Side.Allied : Side.French
+    return state?.players?.find((player) => player.side === side)?.playerId ?? (side === Side.Allied ? '0' : '1')
+  }
+  return String(seat)
+}
 export const sideKey = (side) => (side === Side.Allied ? 'allied' : side === Side.French ? 'french' : undefined)
 export const playerOfSide = (state, side) => state?.players?.find((player) => player.side === side)
-export const startingMoraleOf = (state, playerId) => {
-  const player = state?.players?.find((candidate) => candidate.playerId === String(playerId))
+export const startingMoraleOf = (state, seat) => {
+  const size = state?.teamSize ?? 1
+  const player =
+    size > 1
+      ? playerOfSide(state, sideOfSeat(state, seat))
+      : state?.players?.find((candidate) => candidate.playerId === String(seat))
   return player?.startingMorale || (player?.side ? STARTING_MORALE[player.side] : 0)
 }
 
@@ -98,6 +116,12 @@ export function historyPhaseLabel(entry, translate) {
   if (entry?.phase === 'setup') return translate('history.setupHeader')
   if (entry?.phase === 'turn') return translate('history.turnHeader', { number: entry.turnNumber })
   return ''
+}
+
+/** The 0-based replay index a spoiler-free URL asks for; otherwise the live end. */
+export function replayStartIndex(initData, last) {
+  const requested = initData?.spoilerFree ? Math.floor(Number(initData.replayStep)) : NaN
+  return Number.isFinite(requested) ? Math.min(Math.max(requested, 0), last) : last
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -185,7 +209,7 @@ export function combatReport(before, { state: after, actions }) {
 export function reportLines(report, t, state) {
   if (!report) return []
   const side = (seat) => {
-    const key = state ? sideKey(sideOfSeat(state, seat)) : undefined
+    const key = state ? sideKey(state.players?.[seat]?.side) : undefined
     return t('map.' + (key ?? (seat === 0 ? 'allied' : 'french')))
   }
   const glyphs = (faces) => faces.map(faceGlyph).join(' ')

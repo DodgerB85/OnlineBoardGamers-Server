@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ActionType, Game, MachineState, Side, SideSelection, applyAction } from './engine/index.js'
 import { CommandKind } from './engine/attackTypes.js'
 import { suggestedDeployment } from './engine/suggestedDeployment.js'
-import { exportSave, finishPayload, handoffSeats, importSave, isSavePoint, openingState, rebuildPositions, turnMoves } from './NTRsave.js'
+import { exportSave, finishPayload, handoffSeats, importSave, isSavePoint, openingState, rebuildPositions, turnMoves, winnerSeatsOf } from './NTRsave.js'
 
 // A mid-game: both armies deployed, one Allied move made, the Allied turn ended.
 function midGame() {
@@ -77,6 +77,15 @@ describe('NTR save', () => {
     expect(handoffSeats(before)).toEqual([0])
     expect(handoffSeats(after)).toEqual([0])
     expect(isSavePoint(before, after)).toBe(true)
+  })
+
+  it('maps a team play turn to every seat of the active side and expands winner seats', () => {
+    const state = openingState('dec_02', 7, { teamSize: 2 })
+    expect(state.teamSize).toBe(2)
+    expect(handoffSeats(state)).toEqual([0, 1])
+    expect(winnerSeatsOf({ ...state, winningPlayerIds: ['1'] })).toEqual([2, 3])
+    const next = applyAction(state, { type: ActionType.DeployArmy, playerId: '0', deployment: suggestedDeployment(new Game(state), Side.Allied) })
+    expect(handoffSeats(next)).toEqual([2, 3])
   })
 
   it('replays bids, a pass and the side choice from the configured opening', () => {

@@ -54,6 +54,10 @@ def create_ntr_game(
     invited_usernames_objs = []
     stats_exclude = False
     is_training_game = False
+    allied_handicap = 0
+    french_handicap = 0
+    team_play = False
+    team_size = 1
     player_order_seed = random.randint(1000, 32767)
     all_players = []
 
@@ -88,18 +92,41 @@ def create_ntr_game(
 
         is_training_game = "trainingGame" in request.POST
         max_players = 2
+        if not is_training_game:
+            try:
+                requested_players = int(request.POST.get("playerNumber", 2) or 2)
+            except (TypeError, ValueError):
+                requested_players = 2
+            if requested_players in (4, 6, 8):
+                team_play = True
+                team_size = requested_players // 2
+                max_players = requested_players
+                starting_options.append(rfNTR.SO_TEAM_PLAY)
 
         scenario = int(request.POST.get("scenario", rfNTR.DEFAULT_SCENARIO))
         starting_options.append(scenario if scenario in rfNTR.SCENARIO_SLUGS else rfNTR.DEFAULT_SCENARIO)
 
         sides = request.POST.get("sides", "")
-        if sides in [str(option) for option in rfNTR.CREATOR_SIDE_OPTIONS + rfNTR.SIDE_CHOICE_OPTIONS]:
+        if not team_play and sides in [str(option) for option in rfNTR.CREATOR_SIDE_OPTIONS + rfNTR.SIDE_CHOICE_OPTIONS]:
             starting_options.append(int(sides))
 
         if "santonRule" in request.POST:
             starting_options.append(rfNTR.SO_SANTON_FORT)
 
+        def handicap_value(field, maximum):
+            try:
+                return max(0, min(maximum, int(request.POST.get(field, 0) or 0)))
+            except (TypeError, ValueError):
+                return 0
+
+        allied_handicap = handicap_value("alliedHandicap", rfNTR.MAX_ALLIED_HANDICAP)
+        french_handicap = handicap_value("frenchHandicap", rfNTR.MAX_FRENCH_HANDICAP)
+        if allied_handicap or french_handicap:
+            starting_options.append(rfNTR.SO_MORALE_HANDICAP)
+
         if is_training_game:
+            team_play = False
+            team_size = 1
             starting_options.append(rf.SO_TRAINING_GAME)
             game_status = "ACTIVE"
             stats_exclude = True
@@ -132,7 +159,7 @@ def create_ntr_game(
     # from startingOptions afterwards.
     scenario_option = next((option for option in starting_options if option in rfNTR.SCENARIO_SLUGS), rfNTR.DEFAULT_SCENARIO)
     side_selection = "random"
-    if not (is_main_tournament or is_mini_tournament):
+    if not (is_main_tournament or is_mini_tournament) and not team_play:
         if rfNTR.SO_SIDE_MORALE_AUCTION in starting_options:
             side_selection = "auction"
         elif rfNTR.SO_SIDE_FIRST_CHOOSES in starting_options:
@@ -143,6 +170,8 @@ def create_ntr_game(
             "version": 1,
             "santon": rfNTR.SO_SANTON_FORT in starting_options,
             "sideSelection": side_selection,
+            "teamSize": team_size,
+            "handicap": {"allied": allied_handicap, "french": french_handicap},
             # Practice aliases: {SHADOW username: chosen name}
             "displayNames": display_names,
         }

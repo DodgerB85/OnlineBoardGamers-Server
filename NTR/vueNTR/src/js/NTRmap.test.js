@@ -16,15 +16,17 @@ describe('map aid data', () => {
 
   it('swaps width and height for the two turned board views', () => {
     expect(ORIENTATIONS).toEqual(['north', 'allies', 'french'])
-    expect(orientationView('north')).toEqual({ width: BOARD_SIZE.width, height: BOARD_SIZE.height, transform: 'translate(0 0)' })
+    expect(orientationView('north')).toEqual({ width: BOARD_SIZE.width, height: BOARD_SIZE.height, angle: 0, transform: 'translate(0 0)' })
     expect(orientationView('allies')).toEqual({
       width: BOARD_SIZE.height,
       height: BOARD_SIZE.width,
+      angle: 90,
       transform: `translate(${BOARD_SIZE.height} 0) rotate(90)`,
     })
     expect(orientationView('french')).toEqual({
       width: BOARD_SIZE.height,
       height: BOARD_SIZE.width,
+      angle: -90,
       transform: `translate(0 ${BOARD_SIZE.width}) rotate(-90)`,
     })
   })

@@ -6,7 +6,7 @@ import { MachineState } from './states.js'
 import { Game, emptyTurnLimits } from './gameState.js'
 import { newPlayerState } from './playerState.js'
 import { seedRng } from './rng.js'
-import { SideSelection, assignSides } from './sides.js'
+import { SideSelection, assignSides, maxBidFor, normalizeHandicap } from './sides.js'
 import { attackPerformers } from './attack.js'
 import { stateHandlers, validActionsForPlayer } from './stateHandlers.js'
 import { IllegalPlay } from './legality.js'
@@ -23,19 +23,24 @@ export { gameProgress } from './progression.js'
 export { IllegalPlay }
 
 /** Random: playerIds[0] commands the Allies, who move first. Otherwise sides wait on a choice or auction. Deterministic for a given seed. */
-export function createGame({ scenario = Scenario.December2, playerIds, seed, santon = false, sideSelection = SideSelection.Random }) {
+export function createGame({ scenario = Scenario.December2, playerIds, seed, santon = false, sideSelection = SideSelection.Random, handicap, teamSize = 1 }) {
   if (!Object.values(Scenario).includes(scenario)) throw new Error(`Unknown scenario ${scenario}`)
   if (!Array.isArray(playerIds) || playerIds.length !== 2 || playerIds[0] === playerIds[1]) {
     throw new Error('Napoleon’s Triumph is a two-player game')
   }
+  if (!Number.isInteger(teamSize) || teamSize < 1 || teamSize > 4) throw new Error(`Unknown team size ${teamSize}`)
   if (seed === undefined) throw new Error('A seed is needed so the game can be replayed')
   if (!Object.values(SideSelection).includes(sideSelection)) throw new Error(`Unknown side selection ${sideSelection}`)
+  const moraleHandicap = normalizeHandicap(handicap)
   const machineState =
     sideSelection === SideSelection.Auction ? MachineState.Bidding : sideSelection === SideSelection.Choose ? MachineState.ChoosingSide : MachineState.AlliedSetup
   const game = new Game({
     scenario,
     santon: santon === true,
+    teamSize,
     sideSelection,
+    handicap: moraleHandicap,
+    maxBid: maxBidFor(moraleHandicap),
     machineState,
     activePlayerIds: [],
     players: playerIds.map(newPlayerState),

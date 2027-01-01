@@ -100,10 +100,17 @@ describe('NTR controller', () => {
     const items = new Map()
     globalThis.localStorage = { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, value) }
     store.viewSettings.mapView = { x: -900, y: 50, scale: 2 }
+    store.viewSettings.mapAids.orientation = 'french'
+    store.viewSettings.mapAids.localeNumbers = true
+    store.viewSettings.mapAids.turnMoves = true
     controller.saveMapView()
     store.viewSettings.mapView = { x: 0, y: 0, scale: 1 }
+    store.viewSettings.mapAids.orientation = 'north'
+    store.viewSettings.mapAids.localeNumbers = false
+    store.viewSettings.mapAids.turnMoves = false
     controller.restoreMapView()
     expect(store.viewSettings.mapView).toEqual({ x: -500, y: 0, scale: 2 })
+    expect(store.viewSettings.mapAids).toMatchObject({ orientation: 'french', localeNumbers: true, turnMoves: true, capacities: false })
     delete globalThis.localStorage
     delete globalThis.document.getElementById
   })

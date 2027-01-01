@@ -5,27 +5,31 @@ import { useModelStore } from '../stores/NTRstore'
 import { t } from '../i18n'
 import * as view from '../js/NTRview'
 import { sideKey, sideOfSeat } from '../js/NTRui'
+import { winnerSeatsOf } from '../js/NTRsave'
 
 const store = useModelStore()
 const state = computed(() => store.engineState)
-const winnerSeat = computed(() => {
-  if (store.winnerSeats?.length) return Number(store.winnerSeats[0])
-  if (state.value?.winningPlayerIds?.length) return Number(state.value.winningPlayerIds[0])
-  if (store.victory?.winner) return [0, 1].find((seat) => sideKey(sideOfSeat(state.value, seat)) === store.victory.winner) ?? 0
-  return 0
+const winnerSeats = computed(() => {
+  if (store.winnerSeats?.length) return store.winnerSeats.map(Number)
+  if (state.value?.winningPlayerIds?.length) return winnerSeatsOf(state.value)
+  if (store.victory?.winner) {
+    return store.players.map((_, seat) => seat).filter((seat) => sideKey(sideOfSeat(state.value, seat)) === store.victory.winner)
+  }
+  return []
 })
+const winnerNames = computed(() => winnerSeats.value.map((seat) => store.players[seat]?.name).filter(Boolean))
 const kind = computed(() => state.value?.victory ?? (store.finishedGame ? 'resignation' : null))
 const rows = computed(() => {
-  const players = state.value?.players ?? []
-  return [0, 1].map((seat) => {
+  return store.players.map((_, seat) => {
     const side = sideKey(sideOfSeat(state.value, seat))
+    const enginePlayer = state.value?.players?.find((player) => player.side === sideOfSeat(state.value, seat))
     return {
       seat,
       side,
       name: store.players[seat]?.name ?? store.playerNames[seat] ?? '',
-      morale: players[seat]?.morale ?? (side ? store.board.morale[side] : 0) ?? 0,
-      lost: players[seat]?.moraleLost ?? 0,
-      winner: winnerSeat.value === seat,
+      morale: enginePlayer?.morale ?? (side ? store.board.morale[side] : 0) ?? 0,
+      lost: enginePlayer?.moraleLost ?? 0,
+      winner: winnerSeats.value.includes(seat),
     }
   })
 })
@@ -33,7 +37,7 @@ const rows = computed(() => {
 
 <template>
   <div class="gameOverPanel">
-    <p v-if="store.players[winnerSeat]" class="winnerLine">{{ t('victory.winner', { name: store.players[winnerSeat].name }) }}</p>
+    <p v-if="winnerNames.length" class="winnerLine">{{ t('victory.winner', { name: winnerNames.join(', ') }) }}</p>
     <p v-if="kind" class="kindLine">{{ t('victory.' + kind) }}</p>
     <div class="results">
       <div v-for="row in rows" :key="row.seat" class="resultRow" :class="{ winner: row.winner }">

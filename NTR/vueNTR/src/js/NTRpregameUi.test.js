@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ActionType, MachineState, Side, SideSelection, applyAction, createGame } from './engine/index.js'
-import { errorText, previewAction, sideKey, sideOfPlayer, sideOfSeat, startingMoraleOf, stepKey } from './NTRui.js'
+import { enginePlayerIdForSeat, errorText, previewAction, sideKey, sideOfPlayer, sideOfSeat, startingMoraleOf, stepKey } from './NTRui.js'
 
 const t = (key, params) => `${key}${params ? ':' + JSON.stringify(params) : ''}`
 
@@ -17,6 +17,13 @@ describe('pre-game UI helpers', () => {
     expect(sideKey(sideOfPlayer(state, '0'))).toBe('french')
     expect(startingMoraleOf(state, 0)).toBe(17)
     expect(startingMoraleOf(state, 1)).toBe(27)
+  })
+
+  it('maps team seats to sides and canonical engine player ids', () => {
+    const state = createGame({ playerIds: ['0', '1'], seed: 7, teamSize: 2 })
+    expect([0, 1, 2, 3].map((seat) => sideKey(sideOfSeat(state, seat)))).toEqual(['allied', 'allied', 'french', 'french'])
+    expect([0, 1, 2, 3].map((seat) => enginePlayerIdForSeat(state, seat))).toEqual(['0', '0', '1', '1'])
+    expect(startingMoraleOf(state, 3)).toBe(23)
   })
 
   it('names the pre-game steps and translates their refusals', () => {

@@ -15,13 +15,14 @@ const sideChoice = computed(() => state.value.sideChoice)
 const active = computed(() => state.value.activePlayerIds.includes(store.viewerId))
 const globalSideChoice = computed(() => sideChoice.value?.mode === 'auction')
 const highBid = computed(() => sideChoice.value?.highBid ?? 0)
+const maxBid = computed(() => state.value.maxBid ?? MAX_BID)
 const bid = computed(() => (globalSideChoice.value ? highBid.value : 0))
 const amount = ref(1)
 
 watch(
-  () => [machine.value, sideChoice.value?.highBid, sideChoice.value?.actorId],
+  () => [machine.value, sideChoice.value?.highBid, sideChoice.value?.actorId, maxBid.value],
   () => {
-    amount.value = Math.min(MAX_BID, highBid.value + 1)
+    amount.value = Math.min(maxBid.value, highBid.value + 1)
   },
   { immediate: true }
 )
@@ -32,7 +33,8 @@ const highBidderName = computed(() =>
   sideChoice.value?.highBidderId === undefined ? '' : nameOfSeat(sideChoice.value.highBidderId)
 )
 const sides = [Side.Allied, Side.French]
-const moraleAfter = (side) => STARTING_MORALE[side] - bid.value
+const handicapFor = (side) => (side === Side.Allied ? store.handicap.allied : store.handicap.french)
+const moraleAfter = (side) => STARTING_MORALE[side] - handicapFor(side) - bid.value
 const canChoose = (side) => active.value && moraleAfter(side) >= 1
 const sideName = (side) => t('map.' + sideKey(side))
 
@@ -58,7 +60,7 @@ function choose(side) {
 <template>
   <div class="pregamePanel">
     <template v-if="machine === MachineState.Bidding">
-      <p v-if="highBid < MAX_BID" class="hint">{{ t('pregame.bidHint', { min: highBid + 1, max: MAX_BID }) }}</p>
+      <p v-if="highBid < maxBid" class="hint">{{ t('pregame.bidHint', { min: highBid + 1, max: maxBid }) }}</p>
       <div class="bidLine">
         <span>{{ t('pregame.highBid') }}:</span>
         <strong v-if="highBid > 0">{{ highBid }}</strong>
@@ -68,16 +70,16 @@ function choose(side) {
       <p v-if="!active" class="waiting">{{ t('pregame.waitingBid', { name: actorName }) }}</p>
       <template v-else>
         <div class="bidControls">
-          <template v-if="highBid < MAX_BID">
+          <template v-if="highBid < maxBid">
             <label>
               {{ t('pregame.bid') }}
-              <input v-model.number="amount" type="number" :min="highBid + 1" :max="MAX_BID" step="1" :aria-label="t('pregame.bid')" />
+              <input v-model.number="amount" type="number" :min="highBid + 1" :max="maxBid" step="1" :aria-label="t('pregame.bid')" />
             </label>
             <button type="button" class="actionsLineButton" :disabled="!bidPreview?.ok" @click="placeBid">{{ t('pregame.bid') }}</button>
           </template>
           <button type="button" class="actionsLineButton" :disabled="!canPass" @click="pass">{{ t('pregame.pass') }}</button>
         </div>
-        <div v-if="highBid < MAX_BID && bidPreview && !bidPreview.ok" class="problem" role="alert">{{ errorText(bidPreview.error, t) }}</div>
+        <div v-if="highBid < maxBid && bidPreview && !bidPreview.ok" class="problem" role="alert">{{ errorText(bidPreview.error, t) }}</div>
       </template>
     </template>
 

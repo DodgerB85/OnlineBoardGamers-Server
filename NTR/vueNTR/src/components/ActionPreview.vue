@@ -3,14 +3,14 @@
 import { computed } from 'vue'
 import { t } from '../i18n'
 import { useModelStore } from '../stores/NTRstore'
-import { errorText, sideKey, sideOfPlayer, sideOfSeat } from '../js/NTRui'
+import { errorText, sideKey, sideOfPlayer } from '../js/NTRui'
 
 defineProps({ preview: { type: Object, default: null } })
 
 const store = useModelStore()
 const state = computed(() => store.engineState)
-const side = (seat) => {
-  const key = sideKey(sideOfSeat(state.value, seat))
+const side = (index) => {
+  const key = sideKey(state.value?.players?.[index]?.side)
   return key ? t('map.' + key) : ''
 }
 const sidePlayer = (playerId) => {

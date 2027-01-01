@@ -1,19 +1,22 @@
 // NTRsave.js - Pure helpers between the engine and the server: opening state, save format, replay and handoff.
 // No Vue, no store. A seat's engine player id is the seat number as a string.
 
-import { createGame, applyAction, activePlayers, MachineState, SideSelection } from './engine/index.js'
+import { createGame, applyAction, activePlayers, MachineState, Side, SideSelection } from './engine/index.js'
 import { SCENARIO_ENGINE, SAVE_VERSION } from './NTRreference'
 
 export const playerIdOfSeat = (seat) => String(seat)
 
 // The opening position is a function of the game configuration and id, so every client and the replay agree on it.
 export function openingState(scenario, gameID, options = {}) {
+  const handicap = options.handicap ?? {}
   return createGame({
     scenario: SCENARIO_ENGINE[scenario] ?? SCENARIO_ENGINE.dec_01,
     playerIds: [playerIdOfSeat(0), playerIdOfSeat(1)],
     seed: gameID,
     santon: options.santon === true,
     sideSelection: options.sideSelection ?? SideSelection.Random,
+    handicap: { Allied: Number(handicap.allied) || 0, French: Number(handicap.french) || 0 },
+    teamSize: Number(options.teamSize) || 1,
   })
 }
 
@@ -146,7 +149,21 @@ export function turnMoves(positions, actions) {
   return moves
 }
 
-export const handoffSeats = (state) => activePlayers(state).map(Number)
+const teamSeats = (state, side) => {
+  const size = state.teamSize ?? 1
+  const first = side === Side.Allied ? 0 : size
+  return Array.from({ length: size }, (_, index) => first + index)
+}
+
+/** All seats that may act now: one per side normally, the active team's seats in team play. */
+export const handoffSeats = (state) => {
+  const active = activePlayers(state)
+  if ((state.teamSize ?? 1) <= 1) return active.map(Number)
+  return active.flatMap((playerId) => {
+    const side = state.players.find((player) => player.playerId === playerId)?.side
+    return side ? teamSeats(state, side) : []
+  })
+}
 
 const sameSeats = (a, b) => a.length === b.length && a.every((seat) => b.includes(seat))
 
@@ -165,4 +182,10 @@ export function finishPayload(winnerSeats, usernames) {
   return { winner: winnerSeats.map((seat) => usernames[seat]), winnerSeats, finalPositions: [...winnerSeats, ...losers] }
 }
 
-export const winnerSeatsOf = (state) => state.winningPlayerIds.map(Number)
+export const winnerSeatsOf = (state) => {
+  if ((state.teamSize ?? 1) <= 1) return state.winningPlayerIds.map(Number)
+  return state.winningPlayerIds.flatMap((playerId) => {
+    const side = state.players.find((player) => player.playerId === playerId)?.side
+    return side ? teamSeats(state, side) : []
+  })
+}

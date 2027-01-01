@@ -390,7 +390,7 @@ Losses = (# attacker lead cav/inf) + (FR if FR > 0) - (1 per defender lead artil
 - **Creator chooses:** the creator plays the chosen side.
 - **First player chooses:** seat 0 chooses either army at full starting morale.
 - **Morale Auction:** seat 0 bids first; bids are whole numbers above the highest bid, at most 26. Passing gives the other player the choice of army. The winning bid comes off the chosen army's starting morale (Allies 27, French 23); a side that would start at 0 or less cannot be chosen.
-- **Mutual Agreement:** reducing starting morale by agreement is not implemented.
+- **Mutual Agreement:** the create page lets the players agree a starting morale reduction for each army separately (Allies up to 26, French up to 22); it is applied before any auction bid and both armies still start with at least 1 morale.
 
 ### The Santon (French Fixed Battery)
 *Optional rule 18, implemented when selected on the create page.*
@@ -403,7 +403,7 @@ Losses = (# attacker lead cav/inf) + (FR if FR > 0) - (1 per defender lead artil
 
 ## Team Play (2-4 per side)
 
-*Optional rule 19, not implemented.*
+*Optional rule 19, site variant: 4, 6 or 8 players split into two teams by random seat order (first half Allied, second half French) and share command of their side. Every member of the active team can issue any command for that army; there is no private conference, order passing, seniority sub-turn, own-corps command restriction, nearest-commander independent-command rule, or team detachment limit. If any player leaves, the opposing team wins.*
 
 ### Setup
 1. **Conference** (private): Agree on rank order (CinC = most senior), plans, corps assignments
@@ -526,7 +526,7 @@ Page numbers are PDF pages of NT_Annotated_Rules_v1.4. Owner decisions are marke
 - Revealed units stay visible until the end-of-turn shuffle instead of turning face-down after the attack/retreat: deviation, p18 (step 11), p23; shuffle itself is allowed, p6.
 - End-of-turn shuffle skips a lone unit and identical faces; fixed battery always face-up: interpretation, p6, p5 (step 9).
 - Undo barrier: an action that reveals an enemy block cannot be taken back (owner): interpretation, rulebook silent (no undo in a physical game).
-- Scenarios Dec 2 and Dec 1 only; no team play (p25-27), no agreed morale handicap (owner): omissions of optional rules.
+- Scenarios Dec 2 and Dec 1 only. Team play is the shared-command site variant described above (no conference, order passing, own-corps restriction or team detachment limit); agreed morale handicaps reduce each army's starting morale independently before any auction bid.
 - Sides are a create-page option: Random (the server shuffles seats), the creator plays Allies or French, first player chooses, or morale auction. Seat 0 acts first in a choice or auction; the chosen side decides which player commands each army. In tournaments the seat decides the army, never a choice or auction. A winning bid lowers that army's starting morale only, not its battle losses for night recovery. The suggested French deployment places the fixed battery on the Santon when rule 18 is in use.
 - Santon rule 18 is optional and off by default. The fixed battery on the Santon sets up in reserve as one of the six detachments; other French artillery on the Santon cannot lead; the battery can lead from reserve across any Santon approach, and the printed approach penalties apply when the battery is present. (p25)
 - Cavalry is shown only when its road move ends (designer ruling), not as it takes the first locale: interpretation, p13 vs Attack Example 1.
