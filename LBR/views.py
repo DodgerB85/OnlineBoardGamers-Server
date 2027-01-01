@@ -113,8 +113,10 @@ def showLBRgame(request, game_id=1, spoilerFree=False, replayStep=1):
     returnData = {**result["base_data"]}
     returnData["settingsDEBUG"] = returnData.pop("settingsDebug")
     if request.user.is_authenticated and request.user.username == "admin":
-        # Admin-only debug payload: the decoded state stored in Game.gameData.
-        returnData["debugDBGameData"] = json.dumps(rules_engine.load(currentGame.gameData), separators=(",", ":"))
+        # Admin-only debug payload: the compact stored tuple and its history slot.
+        packed = rules_engine.inspect_stored(currentGame.gameData)
+        returnData["debugDBGameData"] = json.dumps(packed, separators=(",", ":"))
+        returnData["debugDBHistory"] = json.dumps(packed[rules_engine.HISTORY_SLOT], separators=(",", ":"))
     returnData["trainingGame"] = gameplay.can_view_practice_hands(currentGame, request.user)
     returnData.update(
         {

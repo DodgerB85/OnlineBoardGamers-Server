@@ -81,8 +81,8 @@ readers for their published shapes; alpha and beta games reset old saves instead
   event codes, and `RNBreplay.js` rebuilding each position from history.
 - **LBR** is not released yet. It is the server-engine storage-boundary example
   (`LBR/rules_engine.py`, `LBR/history.py`, `LBR/gameplay.py`, `LBR/views.py`);
-  do not use it as the general UI or history donor. Its first pass is kept
-  below as a cautionary example.
+  do not use it as the general UI or history donor. Its earlier full-JSON and
+  string-keyed passes are kept below as cautionary examples.
 
 **What went wrong on LBR's first pass, so the next game does not repeat it**
 
@@ -101,7 +101,7 @@ readable; put the compact codec at the storage boundary (`rules_engine.dump` /
 `load`), and measure four things separately: stored DB chars, decoded stored
 payload chars, runtime expanded state, and transfer/replay response bytes.
 
-**Server-engine shape** (`STORAGE_VERSION = 1`, 30 positional slots; see
+**Server-engine shape** (`STORAGE_VERSION = 2`, 30 positional slots; see
 `_pack`/`_unpack` in `LBR/rules_engine.py` for the exact codec):
 
 ```python
@@ -111,14 +111,28 @@ payload chars, runtime expanded state, and transfer/replay response bytes.
 #  actionsUsed, turnNumber, pending, followUp, war, revolt, gameOver, standings,
 #  history, displayNames, lastActionID, seed, rng, startPlayer]
 #
-# sparse board (176 defaults rebuilt on load):
-#   tiles:       [[143, 1], [144, 2]]          # only non-zero cells
-#   leaders:     [[107, "K", 2]]               # [cell, colour, seat]
-#   treasures:   [30, 88]                      # true cell indexes
-#   catastrophes: [12]
-#   players:     [[2,2,0,2, 2,2,2,1, 0,0, 112,33,None,None], ...]
-#                # hand RGBK, score RGBK, treasures, catastrophes, leaders RGBK
-#   bag:         [37,27,26,22]                 # RGBK
+# All enums are numeric indexes; default/absent optional records are 0.
+#   map:                 index in MAP_NAMES
+#   tiles:               [cell*8 + tileCode] only for non-zero cells
+#   leaders:             [cell*16 + colourIndex*4 + seat]
+#   treasures/catastrophes: [true cell indexes, ...]
+#   monuments:           [cell*6 + monumentTypeIndex]
+#   availableMonuments:  bitmask in STORAGE_MONUMENTS order
+#   players:             [[hand RGBK, score RGBK, treasures, catastrophes,
+#                          leaders RGBK (-1 off board)], ...]
+#   bag:                 [R,B,G,K]
+#   pending:             0 or [kindCode, seat, colourCode (-1 none),
+#                          keepOptions, offers [[at, [typeCode...]], ...],
+#                          at (-1 none), takeCount (-1 none)]
+#   war:                 0 or [at, colourCode, conflicts
+#                          [[colourCode, attacker, attackerPos, defender,
+#                            defenderPos, attackerSupport, defenderSupport,
+#                            sentFlags], ...]]
+#   revolt:              0 or one conflict tuple
+#   standings:           0 or [rows [[seat, score, treasures, total,
+#                          R,B,G,K], ...], winners]
+#   followUp/displayNames/lastActionID: 0 when absent (displayNames keeps
+#                          genuine user labels; lastActionID is the retry id)
 ```
 
 - **Deterministic bytes:** `dump()` gzips the compact tuple with
@@ -138,8 +152,9 @@ payload chars, runtime expanded state, and transfer/replay response bytes.
 - **State:** `Game.gameData` is gzip+base64 of the compact tuple, not the
   engine view. Every server path that reads or edits it goes through
   `dump`/`load` (history append, commit/departure saves, rewind load,
-  copy-to-practice, rematch display names). Admin debug payloads decode it
-  before sending JSON to the browser.
+  copy-to-practice, rematch display names). Admin debug payloads expose the
+  compact tuple and its history slot for the browser console; the engine view is
+  only expanded in memory.
 - **Derive duplicated engine logs from history:** the engine's private `replay`
   action log duplicates the decision rows already in `history`. Do not persist
   it; `_engine_state` rebuilds it from compact history rows before calling the
@@ -166,7 +181,7 @@ payload chars, runtime expanded state, and transfer/replay response bytes.
   push that too high, add a compact/delta replay format next. Never add
   per-position snapshots to the persisted state.
 
-**Measured on LBR game #650 (unreleased server-engine example; 4 seats, turn 3, 31 history rows)**:
+**Measured before the v2 numeric-slot compaction on LBR game #650 (unreleased server-engine example; 4 seats, turn 3, 31 history rows)**:
 
 | measure | first pass (gzip full engine JSON) | compact tuple |
 |---|---|---|
@@ -181,7 +196,11 @@ payload chars, runtime expanded state, and transfer/replay response bytes.
 `tests/test_lbr_setup.py` pins the format with compressed-state, deterministic
 dump, corrupt and malformed-version payload rejection, compact-tuple
 round-trip, replay-log reconstruction for every decision event, hidden
-refresh/swap-draw removal, flat-rewind and gzip-transfer tests.
+refresh/swap-draw removal, flat-rewind and gzip-transfer tests. The v2 tuple
+replaces the remaining string enum/nested-object slots (map, monuments,
+available monuments, players, pending/war/revolt/standings) with numeric and
+sparse forms; a new 2-player state is about 290 raw JSON chars and 208 stored
+base64 chars.
 `tests.test_lbr_parity` proves the native and Wasm engines still agree.
 
 Dev tool: [`tools/playtest/rust_game_fixture.py`](../tools/playtest/README.md) saves a game's `gameData` as a fixture and loads it as a new game, and PPF's `find_decision` example finds positions with a given pending decision.

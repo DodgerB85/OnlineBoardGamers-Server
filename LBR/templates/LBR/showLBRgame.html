@@ -188,6 +188,7 @@
   {% if user.is_authenticated %}
   {% if debugDBGameData %}
   initData.debugDBGameData = '{{ debugDBGameData|escapejs }}';
+  initData.debugDBHistory = '{{ debugDBHistory|escapejs }}';
   {% endif %}
   initData.name = '{{ name|escapejs }}';
   initData.chatData = '{{ chatData|escapejs }}';

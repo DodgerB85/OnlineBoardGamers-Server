@@ -480,12 +480,16 @@ class LBRTurnTests(TestCase):
         User.objects.create_user(username="admin", password="pw")
         self.client.force_login(User.objects.get(username="admin"))
         response = self.client.get(reverse("LBR:showLBRgame", args=[self.game.id]))
-        self.assertEqual(json.loads(response.context["debugDBGameData"]), rules_engine.load(self.game.gameData))
+        packed = json.loads(response.context["debugDBGameData"])
+        self.assertEqual(packed, rules_engine.inspect_stored(self.game.gameData))
+        self.assertEqual(json.loads(response.context["debugDBHistory"]), packed[rules_engine.HISTORY_SLOT])
         self.assertContains(response, "initData.debugDBGameData")
+        self.assertContains(response, "initData.debugDBHistory")
 
         self.client.force_login(self.creator)
         response = self.client.get(reverse("LBR:showLBRgame", args=[self.game.id]))
         self.assertNotContains(response, "initData.debugDBGameData")
+        self.assertNotContains(response, "initData.debugDBHistory")
 
     def test_super_user_can_finish_as_the_last_seat(self):
         User.objects.create_user(username="mihai_dev", password="pw")
@@ -587,6 +591,13 @@ class LBRTurnTests(TestCase):
         serialized = json.dumps(raw, separators=(",", ":"))
         self.assertLess(len(serialized), 2000)
         self.assertLess(len(serialized), len(json.dumps(state, separators=(",", ":"))))
+        self.assertNotIn("false", serialized)
+        self.assertNotIn("null", serialized)
+        self.assertEqual(raw[3], rfLBR.MAP_NAMES.index("default"))
+        self.assertEqual(raw[11], (1 << len(rules_engine.STORAGE_MONUMENTS)) - 1)
+        self.assertTrue(all(isinstance(value, int) for value in raw[5]))
+        self.assertTrue(all(isinstance(value, int) for value in raw[6]))
+        self.assertTrue(all(isinstance(value, int) for value in raw[12][0]))
         for slot in (5, 6, 7, 8):
             self.assertLess(len(json.dumps(raw[slot], separators=(",", ":"))), 176)
         self.assertTrue(all(isinstance(row, list) and len(row) <= 4 for row in raw[24]))
@@ -599,6 +610,50 @@ class LBRTurnTests(TestCase):
         rewind_raw = json.loads(gzip.decompress(base64.b64decode(rewind[-1])))
         self.assertIsInstance(rewind_raw, list)
         self.assertEqual(rules_engine.dump(rules_engine.load(rewind[-1])), rewind[-1])
+
+    def test_compact_state_round_trips_nested_records_without_strings(self):
+        state = rules_engine.new_state(2, "default", False)
+        state["pending"] = {"kind": "monument", "seat": 0, "colour": "G", "offers": [{"at": 33, "types": ["KG", "RG"]}]}
+        state["war"] = {
+            "at": 5,
+            "placedColour": "R",
+            "conflicts": [{
+                "colour": "R", "attacker": 0, "attackerPos": 1, "defender": 1, "defenderPos": 2,
+                "attackerSupport": 1, "defenderSupport": 0, "attackerSent": True, "defenderSent": False,
+            }],
+        }
+        state["revolt"] = {
+            "colour": "K", "attacker": 1, "attackerPos": 3, "defender": 0, "defenderPos": 4,
+            "attackerSupport": 0, "defenderSupport": 2, "attackerSent": False, "defenderSent": True,
+        }
+        state["standings"] = {
+            "rows": [{"seat": 1, "score": 4, "treasures": 2, "total": 15, "scores": {"R": 10, "B": 11, "G": 12, "K": 13}}],
+            "winners": [1],
+        }
+        state["monuments"] = [{"t": "KG", "at": 12}]
+        state["availableMonuments"] = ["RB", "KR"]
+        state["displayNames"] = {"SHADOW": "Alice"}
+        state["lastActionID"] = "action-1"
+        stored = rules_engine.dump(state)
+        raw = json.loads(gzip.decompress(base64.b64decode(stored)))
+        self.assertEqual(raw[10], [12 * len(lbr_history.MONUMENT_TYPES) + lbr_history.MONUMENT_TYPES.index("KG")])
+        self.assertEqual(raw[18][0], rules_engine.PENDING_KINDS.index("monument"))
+        strings = []
+
+        def collect(value):
+            if isinstance(value, str):
+                strings.append(value)
+            elif isinstance(value, list):
+                for item in value:
+                    collect(item)
+            elif isinstance(value, dict):
+                for key, item in value.items():
+                    strings.append(key)
+                    collect(item)
+
+        collect(raw)
+        self.assertEqual(set(strings), {"SHADOW", "Alice", "action-1"})
+        self.assertEqual(rules_engine.load(stored), state)
 
     def test_replay_log_is_rebuilt_from_compact_history(self):
         state = rules_engine.new_state(2, "default", False)
@@ -661,11 +716,19 @@ class LBRTurnTests(TestCase):
         bad_tile = list(state)
         bad_tile[5] = [["12"]]
         bad_tile_range = list(state)
-        bad_tile_range[5] = [[999, 1]]
+        bad_tile_range[5] = [9999]
         bad_leader = list(state)
-        bad_leader[6] = [[1, "Z", 0]]
+        bad_leader[6] = [-1]
         bad_monument = list(state)
         bad_monument[24] = [[rfLBR.HISTORY_ACTION_CODES["monument"], 0, 0, [33, 99]]]
+        bad_map = list(state)
+        bad_map[3] = 99
+        bad_available = list(state)
+        bad_available[11] = 64
+        bad_pending = list(state)
+        bad_pending[18] = [0, 0]
+        bad_standings = list(state)
+        bad_standings[23] = [[[0, 0, 0, 0, 0, 0, 0, 0]], [99]]
         for payload in (
             state[:-1],
             overflow,
@@ -675,6 +738,10 @@ class LBRTurnTests(TestCase):
             bad_tile_range,
             bad_leader,
             bad_monument,
+            bad_map,
+            bad_available,
+            bad_pending,
+            bad_standings,
             ["wrong-version"] + state[1:],
         ):
             with self.subTest(payload=str(payload)[:80]):

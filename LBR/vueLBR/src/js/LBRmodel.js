@@ -60,7 +60,8 @@ export function initGame() {
 	if (personal.name === "admin" && data.debugDBGameData) {
 		try {
 			const dbGame = JSON.parse(data.debugDBGameData);
-			console.log("LBR DB history:", JSON.stringify(dbGame.history));
+			const dbHistory = data.debugDBHistory ? JSON.parse(data.debugDBHistory) : [];
+			console.log("LBR DB history:", JSON.stringify(dbHistory));
 			console.log("LBR DB gameData:", JSON.stringify(dbGame));
 		} catch (error) {
 			console.error("Could not parse LBR DB gameData", error);
