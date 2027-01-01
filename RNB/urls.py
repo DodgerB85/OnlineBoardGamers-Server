@@ -22,6 +22,7 @@ urlpatterns = [
     path("bugEntry/", views.bugEntryRNB, name="bugEntryRNB"),
     path("sendChatMessageRNB/", views.sendChatMessageRNB, name="sendChatMessagRNB"),
     path("saveNotesRNB/", views.saveNotesRNB, name="saveNotesRNB"),
+    path("loadNotesRNB/", views.loadNotesRNB, name="loadNotesRNB"),
     path("processRNBturn/", views.processRNBturn, name="processRNBturn"),
     path("processTrade/", views.processRNBtrade, name="processRNBtrade"),
     path("data/<int:dataType>/", views.RNBdata, name="RNBdata"),

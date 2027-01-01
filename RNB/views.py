@@ -2008,6 +2008,28 @@ def saveNotesRNB(request):
     return shared_save_notes(request, "RNB")
 
 
+@login_required()
+def loadNotesRNB(request):
+    if request.method != "POST":
+        return JsonResponse({"error": "POST request required."}, status=400)
+
+    jsonData = json.loads(request.body)
+    try:
+        currentGame = Game.objects.get(id=jsonData["gameID"], gameCode="RNB")
+    except Game.DoesNotExist:
+        raise Http404(gettext("Game does not exist")) from None
+
+    user_gp = currentGame.players.filter(player=request.user).first()
+    if not user_gp:
+        return JsonResponse({"error": gettext("Player not found.")}, status=404)
+
+    if user_gp.has_notes_notification:
+        user_gp.has_notes_notification = False
+        user_gp.save(update_fields=["has_notes_notification"])
+
+    return JsonResponse({"notes": user_gp.notes})
+
+
 @login_required
 def saveZoomRNB(request):
     return shared_save_zoom(request, "RNB")
@@ -2432,6 +2454,8 @@ def RNBdata(request, dataType=1):
         )
     # Check for update comparison, and update or do nothing
     if dataType == 3:
+        user_gp = currentGame.players.filter(player=request.user).only("has_notes_notification").first()
+        notesNotification = bool(user_gp and user_gp.has_notes_notification)
         kickoutData = {
             "secondsToNextKickout": presenter.getSecondsToNextKickout(),
             "kickoutRequired": presenter.kickoutRequired(),
@@ -2444,7 +2468,7 @@ def RNBdata(request, dataType=1):
         gameUpdate = int(jsonData["latestUpdate"])
         latestUpdate = int(currentGame.latestUpdate)
         if gameUpdate == latestUpdate:
-            return JsonResponse({"latest": True, **kickoutData}, safe=False)
+            return JsonResponse({"latest": True, "notesNotification": notesNotification, **kickoutData}, safe=False)
         # Else Send game data
         # 1. Get the raw binary (Gzip + MsgPack)
         # raw_blob = currentGame.gameDataBLOB or b""
@@ -2460,6 +2484,7 @@ def RNBdata(request, dataType=1):
                 "currentMoveData": presenter.getCurrentMoveDataForPlayer(request.user.username),
                 "allMyMoveData": presenter.getAllMyMoveDataForPlayer(request.user.username),
                 "transactionID": currentGame.transactionID,
+                "notesNotification": notesNotification,
             }
         )
 

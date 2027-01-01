@@ -1757,9 +1757,28 @@ export async function saveNotes() {
 			return
 		}
 		store.viewSettings.showLoader = false
+		if (data.changed && teams.isTeamGame()) WS.broadcastNotesUpdate()
 	} catch (error) {
 		console.error("Error saving Notes:", error)
 		store.gameMessages.errorText = t("io.notesError")
+	}
+}
+
+export async function loadNotes() {
+	const personal = usePersonalStore()
+	let csrftoken = funcs.getCookie("csrftoken")
+	try {
+		const response = await fetch("/RNB/loadNotesRNB/", {
+			method: "POST",
+			body: JSON.stringify({ gameID: personal.gameID }),
+			headers: { "X-CSRFToken": csrftoken },
+		})
+		if (!response.ok) return
+		const data = await response.json()
+		personal.notes = funcs.htmlUnescape(data.notes || "")
+		personal.notesNotification = false
+	} catch (error) {
+		console.error("Error loading Notes:", error)
 	}
 }
 
@@ -1980,6 +1999,7 @@ export const checkForLatestData = createResyncQueue(async () => {
 	const data = await response.json()
 	if (isLiveRefreshBlocked() || String(personal.latestUpdate) !== String(requestedUpdate)) return false
 	if (data.gameDoesNotExist === true) location.reload()
+	if (data.notesNotification !== undefined) personal.notesNotification = data.notesNotification
 	if (data.latest === true) {
 		resyncKickoutCountdown(data)
 		return

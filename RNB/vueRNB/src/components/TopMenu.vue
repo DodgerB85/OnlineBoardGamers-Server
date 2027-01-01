@@ -57,6 +57,7 @@ function toggleNotes() {
 	store.viewSettings.showBug = false
 	store.viewSettings.showNotes = !store.viewSettings.showNotes
 	if (!store.viewSettings.showNotes) store.viewSettings.showNoteHexIDs = false
+	else if (personal.notesNotification) IO.loadNotes()
 }
 function toggleChat() {
 	if (store.viewSettings.showHistory) {
@@ -192,9 +193,12 @@ function debugButton() {
 			</a>
 
 			<!-- IF INVOLVED PLAYER-->
-			<span v-if="personal.pov >= 0" class="topMenuItem" :class="['topMenuItem', { hasNotes: personal.notes.length > 0 }, { topMenuItemSelected: store.viewSettings.showNotes }]" id="menuButtonNotes" @click="toggleNotes">
-				<img :src="view.getImage('icon-notebook')" />
-				<span>{{ $t("topMenu.notes") }}</span>
+			<span v-if="personal.pov >= 0" class="notesMenuWrap">
+				<span :class="['topMenuItem', { hasNotes: personal.notes.length > 0 }, { topMenuItemSelected: store.viewSettings.showNotes }]" id="menuButtonNotes" :title="personal.notesNotification ? $t('topMenuViews.notesUpdated') : ''" @click="toggleNotes">
+					<img :src="view.getImage('icon-notebook')" />
+					<span>{{ $t("topMenu.notes") }}</span>
+				</span>
+				<span v-if="personal.notesNotification" class="notesNotificationDot" aria-hidden="true"></span>
 			</span>
 
 			<span :class="['topMenuItem', { topMenuItemSelected: store.viewSettings.showInfo }]" id="menuButtonInfo" @click="toggleInfo">
@@ -349,6 +353,22 @@ function debugButton() {
 
 .hasNotes {
 	filter: brightness(0) saturate(100%) invert(83%) sepia(61%) saturate(1522%) hue-rotate(359deg) brightness(105%) contrast(108%);
+}
+
+.notesMenuWrap {
+	display: inline-block;
+	position: relative;
+}
+
+.notesNotificationDot {
+	position: absolute;
+	top: 4px;
+	right: 6px;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background-color: #ff4d4f;
+	pointer-events: none;
 }
 
 .topMenuItemSelected {

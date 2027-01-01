@@ -262,8 +262,8 @@ function localCastVote(topic) {
 	<!-- NOTES -->
 	<transition name="slideNotes">
 		<div id="notesBox" v-if="store.viewSettings.showNotes">
-			<h2>{{ $t("topMenuViews.notesTitle") }}</h2>
-			<p>{{ $t("topMenuViews.notesPrivate") }}</p>
+			<h2>{{ teams.isTeamGame() ? $t("topMenuViews.notesTeamTitle") : $t("topMenuViews.notesTitle") }}</h2>
+			<p>{{ teams.isTeamGame() ? $t("topMenuViews.notesTeamShared") : $t("topMenuViews.notesPrivate") }}</p>
 			<div><textarea cols="120" rows="10" id="notes" v-model="personal.notes" maxlength="5000"></textarea></div>
 			<div>
 				<button class="actionsLineButton" @click="toggleNoteHexIDs">

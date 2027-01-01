@@ -154,6 +154,7 @@ export async function initGame() {
 		personal.statsExcludedGame = window.initData.statsExcludedGame
 
 		personal.notes = funcs.htmlUnescape(window.initData.notes)
+		personal.notesNotification = !!window.initData.notesNotification
 		if (window.initData.chatNotification) store.viewSettings.showChat = true
 		personal.yourTurnAudioType = window.initData.yourTurnAudioType
 
