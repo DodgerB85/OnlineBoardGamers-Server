@@ -7,6 +7,7 @@ export function newPlayerState(playerId) {
   return {
     playerId,
     morale: 0,
+    startingMorale: 0,
     moraleLost: 0,
     corpsCommandsUsed: 0,
     independentCommandsUsed: 0,

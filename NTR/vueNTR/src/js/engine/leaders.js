@@ -1,4 +1,4 @@
-// The Santon rule is not ported, so state.santon is always false and these helpers never fire; they stay because the attack code calls them.
+// Rule 18 (the Santon): the French fixed battery may lead from the reserve there, and other artillery on the Santon may not.
 import { SANTON_LOCALE } from './austerlitz.js'
 import { unitsAbreast } from './battleMap.js'
 import { UnitType, isGuard } from './pieces.js'

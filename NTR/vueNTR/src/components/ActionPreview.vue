@@ -1,11 +1,22 @@
 <script setup>
 // What an action would cost, from a dry run of the engine; or why it is refused. Shown before the player confirms.
+import { computed } from 'vue'
 import { t } from '../i18n'
-import { errorText } from '../js/NTRui'
+import { useModelStore } from '../stores/NTRstore'
+import { errorText, sideKey, sideOfPlayer, sideOfSeat } from '../js/NTRui'
 
 defineProps({ preview: { type: Object, default: null } })
 
-const side = (seat) => (seat === 0 ? t('map.allied') : t('map.french'))
+const store = useModelStore()
+const state = computed(() => store.engineState)
+const side = (seat) => {
+  const key = sideKey(sideOfSeat(state.value, seat))
+  return key ? t('map.' + key) : ''
+}
+const sidePlayer = (playerId) => {
+  const key = sideKey(sideOfPlayer(state.value, playerId))
+  return key ? t('map.' + key) : ''
+}
 </script>
 
 <template>
@@ -13,7 +24,7 @@ const side = (seat) => (seat === 0 ? t('map.allied') : t('map.french'))
     <div v-if="!preview.ok" class="problem" role="alert">{{ errorText(preview.error, t) }}</div>
     <template v-else>
       <div v-for="(penalty, i) in preview.penalties" :key="'p' + i" class="cost">
-        {{ t('cost.' + penalty.kind) }}: {{ side(Number(penalty.playerId)) }} −{{ penalty.moraleLost }} {{ t('cost.morale') }}
+        {{ t('cost.' + penalty.kind) }}: {{ sidePlayer(penalty.playerId) }} −{{ penalty.moraleLost }} {{ t('cost.morale') }}
       </div>
       <div v-if="preview.moraleDelta.some((delta) => delta !== 0)" class="cost">
         {{ t('cost.total') }}:

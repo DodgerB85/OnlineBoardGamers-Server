@@ -6,7 +6,7 @@ import { useModelStore } from '../stores/NTRstore'
 import * as controller from '../js/NTRcontroller'
 import { t } from '../i18n'
 import { commanderDefinition } from '../js/engine/pieces.js'
-import { AUSTERLITZ } from '../js/engine/austerlitz.js'
+import { AUSTERLITZ, SANTON_LOCALE } from '../js/engine/austerlitz.js'
 import UnitBlock from './UnitBlock.vue'
 import {
   ActionType, Scenario, Side, MAX_CORPS_UNITS, MAX_FRENCH_DETACHMENTS, approachName, commandersOf, deploymentOf, detachmentLocales, errorText,
@@ -56,6 +56,12 @@ const batteryChoices = computed(() =>
     return commanderId && facts(commanderId).home !== undefined && !draft.value.corps[commanderId].offMap
   }),
 )
+const batteryLocation = computed(() => {
+  const battery = draft.value?.battery
+  if (!battery) return undefined
+  return draft.value.detached[battery.unitId]?.locale ?? facts(corpsOf(battery.unitId)).home
+})
+const batteryInReserve = computed(() => state.value.santon === true && batteryLocation.value === SANTON_LOCALE)
 
 const standText = (commanderId) => {
   const approach = draft.value.corps[commanderId]?.approach
@@ -106,14 +112,30 @@ function selectUnit(unitId) {
 function setBattery(unitId) {
   const here = draft.value.detached[unitId]?.locale ?? facts(corpsOf(unitId)).home
   if (here === undefined) return
-  draft.value.battery = { unitId, approach: AUSTERLITZ.passableApproachesOf(here)[0]?.id }
+  draft.value.battery = state.value.santon === true && here === SANTON_LOCALE ? { unitId } : { unitId, approach: AUSTERLITZ.passableApproachesOf(here)[0]?.id }
 }
 
 const batteryApproaches = computed(() => {
   const battery = draft.value.battery
-  if (!battery) return []
-  const here = draft.value.detached[battery.unitId]?.locale ?? facts(corpsOf(battery.unitId)).home
+  if (!battery || batteryInReserve.value) return []
+  const here = batteryLocation.value
+  if (here === undefined) return []
   return AUSTERLITZ.passableApproachesOf(here).map((approach) => approach.id)
+})
+
+watchEffect(() => {
+  const battery = draft.value?.battery
+  if (!battery) return
+  if (batteryInReserve.value) {
+    if (battery.approach !== undefined) draft.value.battery = { unitId: battery.unitId }
+    return
+  }
+  const here = batteryLocation.value
+  if (here === undefined) return
+  const approaches = AUSTERLITZ.passableApproachesOf(here)
+  if (!approaches.some((approach) => approach.id === battery.approach)) {
+    draft.value.battery = { unitId: battery.unitId, approach: approaches[0]?.id }
+  }
 })
 
 const action = computed(() => ({ type: ActionType.DeployArmy, playerId: store.viewerId, deployment: deploymentOf(draft.value) }))
@@ -199,7 +221,8 @@ const nameOf = (commanderId) => commanderDefinition(commanderId).name
           <span v-if="isDetached(unit.id)">{{ localeName(draft.detached[unit.id].locale) }}</span>
         </button>
       </div>
-      <label v-if="draft.battery" class="batteryLine">
+      <p v-if="draft.battery && batteryInReserve" class="batteryReserve">{{ t('setup.santonReserve') }}</p>
+      <label v-else-if="draft.battery" class="batteryLine">
         {{ t('setup.batteryBlocks') }}
         <select :value="draft.battery.approach" @change="draft.battery.approach = Number($event.target.value)">
           <option v-for="id in batteryApproaches" :key="id" :value="id">{{ approachName(id) }}</option>
@@ -241,6 +264,7 @@ const nameOf = (commanderId) => commanderDefinition(commanderId).name
 .actionsLineButton { margin: 0; }
 .actionsLineButton.small { padding: 2px 5px; font-size: 12px; font-weight: normal; }
 .detachLine, .batteryLine { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0; font-size: 13px; }
+.batteryReserve { margin: 4px 0; padding: 4px 6px; border-radius: 4px; background: #eef5fb; color: #24506f; font-size: 13px; }
 .batterySection { margin-top: 8px; padding-top: 6px; border-top: 2px solid #c4b894; }
 .batteryChoices { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
 .problem { margin-top: 8px; padding: 6px 8px; background: #fdecea; color: #a40000; border-radius: 4px; font-size: 13px; }

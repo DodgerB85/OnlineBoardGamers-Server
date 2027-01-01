@@ -6,7 +6,7 @@ import { MachineState } from './states.js'
 import { Game, emptyTurnLimits } from './gameState.js'
 import { newPlayerState } from './playerState.js'
 import { seedRng } from './rng.js'
-import { assignSides } from './sides.js'
+import { SideSelection, assignSides } from './sides.js'
 import { attackPerformers } from './attack.js'
 import { stateHandlers, validActionsForPlayer } from './stateHandlers.js'
 import { IllegalPlay } from './legality.js'
@@ -16,22 +16,27 @@ export { ActionType } from './actions.js'
 export { MachineState } from './states.js'
 export { Scenario } from './timeTrack.js'
 export { Side } from './pieces.js'
+export { SideSelection, MAX_BID } from './sides.js'
 export { visibleFace, viewFor } from './units.js'
 export { FeintEnd } from './attackDeclaration.js'
 export { gameProgress } from './progression.js'
 export { IllegalPlay }
 
-/** playerIds[0] commands the Allies (moves first), playerIds[1] the French. Deterministic for a given seed. */
-export function createGame({ scenario = Scenario.December2, playerIds, seed }) {
+/** Random: playerIds[0] commands the Allies, who move first. Otherwise sides wait on a choice or auction. Deterministic for a given seed. */
+export function createGame({ scenario = Scenario.December2, playerIds, seed, santon = false, sideSelection = SideSelection.Random }) {
   if (!Object.values(Scenario).includes(scenario)) throw new Error(`Unknown scenario ${scenario}`)
   if (!Array.isArray(playerIds) || playerIds.length !== 2 || playerIds[0] === playerIds[1]) {
     throw new Error('Napoleon’s Triumph is a two-player game')
   }
   if (seed === undefined) throw new Error('A seed is needed so the game can be replayed')
+  if (!Object.values(SideSelection).includes(sideSelection)) throw new Error(`Unknown side selection ${sideSelection}`)
+  const machineState =
+    sideSelection === SideSelection.Auction ? MachineState.Bidding : sideSelection === SideSelection.Choose ? MachineState.ChoosingSide : MachineState.AlliedSetup
   const game = new Game({
     scenario,
-    santon: false,
-    machineState: MachineState.AlliedSetup,
+    santon: santon === true,
+    sideSelection,
+    machineState,
     activePlayerIds: [],
     players: playerIds.map(newPlayerState),
     rounds: { count: 0, open: false },
@@ -40,9 +45,12 @@ export function createGame({ scenario = Scenario.December2, playerIds, seed }) {
     frenchReinforcementsEntered: false,
     limits: emptyTurnLimits(),
     winningPlayerIds: [],
-    rng: seedRng(seed)
+    rng: seedRng(seed),
+    ...(sideSelection === SideSelection.Random ? {} : { sideChoice: { mode: sideSelection, actorId: playerIds[0], highBid: 0 } })
   })
-  assignSides(game)
+  if (sideSelection === SideSelection.Random) {
+    assignSides(game, { alliedPlayerId: playerIds[0], frenchPlayerId: playerIds[1] })
+  }
   stateHandlers[game.machineState].enter(game)
   return game.dehydrate()
 }

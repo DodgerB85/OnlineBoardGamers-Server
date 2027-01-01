@@ -1,5 +1,5 @@
-// Skipped: the Santon cases (the optional rule is not ported); only the 2 December and 1 December deals without it run.
 import { describe, expect, it } from 'vitest'
+import { SANTON_LOCALE } from './austerlitz.js'
 import { Side } from './pieces.js'
 import { Scenario } from './timeTrack.js'
 import { whyIllegal } from './legality.js'
@@ -29,5 +29,16 @@ describe('the set-up the specs deploy', () => {
     expect(suggestedDeployment(game.hydrated, Side.French).detachments).toEqual([])
   })
 
-  it.skip('posts the French fixed battery on the Santon, in reserve, when the Santon rule is in use (Santon not ported)', () => {})
+  it('posts the French fixed battery on the Santon, in reserve, when the Santon rule is in use', () => {
+    const game = new TestGame({ santon: true })
+    game.deploy(Side.Allied)
+    const suggested = suggestedDeployment(game.hydrated, Side.French)
+    expect(suggested.fixedBattery?.approach).toBeUndefined()
+    expect(suggested.detachments).toHaveLength(1)
+    expect(suggested.detachments[0]).toMatchObject({ unitId: suggested.fixedBattery.unitId, position: { locale: SANTON_LOCALE } })
+
+    game.deploy(Side.French)
+    const fixed = game.state.units.find((unit) => unit.fixed)
+    expect(fixed.position).toEqual({ locale: SANTON_LOCALE })
+  })
 })

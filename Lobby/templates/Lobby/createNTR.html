@@ -221,7 +221,27 @@
                             <input type="radio" name="sides" id="sidesFrench" value="21">
                             <span>{% translate "Creator plays the French" %}</span>
                         </label>
+                        <label class="radio-label">
+                            <input type="radio" name="sides" id="sidesFirstChooses" value="22">
+                            <span>{% translate "First player chooses" %}</span>
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="sides" id="sidesAuction" value="23">
+                            <span>{% translate "Morale auction" %}</span>
+                        </label>
                     </div>
+                    <div class="form-help">{% translate "With a choice or auction, the first player from the random seat draw chooses or bids; the chosen side decides which army each player commands." %}</div>
+                </div>
+
+                <div class="form-row">
+                    <label class="form-label">{% translate "Optional rule" %}</label>
+                    <div class="field">
+                        <label class="radio-label">
+                            <input type="checkbox" class="myCheckbox" name="santonRule" id="santonRule" value="1">
+                            <span>{% translate "The Santon (rule 18)" %}</span>
+                        </label>
+                    </div>
+                    <div class="form-help">{% translate "The French fixed battery may set up in reserve on the Santon." %}</div>
                 </div>
                 {% endif %}
 

@@ -1,5 +1,6 @@
-// Bidding and ChoosingSide are not ported (sides are fixed by seat).
 export const MachineState = {
+  Bidding: 'Bidding',
+  ChoosingSide: 'ChoosingSide',
   AlliedSetup: 'AlliedSetup',
   FrenchSetup: 'FrenchSetup',
   Commanding: 'Commanding',

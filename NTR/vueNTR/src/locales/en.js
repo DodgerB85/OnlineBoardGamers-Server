@@ -9,6 +9,9 @@ export const en = {
     finalScore: 'Final score',
     empty: 'No history yet',
     actions: {
+      ChooseSide: 'chose a side',
+      PlaceBid: 'placed a bid',
+      PassBid: 'passed the bid',
       DeployArmy: 'deployed the army',
       Move: 'moved',
       Attach: 'attached a unit to a commander',
@@ -64,6 +67,20 @@ export const en = {
     kicked: ' (Kicked)',
     alliedMorale: 'Allied Morale',
     frenchMorale: 'French Morale',
+    choosingSides: 'Choosing sides',
+  },
+  pregame: {
+    bidHint: 'Bid a whole number from {min} to {max}.',
+    highBid: 'Highest bid',
+    noBid: 'no bid yet',
+    waitingBid: '{name} is bidding.',
+    bid: 'Bid',
+    pass: 'Pass',
+    wonAuction: '{name} won the auction with {bid} and now chooses a side.',
+    chooseHint: '{name} chooses a side.',
+    waitingChoose: 'Wait for {name} to choose a side.',
+    commandSide: 'Command the {side} — starting morale {morale}',
+    bidApplies: 'The winning bid of {bid} comes off the chosen army.',
   },
   action: {
     undo: 'Undo',
@@ -122,6 +139,8 @@ export const en = {
     Marginal: 'Marginal victory',
   },
   step: {
+    Bidding: 'Morale auction',
+    ChoosingSide: 'Choose a side',
     AlliedSetup: 'Allied deployment',
     FrenchSetup: 'French deployment',
     Commanding: 'Commanding',
@@ -144,6 +163,9 @@ export const en = {
     },
   },
   err: {
+    bid: 'Check the bid: it must be a whole number above the highest bid and within the limit.',
+    sideChoice: 'That side or that bid cannot be chosen.',
+    santon: 'That is not allowed on the Santon.',
     noCommands: 'No command left for that move.',
     full: 'That locale cannot hold that many units.',
     lastUnit: 'A commander must keep at least one unit.',
@@ -190,6 +212,7 @@ export const en = {
     withCorps: 'with its corps',
     battery: 'Fixed battery',
     batteryBlocks: 'Fixed battery blocks',
+    santonReserve: 'On the Santon in reserve: it can lead across any of its approaches.',
     confirm: 'Confirm deployment',
   },
   command: {

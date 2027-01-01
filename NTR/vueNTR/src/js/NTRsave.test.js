@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ActionType, Game, Side, applyAction } from './engine/index.js'
+import { ActionType, Game, MachineState, Side, SideSelection, applyAction } from './engine/index.js'
 import { CommandKind } from './engine/attackTypes.js'
 import { suggestedDeployment } from './engine/suggestedDeployment.js'
 import { exportSave, finishPayload, handoffSeats, importSave, isSavePoint, openingState, rebuildPositions } from './NTRsave.js'
@@ -46,6 +46,41 @@ describe('NTR save', () => {
   it('opens the same position for the same game and a different one for another', () => {
     expect(openingState('dec_02', 7)).toEqual(openingState('dec_02', 7))
     expect(openingState('dec_02', 8)).not.toEqual(openingState('dec_02', 7))
+  })
+
+  it('opens with the Santon and side-choice options the game was created with', () => {
+    const choice = openingState('dec_02', 7, { santon: true, sideSelection: SideSelection.Choose })
+    expect(choice.machineState).toBe(MachineState.ChoosingSide)
+    expect(choice.santon).toBe(true)
+    expect(choice.players.every((player) => player.side === undefined)).toBe(true)
+    const auction = openingState('dec_02', 7, { sideSelection: SideSelection.Auction })
+    expect(auction.machineState).toBe(MachineState.Bidding)
+    expect(auction.santon).toBe(false)
+    expect(openingState('dec_02', 7)).toMatchObject({ santon: false, sideSelection: SideSelection.Random, machineState: MachineState.AlliedSetup })
+  })
+
+  it('saves the side choice even when the chooser keeps the next turn', () => {
+    const before = openingState('dec_02', 7, { sideSelection: SideSelection.Choose })
+    const after = applyAction(before, { type: ActionType.ChooseSide, playerId: '0', side: Side.Allied })
+    expect(before.machineState).toBe(MachineState.ChoosingSide)
+    expect(after.machineState).toBe(MachineState.AlliedSetup)
+    expect(handoffSeats(before)).toEqual([0])
+    expect(handoffSeats(after)).toEqual([0])
+    expect(isSavePoint(before, after)).toBe(true)
+  })
+
+  it('replays bids, a pass and the side choice from the configured opening', () => {
+    const opening = openingState('dec_02', 7, { sideSelection: SideSelection.Auction })
+    const actions = [
+      { type: ActionType.PlaceBid, playerId: '0', amount: 5 },
+      { type: ActionType.PassBid, playerId: '1' },
+      { type: ActionType.ChooseSide, playerId: '0', side: Side.French },
+    ]
+    let state = opening
+    for (const action of actions) state = applyAction(state, action)
+    expect(state.players.find((player) => player.playerId === '0').side).toBe(Side.French)
+    expect(state.players.find((player) => player.playerId === '0').morale).toBe(18)
+    expect(rebuildPositions(opening, actions).at(-1)).toEqual(state)
   })
 })
 

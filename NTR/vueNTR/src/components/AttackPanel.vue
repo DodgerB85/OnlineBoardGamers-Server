@@ -12,7 +12,7 @@ import { commanderDefinition } from '../js/engine/pieces.js'
 import { AUSTERLITZ } from '../js/engine/austerlitz.js'
 import {
   ActionType, MachineState, approachName, attackCommand, attackerGroups, counterCandidates, defaultRetreat, defenseChoices, defenseLeaderCandidates,
-  localeName, mayPress, previewAction, retreatFacts,
+  localeName, mayPress, previewAction, retreatFacts, sideKey, sideOfPlayer,
 } from '../js/NTRui'
 
 const store = useModelStore()
@@ -27,7 +27,7 @@ const set = (patch) => (store.draft = { ...store.draft, ...patch })
 
 const unitById = (id) => state.value.units.find((unit) => unit.id === id)
 const faceOf = (id) => unitById(id)?.face ?? null
-const sideFor = (playerId) => (Number(playerId) === 0 ? 'allied' : 'french')
+const sideFor = (playerId) => sideKey(sideOfPlayer(state.value, playerId)) ?? 'allied'
 const mySide = computed(() => sideFor(me.value))
 const unitDescription = (id) => {
   const unit = unitById(id)
@@ -37,7 +37,10 @@ const unitDescription = (id) => {
 }
 const standing = (ids) => ids.filter(unitById) // a leader may have been eliminated in the combat
 const nameOf = (id) => commanderDefinition(id).name
-const sideName = (playerId) => (playerId === state.value.players[0].playerId ? t('map.allied') : t('map.french'))
+const sideName = (playerId) => {
+  const side = sideKey(sideOfPlayer(state.value, playerId))
+  return side ? t('map.' + side) : ''
+}
 const toggle = (key, id) => {
   const list = draft.value[key] ?? []
   set({ [key]: list.includes(id) ? list.filter((other) => other !== id) : [...list, id] })

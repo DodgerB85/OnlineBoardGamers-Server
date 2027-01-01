@@ -1456,6 +1456,8 @@ def SR_getNTRstartingOptionsHTML(startingOptionsArr):
         rfNTR.SO_SCENARIO_DEC_02: (gettext("Scenario"), gettext("2 December 1805 (Morning)")),
         rfNTR.SO_CREATOR_ALLIES: (gettext("Sides"), gettext("Creator plays the Allies")),
         rfNTR.SO_CREATOR_FRENCH: (gettext("Sides"), gettext("Creator plays the French")),
+        rfNTR.SO_SIDE_FIRST_CHOOSES: (gettext("Sides"), gettext("First player chooses")),
+        rfNTR.SO_SIDE_MORALE_AUCTION: (gettext("Sides"), gettext("Morale auction")),
     }
     for option in startingOptionsArr:
         if option in textOptions:

@@ -3,19 +3,21 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { useModelStore } from "../stores/NTRstore.js"
 import * as view from "../js/NTRview"
 import * as replay from "../js/NTRreplay"
-import { approachName, localeName } from "../js/NTRui"
+import { approachName, localeName, sideKey, sideOfSeat } from "../js/NTRui"
 import { t } from "../i18n"
 import UnitBlock from "./UnitBlock.vue"
 
 const store = useModelStore()
+const state = computed(() => store.engineState)
 const newestFirst = ref(true)
 const toggleNewestFirst = ref(true)
 let sortTimer = null
 const historyPanel = ref(null)
 let previousFocus = null
 
-const sideLabel = (seat) => (Number(seat) === 0 ? t("map.allied") : t("map.french"))
-const sideName = (seat) => (Number(seat) === 0 ? "allied" : "french")
+const sideLabel = (side) => (side === "allied" ? t("map.allied") : side === "french" ? t("map.french") : "")
+const sideName = (seat) => sideKey(sideOfSeat(state.value, seat))
+const sideForSeat = (seat) => sideName(seat) ?? (Number(seat) === 0 ? "allied" : "french")
 
 function formatWhen(at) {
   if (!Number.isFinite(Number(at))) return ""
@@ -28,6 +30,8 @@ function detailOf(raw) {
   if (!raw) return ""
   if (raw.type === "Move" && raw.to?.locale !== undefined) return `→ ${localeName(Number(raw.to.locale))}`
   if (raw.type === "ThreatenAttack" && raw.approach !== undefined) return `→ ${approachName(Number(raw.approach))}`
+  if (raw.type === "PlaceBid" && raw.amount !== undefined) return `→ ${raw.amount}`
+  if (raw.type === "ChooseSide" && raw.side) return `→ ${t("map." + sideKey(raw.side))}`
   return ""
 }
 
@@ -42,14 +46,17 @@ const historyRows = computed(() =>
 
 const finalRows = computed(() => {
   if (!store.isGameOver) return []
-  const state = store.engineState
-  return [0, 1].map((seat) => ({
-    seat,
-    side: sideName(seat),
-    name: store.players[seat]?.name ?? store.playerNames[seat] ?? "",
-    morale: state?.players?.[seat]?.morale ?? store.board.morale[sideName(seat)] ?? 0,
-    winner: store.victory?.winner === (seat === 0 ? "ALLIED" : "FRENCH") || store.winnerSeats?.[0] === seat,
-  }))
+  const current = state.value
+  return [0, 1].map((seat) => {
+    const side = sideName(seat)
+    return {
+      seat,
+      side,
+      name: store.players[seat]?.name ?? store.playerNames[seat] ?? "",
+      morale: current?.players?.[seat]?.morale ?? (side ? store.board.morale[side] : 0) ?? 0,
+      winner: store.victory?.winner ? store.victory.winner === side : store.winnerSeats?.[0] === seat,
+    }
+  })
 })
 
 const entries = computed(() => {
@@ -117,16 +124,16 @@ function findReplayPosition() {
           <div v-if="entry.welcome" class="welcomeCard">
             <div class="welcomeTitle">{{ t("history.welcome") }}</div>
             <div class="welcomePlayers">
-              <span v-for="(player, seat) in store.players" :key="seat" class="historyPlayerName" :style="{ backgroundColor: view.getMoraleColor(sideName(seat)) }">{{ player.name || player.username }}</span>
+              <span v-for="(player, seat) in store.players" :key="seat" class="historyPlayerName" :style="{ backgroundColor: sideName(seat) ? view.getMoraleColor(sideName(seat)) : '#777' }">{{ player.name || player.username }}</span>
             </div>
           </div>
 
           <div v-else-if="entry.final" class="finalCard">
             <div class="finalTitle">{{ t("history.finalScore") }}</div>
             <div v-for="row in finalRows" :key="row.seat" class="finalRow" :class="{ winner: row.winner }">
-              <span class="sideDot" :style="{ backgroundColor: view.getMoraleColor(row.side) }"></span>
+              <span class="sideDot" :style="{ backgroundColor: row.side ? view.getMoraleColor(row.side) : '#777' }"></span>
               <span class="finalName">{{ row.name }}</span>
-              <span class="finalSide">{{ t("map." + row.side) }}</span>
+              <span class="finalSide">{{ row.side ? t("map." + row.side) : t("player.choosingSides") }}</span>
               <b class="finalMorale">{{ row.morale }}</b>
             </div>
           </div>
@@ -143,7 +150,7 @@ function findReplayPosition() {
             @keydown.space.prevent="seek(entry)"
           >
             <div class="logMain">
-              <span class="historyPlayerName" :style="{ backgroundColor: view.getMoraleColor(entry.side.toLowerCase()) }">{{ entry.player }}</span>
+              <span class="historyPlayerName" :style="{ backgroundColor: entry.side ? view.getMoraleColor(entry.side) : '#777' }">{{ entry.player }}</span>
               <span class="actionText">{{ t("history.actions." + entry.action) }}</span>
               <span v-if="entry.detail" class="locationHint">{{ entry.detail }}</span>
               <span v-if="entry.when" class="historyTimestamp">{{ entry.when }}</span>
@@ -152,25 +159,25 @@ function findReplayPosition() {
             <div v-if="entry.report" class="historyReport">
               <div v-if="entry.report.leaders?.length" class="reportLine">
                 <span>{{ t("history.report.leadersLabel") }}</span>
-                <UnitBlock v-for="(face, i) in entry.report.leaders" :key="'l' + i" :face="face" :side="sideName(entry.report.attacker)" size="sm" />
+                <UnitBlock v-for="(face, i) in entry.report.leaders" :key="'l' + i" :face="face" :side="sideForSeat(entry.report.attacker)" size="sm" />
               </div>
               <div v-if="entry.report.counter?.length" class="reportLine">
                 <span>{{ t("history.report.counterLabel") }}</span>
-                <UnitBlock v-for="(face, i) in entry.report.counter" :key="'c' + i" :face="face" :side="sideName(1 - entry.report.attacker)" size="sm" />
+                <UnitBlock v-for="(face, i) in entry.report.counter" :key="'c' + i" :face="face" :side="sideForSeat(1 - entry.report.attacker)" size="sm" />
               </div>
               <div v-if="entry.report.finalResult !== undefined" class="reportLine">
-                {{ t("history.report.final", { result: entry.report.finalResult, side: sideLabel(entry.report.attackerWon ? entry.report.attacker : 1 - entry.report.attacker) }) }}
+                {{ t("history.report.final", { result: entry.report.finalResult, side: sideLabel(sideForSeat(entry.report.attackerWon ? entry.report.attacker : 1 - entry.report.attacker)) }) }}
               </div>
               <div v-else-if="entry.report.initialResult !== undefined" class="reportLine">{{ t("cost.initial") }}: {{ entry.report.initialResult }}</div>
               <template v-for="seat in [0, 1]" :key="'loss' + seat">
                 <div v-if="entry.report.losses?.some((loss) => loss.seat === seat)" class="reportLine">
-                  <span>{{ sideLabel(seat) }} {{ t("history.report.lossesLabel") }}</span>
+                  <span>{{ sideLabel(sideForSeat(seat)) }} {{ t("history.report.lossesLabel") }}</span>
                   <span v-for="(loss, i) in entry.report.losses.filter((item) => item.seat === seat)" :key="i" class="lossItem">
-                    <UnitBlock :face="loss.face" :side="sideName(seat)" size="sm" />
+                    <UnitBlock :face="loss.face" :side="sideForSeat(seat)" size="sm" />
                     <span>−{{ loss.steps }}</span>
                   </span>
                 </div>
-                <div v-if="entry.report.morale?.[seat]" class="reportLine">{{ t("history.report.morale", { side: sideLabel(seat), change: entry.report.morale[seat] }) }}</div>
+                <div v-if="entry.report.morale?.[seat]" class="reportLine">{{ t("history.report.morale", { side: sideLabel(sideForSeat(seat)), change: entry.report.morale[seat] }) }}</div>
               </template>
             </div>
           </div>

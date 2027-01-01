@@ -1,5 +1,5 @@
-// The Santon branches are not ported (the optional rule is out), so the French fixed battery always blocks an approach.
-import { ALLIED_ADVANCE_GUARD_CORPS, setupLocaleOf } from './setup.js'
+import { SANTON_LOCALE } from './austerlitz.js'
+import { ALLIED_ADVANCE_GUARD_CORPS, DETACHMENT_REACH, nearAlliedObjective, setupLocaleOf } from './setup.js'
 import { MAX_CORPS_UNITS, Side, UnitType, commanderDefinition, commandersOf } from './pieces.js'
 import { Scenario } from './timeTrack.js'
 import { assert, assertExists } from './legality.js'
@@ -28,12 +28,28 @@ export function suggestedDeployment(state, side) {
   }
   const roomFor = (commanderId) =>
     offMap(commanderId) ? MAX_CORPS_UNITS : Math.min(MAX_CORPS_UNITS, setupLocaleOf(state.map, commanderId).capacity)
+  const santonHost =
+    side === Side.French && state.santon && !nearAlliedObjective(state, SANTON_LOCALE)
+      ? commanders.find(
+          (commander) =>
+            !offMap(commander.id) &&
+            roomFor(commander.id) > commander.minimumUnits &&
+            state.map.distance(setupLocaleOf(state.map, commander.id).id, SANTON_LOCALE) <= DETACHMENT_REACH
+        )?.id
+      : undefined
+  let hostHasGun = false
   for (const commander of commanders) {
     if (commander.reinforcement) {
       take(commander.id, firstWith(pool, (unit) => faceOf(unit).type === UnitType.Cavalry))
     }
     while (sizeOf(commander.id) < commander.minimumUnits) {
-      take(commander.id, firstWith(pool, (unit) => faceOf(unit).type === UnitType.Infantry))
+      const gun = commander.id === santonHost && !hostHasGun ? pool.find((unit) => faceOf(unit).type === UnitType.Artillery) : undefined
+      if (gun) {
+        hostHasGun = true
+        take(commander.id, gun)
+      } else {
+        take(commander.id, firstWith(pool, (unit) => faceOf(unit).type === UnitType.Infantry))
+      }
     }
   }
   while (pool.length > 0) {
@@ -50,6 +66,24 @@ export function suggestedDeployment(state, side) {
   const deployment = { corps, detachments: [] }
   if (side !== Side.French) {
     return deployment
+  }
+  const host = santonHost === undefined ? undefined : corps.find((entry) => entry.commanderId === santonHost)
+  if (host) {
+    const minimum = commanderDefinition(host.commanderId).minimumUnits
+    if (host.unitIds.length === minimum) {
+      const donor = corps.find(
+        (entry) => entry !== host && entry.unitIds.length > commanderDefinition(entry.commanderId).minimumUnits
+      )
+      if (donor) {
+        host.unitIds.push(donor.unitIds.pop())
+      }
+    }
+    const battery = host.unitIds.find((id) => faceOf(state.unit(id)).type === UnitType.Artillery)
+    if (host.unitIds.length > minimum && battery !== undefined) {
+      deployment.detachments.push({ unitId: battery, position: { locale: SANTON_LOCALE } })
+      deployment.fixedBattery = { unitId: battery }
+      return deployment
+    }
   }
   for (const entry of corps) {
     const battery = entry.unitIds.find((id) => faceOf(state.unit(id)).type === UnitType.Artillery)

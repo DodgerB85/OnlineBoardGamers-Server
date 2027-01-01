@@ -15,7 +15,11 @@ SO_TEAM_PLAY = 12
 # Rule 6.2: who plays which side; neither option means a random draw
 SO_CREATOR_ALLIES = 20
 SO_CREATOR_FRENCH = 21
+SO_SIDE_FIRST_CHOOSES = 22
+SO_SIDE_MORALE_AUCTION = 23
 CREATOR_SIDE_OPTIONS = [SO_CREATOR_ALLIES, SO_CREATOR_FRENCH]
+SIDE_CHOICE_OPTIONS = [SO_SIDE_FIRST_CHOOSES, SO_SIDE_MORALE_AUCTION]
+# Rule 17/18 optional rules are friendly-game options; at a tournament table the seat decides the army.
 
 # Scenario starting options -> the slug the client uses in NTRmap.js
 SCENARIO_SLUGS = {SO_SCENARIO_DEC_01: "dec_01", SO_SCENARIO_DEC_02: "dec_02"}

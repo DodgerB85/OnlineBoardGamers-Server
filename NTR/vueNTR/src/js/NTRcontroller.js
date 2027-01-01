@@ -2,9 +2,8 @@
 
 import { useModelStore } from '../stores/NTRstore'
 import { ActionType, applyActionDetailed, MachineState } from './engine/index.js'
-import { attackerGroups, combatReport, CommandKind, counterCandidates, defenseChoices, defenseLeaderCandidates, emptySelection, errorText, retreatFacts, withRetreatDestination } from './NTRui'
+import { attackerGroups, combatReport, CommandKind, counterCandidates, defenseChoices, defenseLeaderCandidates, emptySelection, errorText, retreatFacts, sideKey, sideOfSeat, withRetreatDestination } from './NTRui'
 import { t } from '../i18n'
-import * as rf from './NTRreference'
 import * as IO from '../backend/NTR_IO'
 import { exportSave, finishPayload, handoffSeats, isSavePoint, winnerSeatsOf } from './NTRsave'
 
@@ -239,8 +238,6 @@ export function moveTo(target) {
   return act({ type: ActionType.Move, order: target.order, to: target.to })
 }
 
-const sideName = (seat) => (seat === 0 ? rf.SIDE_ALLIED : rf.SIDE_FRENCH)
-
 /**
  * Play {type, ...payload} as the seat that is acting (the viewer; in a practice game whichever seat is up).
  * Saves when the acting player changes or the game ends; otherwise the move stays local and can be undone.
@@ -299,7 +296,7 @@ function save() {
   if (IO.SUPER_USERS.includes(window.initData.name) && store.pov >= 0) payload.checkName = store.players[store.pov]?.username
   if (state.victory) {
     store.finishedGame = true
-    store.victory = { winner: sideName(winnerSeatsOf(state)[0]) }
+    store.victory = { winner: sideKey(sideOfSeat(state, winnerSeatsOf(state)[0])) }
     Object.assign(payload, { status: 'FINISHED' }, finishPayload(winnerSeatsOf(state), usernames))
   } else {
     const seats = handoffSeats(state)

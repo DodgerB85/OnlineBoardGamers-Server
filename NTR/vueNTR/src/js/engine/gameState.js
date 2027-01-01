@@ -1,6 +1,7 @@
 // The game state is plain JSON:
-//   {scenario, santon (always false), machineState, activePlayerIds, players[], turnPlayerId, rounds: {count, open}, units[], commanders[],
-//    frenchReinforcementsEntered, limits, attack?, roadMarch?, revealedRide?, victory?, result?, winningPlayerIds, rng}
+//   {scenario, santon, sideSelection, machineState, activePlayerIds, players[], turnPlayerId, rounds: {count, open}, units[], commanders[],
+//    frenchReinforcementsEntered, limits, attack?, roadMarch?, revealedRide?, victory?, result?, winningPlayerIds, rng, sideChoice?}
+// sideChoice exists only in the pre-game Bidding/ChoosingSide states; players have no side until a side is chosen.
 // `Game` is a plain wrapper: new Game(state) deep-copies the state, the methods read and mutate that copy,
 // game.dehydrate() gives plain state back. A rule function that takes `state` takes a Game.
 import { AUSTERLITZ } from './austerlitz.js'

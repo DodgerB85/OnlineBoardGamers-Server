@@ -3,6 +3,7 @@ import { computed, onMounted, onBeforeUnmount, ref } from "vue"
 import * as view from "../js/NTRview"
 import * as controller from "../js/NTRcontroller"
 import * as IO from "../backend/NTR_IO"
+import { sideKey, sideOfSeat } from "../js/NTRui"
 
 import { useModelStore } from "../stores/NTRstore.js"
 import { usePersonalStore } from "../stores/NTRpersonal.js"
@@ -23,6 +24,10 @@ onBeforeUnmount(() => {
 
 // Seat order, fixed: the sides do not swap places as the turn passes.
 const turnOrder = computed(() => store.players.map((_, seat) => seat))
+const sideColor = (seat, fallback = "#7f8c8d") => {
+	const side = sideKey(sideOfSeat(store.engineState, seat))
+	return side ? view.getMoraleColor(side) : fallback
+}
 
 function clearPanels() {
 	store.gameMessages.successText = ""
@@ -148,13 +153,13 @@ function getKickoutTimerText() {
 				| {{ view.turnLabel(store.turn) }} · {{ view.phaseLabel(store.phase) }}
 			</span>
 			<div class="playerLineDiv">
-				<span v-for="seat in turnOrder" :key="seat" class="turnOrderSpan"><span class="sideChip" :style="{ backgroundColor: view.getMoraleColor(store.players[seat].side.toLowerCase()) }"></span><span class="turnOrderName">{{ store.players[seat].name }}</span></span>
+				<span v-for="seat in turnOrder" :key="seat" class="turnOrderSpan"><span class="sideChip" :style="{ backgroundColor: sideColor(seat) }"></span><span class="turnOrderName">{{ store.players[seat].name }}</span></span>
 			</div>
 		</div>
 
 		<div id="topRight">
 			<div id="loggedInDiv" v-if="personal.name" @click="clickedLoggedInDiv()">
-				<span class="viewerName"><span v-if="store.pov >= 0 && store.players[store.pov]" class="viewerChip" :style="{ backgroundColor: view.getMoraleColor(store.players[store.pov].side.toLowerCase()) }"></span>{{ personal.name }}<template v-if="store.pov >= 0 && store.players[store.pov] && store.players[store.pov].name !== personal.name"> ({{ store.players[store.pov].name }})</template></span>
+				<span class="viewerName"><span v-if="store.pov >= 0 && store.players[store.pov]" class="viewerChip" :style="{ backgroundColor: sideColor(store.pov) }"></span>{{ personal.name }}<template v-if="store.pov >= 0 && store.players[store.pov] && store.players[store.pov].name !== personal.name"> ({{ store.players[store.pov].name }})</template></span>
 				<div id="WSstatus" :class="store.connected ? 'WSconnected' : 'WSdisconnected'"></div>
 				<br alt="" />
 				<template v-if="store.pov >= 0 && !store.practice && store.secondsToNextKickout > 0 && store.secondsToNextKickout <= 1200 && !store.isGameOver">

@@ -1,11 +1,9 @@
 import { defineStore } from 'pinia'
 import { reactive, ref, shallowRef, computed } from 'vue'
-import { MachineState, visibleFace } from '../js/engine/index.js'
+import { MachineState, Side, SideSelection, visibleFace } from '../js/engine/index.js'
 import { handoffSeats, playerIdOfSeat } from '../js/NTRsave'
 import * as rf from '../js/NTRreference'
-import { emptySelection } from '../js/NTRui'
-
-const sideOfSeat = (seat) => (seat === 0 ? rf.SIDE_ALLIED : rf.SIDE_FRENCH)
+import { emptySelection, sideKey, sideOfPlayer, sideOfSeat } from '../js/NTRui'
 
 export const useModelStore = defineStore('model', () => {
   // Game metadata
@@ -21,6 +19,8 @@ export const useModelStore = defineStore('model', () => {
   const playerNames = ref([])
   const currentPlayers = ref([])
   const scenario = ref('dec_01')
+  const santon = ref(false)
+  const sideSelection = ref(SideSelection.Random)
   const practice = ref(false) // one user plays both seats
 
   // Engine position (plain JSON) and the actions applied from the opening state.
@@ -81,11 +81,11 @@ export const useModelStore = defineStore('model', () => {
   const inspected = ref([])
   // Choices being made in the panel (deployment, attack declaration, retreat...), dropped whenever the position changes.
   const draft = ref({})
-  // When a game ends: {winner: 'ALLIED'|'FRENCH'}, from the position, or from the server when a player left it unfinished
+  // When a game ends: {winner: 'allied'|'french'}, from the position, or from the server when a player left it unfinished
   const positionVictory = ref(null)
   const winnerSeats = ref([])
   const victory = computed({
-    get: () => positionVictory.value ?? (finishedGame.value && winnerSeats.value.length ? { winner: sideOfSeat(winnerSeats.value[0]) } : null),
+    get: () => positionVictory.value ?? (finishedGame.value && winnerSeats.value.length ? { winner: sideKey(sideOfSeat(engineState.value, winnerSeats.value[0])) } : null),
     set: (value) => (positionVictory.value = value),
   })
   // Save/sync feedback shown to the player
@@ -102,6 +102,8 @@ export const useModelStore = defineStore('model', () => {
     const state = engineState.value
     const setup = state && [MachineState.AlliedSetup, MachineState.FrenchSetup].includes(state.machineState)
     const turnSeat = setup || state?.turnPlayerId === undefined ? activeSeats.value[0] : Number(state.turnPlayerId)
+    const side = sideOfSeat(state, turnSeat)
+    if (side) return side === Side.French ? rf.PHASE_FRENCH_TURN : rf.PHASE_ALLIED_TURN
     return turnSeat === 1 ? rf.PHASE_FRENCH_TURN : rf.PHASE_ALLIED_TURN
   })
   const isAlliedTurn = computed(() => phase.value === rf.PHASE_ALLIED_TURN)
@@ -121,7 +123,7 @@ export const useModelStore = defineStore('model', () => {
   const board = computed(() => {
     const state = viewState.value
     if (!state) return { units: [], morale: { allied: 0, french: 0 } }
-    const sideOf = (playerId) => sideOfSeat(Number(playerId))
+    const sideOf = (playerId) => sideKey(sideOfPlayer(state, playerId))
     const units = state.units.filter((unit) => unit.position).map((unit) => {
       const face = visibleFace(state, unit, viewerId.value)
       return {
@@ -134,14 +136,15 @@ export const useModelStore = defineStore('model', () => {
       id: commander.id, kind: 'commander', side: sideOf(commander.playerId), locale: String(commander.position.locale), approach: commander.position.approach,
       commanderId: commander.id, type: 'Commander', strength: 0, mine: commander.playerId === viewerId.value,
     }))
-    return { units: [...units, ...commanders], morale: { allied: state.players[0].morale, french: state.players[1].morale } }
+    const moraleOf = (side) => state.players.find((player) => player.side === side)?.morale ?? 0
+    return { units: [...units, ...commanders], morale: { allied: moraleOf(Side.Allied), french: moraleOf(Side.French) } }
   })
 
   // One row per action applied, oldest first. `raw` keeps the action for replay details; `report` is the combat record.
   const history = computed(() => actions.value.map((action) => ({
     player: players.value[Number(action.playerId)]?.name ?? '',
     action: action.type,
-    side: sideOfSeat(Number(action.playerId)),
+    side: sideKey(sideOfPlayer(engineState.value, action.playerId)),
     report: action.report,
     at: action.at,
     raw: action,
@@ -158,7 +161,7 @@ export const useModelStore = defineStore('model', () => {
     // State
     gameID, gameName, gameData, finishedGame,
     latestUpdate, pov, players, playerNames, currentPlayers,
-    scenario, practice, engineState, actions, savedActions, undoStack, replayState,
+    scenario, santon, sideSelection, practice, engineState, actions, savedActions, undoStack, replayState,
     viewSettings, secondsToNextKickout, kickoutRequired, kickoutFlexiData,
     deleteVotesData, statsExcludeVotesData, chatData, connected, notes, replayIndex,
     historyHighlights, clearHistoryHighlights,

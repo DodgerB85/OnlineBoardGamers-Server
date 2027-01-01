@@ -13,9 +13,15 @@ import { assertExists } from './legality.js'
 const MASTER_SEED = '0123456789abcdef0123456789abcdef'
 
 export class TestGame {
-  /** config: {scenario?}; the Santon option does not exist here. Players are p0 (Allies) and p1 (French). */
+  /** config: {scenario?, santon?, sideSelection?}. Players are p0 and p1. */
   constructor(config = {}, masterSeed = MASTER_SEED) {
-    this.state = createGame({ scenario: config.scenario, playerIds: ['p0', 'p1'], seed: masterSeed })
+    this.state = createGame({
+      scenario: config.scenario,
+      playerIds: ['p0', 'p1'],
+      seed: masterSeed,
+      santon: config.santon,
+      sideSelection: config.sideSelection
+    })
     this.actionNumber = 0
   }
 

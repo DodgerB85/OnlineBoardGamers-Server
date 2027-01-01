@@ -69,8 +69,31 @@ class NTRCreationTests(TestCase):
         self.client.post(reverse("NTR:createNTRgame"), base_post())
 
         created = Game.objects.get(gameCode="NTR")
-        self.assertEqual(json.loads(created.startingMap)["scenario"], "dec_01")
+        starting_map = json.loads(created.startingMap)
+        self.assertEqual(starting_map["scenario"], "dec_01")
+        self.assertFalse(starting_map["santon"])
+        self.assertEqual(starting_map["sideSelection"], "random")
         self.assertEqual(json.loads(created.startingOptions), [rfNTR.DEFAULT_SCENARIO])
+
+    def test_optional_rules_are_stored_for_the_client(self):
+        self.client.post(
+            reverse("NTR:createNTRgame"),
+            base_post(sides=str(rfNTR.SO_SIDE_MORALE_AUCTION), santonRule="1"),
+        )
+
+        created = Game.objects.get(gameCode="NTR")
+        starting_options = json.loads(created.startingOptions)
+        self.assertIn(rfNTR.SO_SIDE_MORALE_AUCTION, starting_options)
+        self.assertIn(rfNTR.SO_SANTON_FORT, starting_options)
+        starting_map = json.loads(created.startingMap)
+        self.assertTrue(starting_map["santon"])
+        self.assertEqual(starting_map["sideSelection"], "auction")
+
+    def test_first_player_side_choice_is_stored(self):
+        self.client.post(reverse("NTR:createNTRgame"), base_post(sides=str(rfNTR.SO_SIDE_FIRST_CHOOSES)))
+
+        created = Game.objects.get(gameCode="NTR")
+        self.assertEqual(json.loads(created.startingMap)["sideSelection"], "choose")
 
     def test_practice_game_is_two_seats(self):
         response = self.client.post(
@@ -181,6 +204,22 @@ class NTRTournamentCreationTests(TestCase):
         self.assertEqual(created.players.count(), 2)
         self.assertEqual(created.creator, self.admin)
         self.assertEqual(json.loads(created.startingMap)["scenario"], "dec_02")
+
+    def test_side_choice_does_not_override_tournament_seats(self):
+        from Lobby.sharedFunctions.sharedFunctions import SF_startAnyTournament
+
+        self.tournament.startingOptions = json.dumps([rfNTR.SO_SCENARIO_DEC_02, rfNTR.SO_SIDE_MORALE_AUCTION])
+        self.tournament.save()
+        players = [User.objects.create_user(username=f"q{i}", password="pw") for i in range(2)]
+        self.tournament.startingPlayers.add(*players)
+
+        request = self.factory.get("/")
+        request.user = self.admin
+        with patch("django_q.tasks.async_task"), patch("django_q.tasks.schedule"):
+            SF_startAnyTournament(request, self.tournament)
+
+        created = Game.objects.get(relatedMiniTournament=self.tournament)
+        self.assertEqual(json.loads(created.startingMap)["sideSelection"], "random")
 
 
 @override_settings(STORAGES=TEST_STORAGES)

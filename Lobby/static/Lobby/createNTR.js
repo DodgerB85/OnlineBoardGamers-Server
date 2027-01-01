@@ -42,8 +42,11 @@ function getOptionId(optionValue) {
 	var mapping = {
 		1: "scenario1",
 		2: "scenario2",
+		11: "santonRule",
 		20: "sidesAllies",
 		21: "sidesFrench",
+		22: "sidesFirstChooses",
+		23: "sidesAuction",
 		102: "trainingGame",
 		110: "learningGame",
 		120: "experiencedGame",
