@@ -37,6 +37,11 @@ Short version:
   single-choice decisions and records only network-search decisions on full
   searches; value target is the terminal rank converted to a softmax target
   over active seats. Legacy v4 training scripts remain for old checkpoints.
+- **Cheap experiment baselines:** `tgt_train` also exposes `uct:N[:c]` plain
+  UCT MCTS with uniform random rollouts to terminal, `random` uniform-legal
+  policy, and `judge` (the one-ply heuristic with loadable `JudgeWeights`).
+  `train/cma_judge.py` tunes those weights with CMA-ES against a baseline
+  (`--baseline uct:N` by default).
 
 ## 1. Runtime path in a real game
 
@@ -172,6 +177,19 @@ loading so deployed v4/v3 checkpoints keep working with v1 observations.
   action, a bid pass, or a pending confirm/exit/end-turn.
 - Optional wall-clock budget stops further simulations after at least one.
 
+### UCT + random rollout baseline (`search_uct`)
+
+`tgt_train --a uct:<sims>[:c]` runs a small plain UCT tree per decision
+(`DEFAULT_UCT_C = sqrt(2)`): uniform unvisited-first selection, all legal
+actions expanded with shuffled order, uniform random legal rollouts skipping
+cancel actions to terminal, and `terminal_utility` backup. Rollouts hitting
+the 6000-action cap back up a 0.5 draw. It deliberately does not use the net,
+priors, heuristic leaf values or the horizon simulation; the normal
+cycle/stall guards still wrap the CLI agent. `--a random` is the cheap uniform
+policy baseline. Full random rollouts cost roughly 10-20 ms of CPU each, so
+start with low simulation counts (see the local rollout benchmark in
+`README.md`).
+
 ## 5. Replay data (`TGTR` v2)
 
 Header: `TGTR`, version 2, feature version 3, variable feature count, 715
@@ -214,6 +232,43 @@ The Rust reader still accepts v1 replay files and old v2-feature files.
   `ms_per_step` and total `pretrain_minutes`. `--check` trains a few steps,
   verifies optimizer-state persistence, exports/imports, and compares Rust
   `tgt_train infer` action logits/value logits against PyTorch.
+
+### Heuristic judge weights + CMA-ES (`train/cma_judge.py`)
+
+The one-ply heuristic in `ai.rs` scores legal actions with `evaluate_for_with`
+plus action biases. `JudgeWeights` exposes 44 scalars (progress/score/VR/cows/
+income/tech/craftsman and opponent weights, price/pending multipliers, bid
+pass/amount biases, and 31 action-kind biases); its defaults reproduce the
+original heuristic exactly. JSON weight vectors load via `--judge FILE` and
+`tgt_train judge-default [--out FILE]` prints the default vector.
+
+`cma_judge.py --run DIR` optimises those weights with a small dependency-free
+(only numpy) CMA-ES against fixed paired `tgt_train ladder` seeds, saving
+`best.json` and `log.jsonl`. Defaults are intentionally small (4p, 8 games,
+pop 8, 5 generations, `uct:2` baseline); raise `--games`/`--popsize` and the
+baseline sims once the smoke run looks sensible. `--self-check` verifies the
+optimizer on a sphere test.
+
+First 4p pilot (seed 1000, 16 games, pop 8, 5 generations, `uct:2` baseline)
+lifted the training edge from `+19.31` to `+26.00`; weights are saved as
+`weights/judge_4p.json`. Held-out validation against the default heuristic:
+seeds 22000/23000 (400 games each) `+11.20` / `+10.34` score edge, 39.8% / 34.5%
+wins, mean rank 2.35 / 2.48. Against `uct:4` on seed 24000 (32 games) the tuned
+judge scored `+24.40` edge versus `+17.03` for the default heuristic. This is an
+experimental 4p result only; no gates or deployment weights changed.
+
+Win-objective continuation: a short 6-generation run against the default
+heuristic (seed 5000, 128 games/eval) produced `weights/judge_4p_win.json`
+(42.8%/42.5% held-out wins on seeds 22000/23000, rank 1.80/1.83, but negative
+score edge). A harder 15-generation run from that checkpoint (seed 5000, 400
+games/eval, pop 16, 43.2% training win) saved `weights/judge_4p_hard.json`.
+Held-out 400-game seeds: 20000-range seeds 22000/23000/25000/26000 gave
+50.8%/47.8%/48.8%/53.0% wins and mean ranks 1.83/1.92/1.83/1.79 (score edges
+`+0.27`/`-0.66`/`+0.04`/`+0.75`), versus 38.8%/41.0% wins on seeds 25000/26000
+for `judge_4p_win.json`. On seed 3000 (120 games) it scored 40.0% wins, rank
+2.06, `+0.45` edge; deployed 4p net search:64 remains higher there (55.0%,
+1.78, `+8.73`), but the judge is far cheaper (tens of games/sec vs ~3). Against
+`uct:2`/`uct:4` it still wins 96.9%/93.8% of 4p games.
 
 ### Legacy trainers
 
@@ -292,16 +347,18 @@ trainer logs but never promote by themselves.
 | `TGT/engine/src/features_v3.rs` | current v3 observation (630 summary + extras + 31 cell) |
 | `TGT/engine/src/graph_net.rs` | TGTN v6 softmax graph + v5 compatibility forward/format |
 | `TGT/engine/src/nn.rs` | `Net` wrapper: v6/v5 graph + legacy v1-v4 |
-| `TGT/engine/src/search.rs` | simple persistent PUCT, horizon simulation, stall escape |
+| `TGT/engine/src/search.rs` | simple persistent PUCT, UCT + random rollout baseline, stall escape |
 | `TGT/engine/src/replay.rs` | TGTR v2 replay (v3/v2 features) + v1 reader |
 | `TGT/engine/src/wasm.rs` | browser Wasm policy bindings |
-| `TGT/engine/src/bin/tgt_train.rs` | CLI: smoke, duel, ladder, gen, horizon, rollout, infer |
+| `TGT/engine/src/ai.rs` | heuristic action judge + loadable `JudgeWeights` |
+| `TGT/engine/src/bin/tgt_train.rs` | CLI: smoke, duel, ladder, gen, horizon, rollout, infer, judge-default; agents heuristic/random/judge/search/uct |
 | `TGT/engine/train/az.py` | BOB-style v6 self-play trainer + parity check |
+| `TGT/engine/train/cma_judge.py` | CMA-ES tuner for heuristic judge weights |
 | `TGT/engine/train/train*.py`, `iterate.py` | legacy v4 trainers/loop |
 | `TGT/engine/weights/` | `best_2p/3p/4p/5p.bin` + `benchmark.json` |
 
 ```powershell
-# Rust tests (38 tests: rules, search/tree reuse/stall escape, v3 obs/snapshots/history/geometry, v6 graph, horizon, legacy nn)
+# Rust tests (40 tests: rules, search/tree reuse/stall escape, UCT baseline, judge weights, v3 obs/snapshots/history/geometry, v6 graph, horizon, legacy nn)
 cargo test --manifest-path TGT\engine\Cargo.toml
 
 # Rebuild native server binding, Wasm assets and Vue bundle
@@ -313,6 +370,11 @@ cd TGT\vueTGT; npm run build
 .venv\Scripts\python.exe TGT\engine\train\az.py --run $env:TEMP\check --check
 .venv\Scripts\python.exe TGT\engine\train\train.py --check
 .venv\Scripts\python.exe TGT\engine\train\train_torch.py --check
+
+# Cheap baselines + judge tuning
+tgt_train duel --players 4 --seed 2 --a uct:2 --b random --verify
+tgt_train ladder --players 4 --games 16 --seed 1000 --threads 8 --a judge --b uct:2
+.venv\Scripts\python.exe TGT\engine\train\cma_judge.py --run $env:TEMP\judge_cma --players 4 --games 8 --popsize 8 --generations 5 --baseline uct:2
 
 # Generate teacher data, train v6, gate
 tgt_train gen --out $env:TEMP\seed.bin --games 400 --players 4 --sims 128 --threads 20 --net TGT/engine/weights/best_4p.bin --alpha 1.0 --temp 1.0 --temp-actions 24 --root-dirichlet 0

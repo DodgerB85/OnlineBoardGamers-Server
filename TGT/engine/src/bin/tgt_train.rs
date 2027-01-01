@@ -15,6 +15,7 @@ use std::thread;
 use std::time::Instant;
 
 use tgt_engine::action_codec::{encode_action_slots, ActionSlots, ACTION_KINDS, POLICY_PARAM_COUNT};
+use tgt_engine::ai::JudgeWeights;
 use tgt_engine::features;
 use tgt_engine::features_v3;
 use tgt_engine::model::{Config, Game, Rng};
@@ -28,13 +29,22 @@ const MAX_GEN_ACTIONS: usize = 1000;
 #[derive(Clone, Copy, Debug)]
 enum Agent {
     Heuristic,
+    Random,
+    Judge,
     Search { sims: u32 },
+    Uct { sims: u32, c: f64 },
 }
 
 impl Agent {
     fn parse(text: &str) -> Result<Self, String> {
         if text == "heuristic" || text == "heur" {
             return Ok(Agent::Heuristic);
+        }
+        if text == "random" || text == "rand" {
+            return Ok(Agent::Random);
+        }
+        if text == "judge" {
+            return Ok(Agent::Judge);
         }
         if let Some(rest) = text.strip_prefix("search:") {
             let sims: u32 = rest
@@ -45,9 +55,36 @@ impl Agent {
             }
             return Ok(Agent::Search { sims });
         }
+        if let Some(rest) = text.strip_prefix("uct:") {
+            let (sims_text, c_text) = rest.split_once(':').unwrap_or((rest, ""));
+            let sims: u32 = sims_text
+                .parse()
+                .map_err(|_| format!("invalid uct simulations: {sims_text}"))?;
+            if sims == 0 {
+                return Err("uct simulations must be > 0".into());
+            }
+            let c = if c_text.is_empty() {
+                search::DEFAULT_UCT_C
+            } else {
+                c_text
+                    .parse()
+                    .map_err(|_| format!("invalid uct c: {c_text}"))?
+            };
+            if !c.is_finite() || c <= 0.0 {
+                return Err("uct c must be finite and > 0".into());
+            }
+            return Ok(Agent::Uct { sims, c });
+        }
         Err(format!(
-            "unknown agent '{text}' (use heuristic or search:<sims>)"
+            "unknown agent '{text}' (use heuristic, random, judge, search:<sims> or uct:<sims>[:c])"
         ))
+    }
+}
+
+fn load_judge_flag(args: &[String]) -> Result<Option<JudgeWeights>, String> {
+    match flag_value(args, "--judge") {
+        Some(path) => JudgeWeights::load_file(&PathBuf::from(path)).map(Some),
+        None => Ok(None),
     }
 }
 
@@ -239,17 +276,32 @@ fn choose_action(
     actions_so_far: usize,
     net: Option<&Net>,
     alpha: f64,
+    judge: Option<&JudgeWeights>,
     session: &mut search::SearchSession,
     seen_states: &HashSet<tgt_engine::state_hash::StateKey>,
 ) -> Result<ActionSlots, String> {
+    let move_seed = seed
+        .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        ^ (actions_so_far as u64).wrapping_mul(0xD1B5_4A32_D192_ED03)
+        ^ actor as u64;
     match agent {
         Agent::Heuristic => game.ai_choose_slots(actor),
+        Agent::Judge => {
+            let default_weights = JudgeWeights::default();
+            let weights = judge.unwrap_or(&default_weights);
+            game.ai_choose_slots_with(actor, weights)
+        }
+        Agent::Random => {
+            let mut rng = Rng::new(move_seed | 1);
+            search::random_action_slots(&game.legal_action_slots(), &mut rng)
+                .ok_or_else(|| "no legal action".to_string())
+        }
         Agent::Search { sims } => {
-            let move_seed = seed
-                .wrapping_mul(0x9E37_79B9_7F4A_7C15)
-                ^ (actions_so_far as u64).wrapping_mul(0xD1B5_4A32_D192_ED03)
-                ^ actor as u64;
             let out = search::search_full_session(session, game, actor, sims, move_seed, net, alpha)?;
+            Ok(search::pick_non_cycling(game, &out.root, seen_states, out.action))
+        }
+        Agent::Uct { sims, c } => {
+            let out = search::search_uct(game, actor, sims, move_seed, c)?;
             Ok(search::pick_non_cycling(game, &out.root, seen_states, out.action))
         }
     }
@@ -266,6 +318,7 @@ fn play_game(
     alpha_a: f64,
     net_b: Option<&Net>,
     alpha_b: f64,
+    judge: Option<&JudgeWeights>,
 ) -> Result<Outcome, String> {
     let mut game = Game::new(Config {
         players,
@@ -304,7 +357,18 @@ fn play_game(
             search::choose_stall_escape(&game, actor, &seen_boards)
                 .unwrap_or(game.ai_choose_slots(actor)?)
         } else {
-            choose_action(&game, actor, agent, seed, actions, net, alpha, session, &seen_states)?
+            choose_action(
+                &game,
+                actor,
+                agent,
+                seed,
+                actions,
+                net,
+                alpha,
+                judge,
+                session,
+                &seen_states,
+            )?
         };
         let mut next = game.clone();
         next.apply_slots_for_ai(&action);
@@ -393,6 +457,7 @@ fn cmd_duel(args: &[String]) -> Result<(), String> {
     let net_b = load_net_flag(args, "--net-b")?;
     let alpha_a = parse_arg_f64(args, "--alpha", if net_a.is_some() { 1.0 } else { 0.0 })?;
     let alpha_b = parse_arg_f64(args, "--alpha-b", if net_b.is_some() { 1.0 } else { 0.0 })?;
+    let judge = load_judge_flag(args)?;
     if !(2..=5).contains(&players) {
         return Err("--players must be 2..5".into());
     }
@@ -408,6 +473,7 @@ fn cmd_duel(args: &[String]) -> Result<(), String> {
         alpha_a,
         net_b.as_ref(),
         alpha_b,
+        judge.as_ref(),
     )?;
     println!(
         "duel seed={} players={} a={:?} b={:?} alpha={:.2} alpha_b={:.2} winner={:?} actions={} turns={} scores={:?} vr={:?} ranks={:?} elapsed={:.3}s",
@@ -554,6 +620,7 @@ fn run_ladder_for_players(
     alpha_a: f64,
     net_b: Option<&Net>,
     alpha_b: f64,
+    judge: Option<&JudgeWeights>,
 ) -> Result<Aggregate, String> {
     let started = Instant::now();
     let next_game = AtomicUsize::new(0);
@@ -583,6 +650,7 @@ fn run_ladder_for_players(
                         alpha_a,
                         net_b,
                         alpha_b,
+                        judge,
                     );
                     local.push((seed, seat, result));
                 }
@@ -623,6 +691,7 @@ fn cmd_ladder(args: &[String]) -> Result<(), String> {
     let net_b = load_net_flag(args, "--net-b")?;
     let alpha_a = parse_arg_f64(args, "--alpha", if net_a.is_some() { 1.0 } else { 0.0 })?;
     let alpha_b = parse_arg_f64(args, "--alpha-b", if net_b.is_some() { 1.0 } else { 0.0 })?;
+    let judge = load_judge_flag(args)?;
     let mut failed = false;
     for players in player_counts {
         let aggregate = run_ladder_for_players(
@@ -637,6 +706,7 @@ fn cmd_ladder(args: &[String]) -> Result<(), String> {
             alpha_a,
             net_b.as_ref(),
             alpha_b,
+            judge.as_ref(),
         )?;
         if aggregate.finished == 0 || aggregate.errors.len() * 50 > aggregate.games {
             failed = true;
@@ -1071,13 +1141,9 @@ fn rollout_game(players: u8, seed: u64) -> Result<RolloutStats, String> {
         if opts.is_empty() {
             return Err(format!("rollout dead end: players={players} seed={seed} step={actions}"));
         }
-        let non_cancel: Vec<ActionSlots> = opts
-            .iter()
-            .filter(|o| !o.is_cancel())
-            .copied()
-            .collect();
-        let pool: &[ActionSlots] = if non_cancel.is_empty() { &opts } else { &non_cancel };
-        let action = pool[rng.range(pool.len())];
+        let Some(action) = search::random_action_slots(&opts, &mut rng) else {
+            return Err(format!("rollout dead end: players={players} seed={seed} step={actions}"));
+        };
         action.flat_indices().hash(&mut hasher);
         let t1 = Instant::now();
         game.apply_slots_for_ai(&action);
@@ -1311,6 +1377,7 @@ fn cmd_smoke() -> Result<(), String> {
         0.0,
         None,
         0.0,
+        None,
     )?;
     if out.winner.is_none() || out.actions == 0 {
         return Err("smoke game did not finish correctly".into());
@@ -1411,8 +1478,19 @@ fn cmd_horizon(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+fn cmd_judge_default(args: &[String]) -> Result<(), String> {
+    let text = JudgeWeights::default().to_json();
+    match flag_value(args, "--out") {
+        Some(path) => {
+            std::fs::write(path, text).map_err(|e| format!("{path}: {e}"))?;
+        }
+        None => println!("{text}"),
+    }
+    Ok(())
+}
+
 fn usage() -> &'static str {
-    "usage:\n  tgt_train smoke\n  tgt_train duel [--players N] [--seed S] [--a heuristic|search:N] [--b ...] [--net W] [--alpha F] [--net-b W] [--alpha-b F] [--verify]\n  tgt_train ladder [--players 2,4] [--games N] [--seed S] [--threads N] [--a ...] [--b ...] [--net W] [--alpha F] [--net-b W] [--alpha-b F] [--verify]\n  tgt_train gen --out FILE [--games N] [--players 2,4,5] [--sims N] [--fast-sims N] [--full-prob F] [--seed S] [--threads N] [--net W] [--alpha F] [--temp F] [--temp-actions N] [--pool self,heur,PATH[=alpha],...] [--learner-seats N]\n  tgt_train horizon [--players N] [--games N] [--actions N] [--sims N] [--seed S] [--net W] [--alpha F]\n  tgt_train rollout [--games N] [--players 2,4] [--threads N]\n  tgt_train infer --net W --replay FILE [--index N]"
+    "usage:\n  tgt_train smoke\n  tgt_train duel [--players N] [--seed S] [--a heuristic|random|judge|search:N|uct:N[:c]] [--b ...] [--net W] [--alpha F] [--net-b W] [--alpha-b F] [--judge FILE] [--verify]\n  tgt_train ladder [--players 2,4] [--games N] [--seed S] [--threads N] [--a ...] [--b ...] [--net W] [--alpha F] [--net-b W] [--alpha-b F] [--judge FILE] [--verify]\n  tgt_train gen --out FILE [--games N] [--players 2,4,5] [--sims N] [--fast-sims N] [--full-prob F] [--seed S] [--threads N] [--net W] [--alpha F] [--temp F] [--temp-actions N] [--pool self,heur,PATH[=alpha],...] [--learner-seats N]\n  tgt_train horizon [--players N] [--games N] [--actions N] [--sims N] [--seed S] [--net W] [--alpha F]\n  tgt_train rollout [--games N] [--players 2,4] [--threads N]\n  tgt_train infer --net W --replay FILE [--index N]\n  tgt_train judge-default [--out FILE]"
 }
 
 #[cfg(test)]
@@ -1464,6 +1542,7 @@ fn main() {
         "horizon" => cmd_horizon(rest),
         "rollout" => cmd_rollout(rest),
         "infer" => cmd_infer(rest),
+        "judge-default" => cmd_judge_default(rest),
         "-h" | "--help" | "help" => {
             println!("{}", usage());
             Ok(())

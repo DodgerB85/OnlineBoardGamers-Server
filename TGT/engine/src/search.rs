@@ -642,6 +642,209 @@ fn search_impl(
 }
 
 
+pub const ROLLOUT_STEP_LIMIT: usize = 6000;
+pub const DEFAULT_UCT_C: f64 = std::f64::consts::SQRT_2;
+
+/// Uniform random legal action, skipping cancel actions unless they are the
+/// only legal choices (so random playouts do not loop on open/cancel pairs).
+pub fn random_action_slots(legal: &[ActionSlots], rng: &mut Rng) -> Option<ActionSlots> {
+    if legal.is_empty() {
+        return None;
+    }
+    let mut non_cancel = 0usize;
+    for action in legal {
+        if !action.is_cancel() {
+            non_cancel += 1;
+        }
+    }
+    let cancels_only = non_cancel == 0;
+    let count = if cancels_only { legal.len() } else { non_cancel };
+    let mut index = rng.range(count);
+    for action in legal {
+        if cancels_only || !action.is_cancel() {
+            if index == 0 {
+                return Some(*action);
+            }
+            index -= 1;
+        }
+    }
+    legal.last().copied()
+}
+
+fn random_rollout_values(mut state: Game, rng: &mut Rng) -> [f64; 5] {
+    let mut steps = 0usize;
+    while !state.over && steps < ROLLOUT_STEP_LIMIT {
+        let legal = state.legal_action_slots();
+        let Some(action) = random_action_slots(&legal, rng) else {
+            break;
+        };
+        state.apply_slots_for_ai(&action);
+        steps += 1;
+    }
+    if state.over {
+        terminal_utility(&state)
+    } else {
+        [0.5; 5]
+    }
+}
+
+fn expand_uct_node(
+    nodes: &mut Vec<Node>,
+    index: usize,
+    state: &Game,
+    actor_hint: usize,
+    rng: &mut Rng,
+) {
+    let mut legal = state.legal_action_slots();
+    if legal.is_empty() {
+        nodes[index].expanded = true;
+        return;
+    }
+    rng.shuffle(&mut legal);
+    let actor = state.current_actor().unwrap_or(actor_hint);
+    let first = nodes.len() as u32;
+    for action in legal {
+        nodes.push(Node::new(action, actor, 0.0));
+    }
+    nodes[index].expanded = true;
+    nodes[index].first_child = first;
+    nodes[index].child_count = (nodes.len() as u32) - first;
+}
+
+fn select_uct_child(nodes: &[Node], index: usize, mover: usize, c: f64) -> usize {
+    let node = &nodes[index];
+    let first = node.first_child as usize;
+    let count = node.child_count as usize;
+    let ln_n = (node.visits.max(1) as f64).ln();
+    let mut best = first;
+    let mut best_score = f64::NEG_INFINITY;
+    for offset in 0..count {
+        let child = &nodes[first + offset];
+        let score = if child.visits == 0 {
+            f64::INFINITY
+        } else {
+            let q = child.value_sum[mover] / child.visits as f64;
+            q + c * (ln_n / child.visits as f64).sqrt()
+        };
+        if score > best_score {
+            best_score = score;
+            best = first + offset;
+        }
+    }
+    best
+}
+
+/// Plain UCT MCTS with uniform random rollouts to the terminal position.
+/// No network, priors or heuristic leaf values: this is the cheap baseline.
+pub fn search_uct(
+    game: &Game,
+    seat: usize,
+    sims: u32,
+    seed: u64,
+    c: f64,
+) -> Result<SearchOutput, String> {
+    let actor = game.current_actor().ok_or("no current actor")?;
+    if actor != seat {
+        return Err("notYourTurn".into());
+    }
+    let actions = game.legal_action_slots();
+    if actions.is_empty() {
+        return Err("no legal action".into());
+    }
+    let mut root_value = [0.0f32; 5];
+    if actions.len() == 1 {
+        return Ok(SearchOutput {
+            action: actions[0],
+            root: vec![(actions[0], sims.max(1), 0.5)],
+            root_value,
+            max_depth: 0,
+            reached_end_turn: false,
+        });
+    }
+    let mut rng = Rng::new(seed | 1);
+    let mut nodes = Vec::new();
+    nodes.push(Node::new(ActionSlots::empty(), actor, 0.0));
+    expand_uct_node(&mut nodes, 0, game, actor, &mut rng);
+    let mut path: Vec<usize> = Vec::new();
+    let mut max_depth = 0u32;
+    let mut reached_end_turn = false;
+    let total_sims = sims.max(1);
+    for _ in 0..total_sims {
+        let mut state = game.clone();
+        path.clear();
+        path.push(0);
+        let mut node = 0usize;
+        let mut sim_end_turn = false;
+        loop {
+            if state.over || !nodes[node].expanded || nodes[node].child_count == 0 {
+                if !state.over && !nodes[node].expanded {
+                    expand_uct_node(&mut nodes, node, &state, actor, &mut rng);
+                }
+                break;
+            }
+            let mover = state.current_actor().unwrap_or(actor);
+            let child = select_uct_child(&nodes, node, mover, c);
+            let action = nodes[child].action;
+            if action.kind == KIND_END_TURN {
+                sim_end_turn = true;
+            }
+            state.apply_slots_for_ai(&action);
+            path.push(child);
+            node = child;
+        }
+        max_depth = max_depth.max(path.len().saturating_sub(1) as u32);
+        reached_end_turn |= sim_end_turn;
+        let values = if state.over {
+            terminal_utility(&state)
+        } else {
+            random_rollout_values(state, &mut rng)
+        };
+        for &idx in &path {
+            let n = &mut nodes[idx];
+            n.visits += 1;
+            for seat_idx in 0..5 {
+                n.value_sum[seat_idx] += values[seat_idx];
+            }
+        }
+    }
+    let root_node = &nodes[0];
+    let first = root_node.first_child as usize;
+    let count = root_node.child_count as usize;
+    let mut best = first;
+    let mut best_visits = 0u32;
+    let mut best_q = f64::NEG_INFINITY;
+    let mut root_stats = Vec::with_capacity(count);
+    for offset in 0..count {
+        let child = &nodes[first + offset];
+        let q = if child.visits > 0 {
+            child.value_sum[actor] / child.visits as f64
+        } else {
+            0.5
+        };
+        root_stats.push((child.action, child.visits, q));
+        if child.visits > best_visits || (child.visits == best_visits && q > best_q) {
+            best = first + offset;
+            best_visits = child.visits;
+            best_q = q;
+        }
+    }
+    let n = game.players.len().min(5);
+    if root_node.visits > 0 {
+        for offset in 0..n {
+            let seat_idx = (actor + offset) % game.players.len();
+            let avg = root_node.value_sum[seat_idx] / root_node.visits as f64;
+            root_value[offset] = (2.0 * avg - 1.0).clamp(-1.0, 1.0) as f32;
+        }
+    }
+    Ok(SearchOutput {
+        action: nodes[best].action,
+        root: root_stats,
+        root_value,
+        max_depth,
+        reached_end_turn,
+    })
+}
+
 /// Exact-state cycle breaker: if the searched/sampled action returns exactly
 /// to an already seen state, pick the best root action whose result is new.
 pub fn pick_non_cycling(
