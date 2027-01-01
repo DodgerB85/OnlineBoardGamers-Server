@@ -122,5 +122,10 @@ live.sql
 /TGT/static/TGT/ai/
 # TGT engine training output (large local replay shards and checkpoints)
 /TGT/engine/runs/
+# Trained AI nets: download them with tools/fetch_ai_nets.sh. Never commit them.
+/LBR/static/LBR/ai/*.bin
+/PPF/static/PPF/ai/*.bin
+/TGT/engine/weights/*.bin
+/FCM/static/FCM/ai/*.bin
 # Office lock files
 .~lock.*#

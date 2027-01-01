@@ -47,6 +47,10 @@ jobs:
           cache-from: type=gha,scope=tgt-engine
           cache-to: type=gha,mode=max,scope=tgt-engine
 
+      - name: Placeholder nets
+        if: steps.scope.outputs.run == 'true'
+        run: for n in 2 3 4 5; do touch "TGT/engine/weights/best_${n}p.bin"; done
+
       - name: Build the Wasm policy
         if: steps.scope.outputs.run == 'true'
         uses: docker/build-push-action@v6

@@ -253,6 +253,9 @@ JCS ships no Wasm. PPF ships Wasm only for its AI seats (`PPF/ai/README.md`):
 - CI rebuilds and fails when the committed copies differ
   ([`lbr-engine.yml`](../.github/workflows/lbr-engine.yml)). List every output:
   LBR has the rules Wasm, the AI policy Wasm and the default net.
+- AI net binaries are not committed. `tools/fetch_ai_nets.sh` downloads them
+  from the private nets repo; `build-image.yml` runs it before the Docker build.
+  PR checks that only compile the Wasm touch placeholder files instead.
 
 **Engine CI.** If `.cargo/config.toml` sets `target-cpu=native`, override it in
 CI (`RUSTFLAGS=-C target-cpu=generic`). Cached proc-macros built for one
