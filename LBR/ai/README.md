@@ -53,7 +53,9 @@ submodule tag (the 5-factor policy with the `score` term). The three per-map
 nets are the donor's `runs/<map>/best.bin` files trained at engine commit
 `cf81336`, in the older 4-factor format, which the current policy still loads.
 The game and models are first-party. The engine and its `minimax-local` crate
-are MIT-licensed (`LBR/engine/LICENSE`).
+are MIT-licensed (`LBR/engine/LICENSE`). The four model files under
+`LBR/static/LBR/ai/` are not committed; run `sh tools/fetch_ai_nets.sh` after
+cloning or pulling to download them from the private nets repo.
 
 ## Rebuilding the policy
 
