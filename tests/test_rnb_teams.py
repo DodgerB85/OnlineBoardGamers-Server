@@ -342,6 +342,66 @@ class RNBTeamCreationTests(TestCase):
         game.refresh_from_db()
         self.assertEqual(game.gameStatus, "ACTIVE")
 
+    def test_team_notes_are_mirrored_and_flagged_until_opened(self):
+        self._create_team_game()
+        game = Game.objects.get(gameCode="RNB")
+        p2_gp = GamePlayer.objects.create(game=game, player=self.p2, teamNumber=0, seat_order=game.players.count())
+        p3_gp = GamePlayer.objects.create(game=game, player=self.p3, teamNumber=1, seat_order=game.players.count())
+        p4_gp = GamePlayer.objects.create(game=game, player=self.p4, teamNumber=1, seat_order=game.players.count())
+        save_url = reverse("RNB:saveNotesRNB")
+        payload = json.dumps({"gameID": game.id, "notes": "team plan"})
+
+        response = self.client.post(save_url, payload, content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["changed"])
+        p2_gp.refresh_from_db()
+        p3_gp.refresh_from_db()
+        p4_gp.refresh_from_db()
+        self.assertEqual(game.players.get(player=self.creator).notes, "team plan")
+        self.assertEqual(p2_gp.notes, "team plan")
+        self.assertTrue(p2_gp.has_notes_notification)
+        self.assertFalse(game.players.get(player=self.creator).has_notes_notification)
+        self.assertEqual(p3_gp.notes, "")
+        self.assertFalse(p3_gp.has_notes_notification)
+        self.assertEqual(p4_gp.notes, "")
+        self.assertFalse(p4_gp.has_notes_notification)
+
+        self.client.force_login(self.p2)
+        response = self.client.post(
+            reverse("RNB:loadNotesRNB"), json.dumps({"gameID": game.id}), content_type="application/json"
+        )
+        self.assertEqual(response.json()["notes"], "team plan")
+        p2_gp.refresh_from_db()
+        self.assertFalse(p2_gp.has_notes_notification)
+
+        self.client.force_login(self.creator)
+        response = self.client.post(save_url, payload, content_type="application/json")
+        self.assertFalse(response.json()["changed"])
+        p2_gp.refresh_from_db()
+        self.assertFalse(p2_gp.has_notes_notification)
+
+    def test_non_team_notes_stay_private(self):
+        other = User.objects.create_user(username="teamother", password="pw")
+        game = Game.objects.create(
+            gameCode="RNB",
+            creator=self.creator,
+            host=self.creator,
+            gameStatus="ACTIVE",
+            maxPlayers=2,
+            startingOptions="[]",
+        )
+        GamePlayer.objects.create(game=game, player=self.creator, seat_order=0)
+        other_gp = GamePlayer.objects.create(game=game, player=other, seat_order=1)
+        response = self.client.post(
+            reverse("RNB:saveNotesRNB"),
+            json.dumps({"gameID": game.id, "notes": "private"}),
+            content_type="application/json",
+        )
+        self.assertTrue(response.json()["changed"])
+        other_gp.refresh_from_db()
+        self.assertEqual(other_gp.notes, "")
+        self.assertFalse(other_gp.has_notes_notification)
+
 
 if __name__ == "__main__":
     unittest.main()

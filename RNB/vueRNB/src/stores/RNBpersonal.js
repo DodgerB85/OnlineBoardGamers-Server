@@ -43,6 +43,7 @@ export const usePersonalStore = defineStore("personal", () => {
 	var flexiSecondsToNextKickout = 99999
 	var kickoutFlexiCountdownIntervalTimer // Var to hold the interval timer
 	var notes = ""
+	var notesNotification = false
 	var yourTurnAudioType = 0
 	var preferredColour = -1
 	var preferredPlayerAid = rf.PLAYER_AID_OG
@@ -170,6 +171,7 @@ export const YELLOW = 5
 		flexiSecondsToNextKickout,
 		kickoutFlexiCountdownIntervalTimer,
 		notes,
+		notesNotification,
 		yourTurnAudioType,
 		preferredColour,
 		preferredPlayerAid,

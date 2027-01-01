@@ -227,6 +227,7 @@ def build_show_game_data(
         "myMove": myMove,
         "myZoomLevel": myZoomLevel,
         "notes": notes,
+        "notesNotification": user_gp.has_notes_notification if user_gp else False,
         "chatNotification": chatNotification,
         "yourTurnAudioType": liveNotification,
         "statsExcludedGame": currentGame.statsExcludedGame,
@@ -317,11 +318,19 @@ def shared_save_notes(request, game_code, json_key="notes"):
         return JsonResponse({"error": "Notes exceed 500 word limit."}, status=400)
 
     user_gp = currentGame.players.filter(player=request.user).first()
+    changed = False
     if user_gp:
+        changed = user_gp.notes != notes_content
         user_gp.notes = notes_content
-        user_gp.save()
+        user_gp.has_notes_notification = False
+        user_gp.save(update_fields=["notes", "has_notes_notification"])
+        # RNB team games: mirror the text to the teammate and flag it unseen there.
+        if changed and user_gp.teamNumber is not None:
+            currentGame.players.filter(teamNumber=user_gp.teamNumber).exclude(pk=user_gp.pk).exclude(
+                player__isnull=True
+            ).update(notes=notes_content, has_notes_notification=True)
 
-    return JsonResponse({"notePosted": True})
+    return JsonResponse({"notePosted": True, "changed": changed})
 
 
 def shared_bug_entry(request, game_code, extra_info_fn=None):

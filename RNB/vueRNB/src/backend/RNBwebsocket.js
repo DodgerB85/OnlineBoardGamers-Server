@@ -173,6 +173,12 @@ async function RNBwebSocketOnInfo(IncomingInfo) {
 			await IO.checkForLatestData()
 		}
 	}
+
+	if (IncomingInfo.data.slice(0, 9) === "NEWNOTETS") {
+		if (IncomingInfo.data.slice(9) == personal.gameID) {
+			await IO.checkForLatestData()
+		}
+	}
 }
 
 export async function broadcastGameUpdate(existingPromise = null) {
@@ -218,5 +224,18 @@ export async function broadcastTradeUpdate() {
 		}
 	} catch (err) {
 		console.warn("Trade broadcast failed:", err)
+	}
+}
+
+export async function broadcastNotesUpdate() {
+	const personal = usePersonalStore()
+	if (!personal.liveWS) return
+	try {
+		const socket = await StartWebSocket()
+		if (socket && socket.readyState === WebSocket.OPEN) {
+			socket.send("NEWNOTETS" + String(personal.gameID))
+		}
+	} catch (err) {
+		console.warn("Notes broadcast failed:", err)
 	}
 }

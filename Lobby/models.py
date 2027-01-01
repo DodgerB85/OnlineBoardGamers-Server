@@ -558,6 +558,7 @@ class GamePlayer(models.Model):
     )
 
     notes = models.TextField(blank=True, validators=[MaxLengthValidator(5000)])
+    has_notes_notification = models.BooleanField(default=False)
     winner = models.BooleanField(default=False)
 
     is_missing = models.BooleanField(default=False)
