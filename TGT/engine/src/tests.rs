@@ -209,6 +209,37 @@ fn search_returns_legal_action_and_reports_root_visits() {
 }
 
 #[test]
+fn uct_random_rollout_search_returns_legal_action_and_visits() {
+    let g = base_game(2);
+    let actor = g.current_actor().unwrap();
+    let legal = g.legal_action_slots();
+    let out = crate::search::search_uct(
+        &g,
+        actor,
+        4,
+        7,
+        crate::search::DEFAULT_UCT_C,
+    )
+    .unwrap();
+    assert!(legal.contains(&out.action));
+    assert_eq!(out.root.len(), legal.len());
+    assert_eq!(out.root.iter().map(|(_, visits, _)| *visits).sum::<u32>(), 4);
+}
+
+#[test]
+fn judge_weights_round_trip_preserves_default_choice() {
+    let g = base_game(2);
+    let actor = g.current_actor().unwrap();
+    let default = crate::ai::JudgeWeights::default();
+    let loaded = crate::ai::JudgeWeights::from_vec(&default.to_vec()).unwrap();
+    assert_eq!(
+        g.ai_choose_slots_with(actor, &default).unwrap(),
+        g.ai_choose_slots_with(actor, &loaded).unwrap()
+    );
+    assert!(crate::ai::JudgeWeights::from_vec(&[0.0; 3]).is_err());
+}
+
+#[test]
 fn pricing_search_keeps_legal_choices_and_converges_without_noop_loop() {
     use crate::action_codec::{KIND_CONFIRM_PRICES, KIND_SET_PRICE};
     let mut g = base_game(2);

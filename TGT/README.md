@@ -18,14 +18,14 @@ It is not registered in the lobby, stats, tournaments, reminders or sweeper.
   - `mapfns.rs` map geometry, ranges, hubs, craftsman placement legality
   - `actions.rs` legal actions and transitions for every TGZ action
   - `view.rs` per-viewer JSON view and decision/options payload
-  - `ai.rs` deterministic heuristic evaluator/fallback bot
-  - `search.rs` simple BOB-style PUCT: persistent tree re-rooted to the played child between moves (reset on state/net mismatch), all legal actions, network priors/leaf values, heuristic fallback only without weights, optional Dirichlet root noise and time budget; one real horizon simulation per decision completes pending decisions, crosses `end_turn`, and is backed up through the tree within the sim budget; single-choice decisions return directly without calling the net or running simulations; an exact-state cycle breaker replaces an action only when it returns to the exact already-seen state, and a last-resort consecutive-board-repeat breaker (>80 unchanged board keys) picks an unseen progress action, bid pass, or pending confirm/exit/end-turn
+  - `ai.rs` deterministic heuristic evaluator/fallback bot and tunable `JudgeWeights` action judge
+  - `search.rs` simple BOB-style PUCT: persistent tree re-rooted to the played child between moves (reset on state/net mismatch), all legal actions, network priors/leaf values, heuristic fallback only without weights, optional Dirichlet root noise and time budget; one real horizon simulation per decision completes pending decisions, crosses `end_turn`, and is backed up through the tree within the sim budget; single-choice decisions return directly without calling the net or running simulations; an exact-state cycle breaker replaces an action only when it returns to the exact already-seen state, and a last-resort consecutive-board-repeat breaker (>80 unchanged board keys) picks an unseen progress action, bid pass, or pending confirm/exit/end-turn; also holds the plain UCT + uniform random rollout baseline (`search_uct`)
   - `features.rs` frozen legacy v1 encoder (655 floats, kept for old checkpoints); `features_v2.rs` frozen v2 graph observation; `features_v3.rs` current observation: actor-relative seats without the random colour one-hot, exact ordered bid history, history-derived Elegua/raise state, pending-cancel snapshot summary, legal new-monument site counts, per-cell legal-site/range-distance geometry, and 34 features per non-OOB square
   - `action_codec.rs` factorised 31-kind / 715-parameter action slot encoder
   - `graph_net.rs` + `nn.rs`: pure-Rust `TGTN` network; current v6 graph net (shared value/policy torso, per-square encoder + neighbour message passing, pooled mean/max/global -> shared torso 128, factorised 715 logits + low-rank kind/tile square-token term, 5-seat masked-softmax value logits), while v5 graph files and legacy v1-v4 MLPs still load
   - `replay.rs` `TGTR` v2 binary replay (variable-length v3 observations, full legal root visit targets, search value and terminal rank target; v1 and older v2-feature files remain readable)
-  - `train/az.py` BOB-style PyTorch self-play loop for v6 (generation -> sliding window -> AdamW training -> export; optional seed-replay pretrain, `--check` Rust/PyTorch parity); legacy `train.py`/`train_torch.py`/`iterate.py` remain for v1-v4 checkpoints
-  - `src/bin/tgt_train.rs` headless rollout/self-play/ladder/inference/horizon CLI (`--features cli`), with `gen --pool` opponent league and skip-forced-action recording
+  - `train/az.py` BOB-style PyTorch self-play loop for v6 (generation -> sliding window -> AdamW training -> export; optional seed-replay pretrain, `--check` Rust/PyTorch parity); `train/cma_judge.py` CMA-ES tuner for heuristic judge weights against a UCT/random baseline; legacy `train.py`/`train_torch.py`/`iterate.py` remain for v1-v4 checkpoints
+  - `src/bin/tgt_train.rs` headless rollout/self-play/ladder/inference/horizon CLI (`--features cli`), with `gen --pool` opponent league, skip-forced-action recording, and heuristic/random/judge/search/uct agents
   - `wasm.rs` browser Wasm policy bindings (`TgtPolicy`: `search_action`, `load_weights`; keeps one persistent search session/tree per worker across requests)
   - `python.rs` PyO3 bindings: `new_game`, `run`, `batch`, `replay`, `ai_action`, `ai_search`, `ai_turn`
 - Saved game (`Game.gameData`) is `{config, log, receipt?}`. Config holds players,
@@ -94,6 +94,8 @@ The native CLI is feature-gated so the Python/Wasm builds do not include it:
 cargo run --manifest-path TGT/engine/Cargo.toml --release --features cli --bin tgt_train -- smoke
 cargo run --manifest-path TGT/engine/Cargo.toml --release --features cli --bin tgt_train -- duel --players 2 --seed 1 --a search:16 --b heuristic --verify
 cargo run --manifest-path TGT/engine/Cargo.toml --release --features cli --bin tgt_train -- ladder --players 2,4 --games 200 --seed 5000 --a heuristic --b heuristic --threads 16
+cargo run --manifest-path TGT/engine/Cargo.toml --release --features cli --bin tgt_train -- ladder --players 4 --games 16 --seed 1000 --a judge --b uct:2 --threads 8
+.venv\Scripts\python.exe TGT/engine/train/cma_judge.py --run $env:TEMP\judge_cma --players 4 --games 8 --popsize 8 --generations 5 --baseline uct:2
 ```
 
 `ladder` plays each seed across every candidate seat (paired seats) using fixed seeds,

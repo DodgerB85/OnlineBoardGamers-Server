@@ -6,6 +6,136 @@ use crate::data::*;
 use crate::model::*;
 use serde_json::Value;
 
+/// Tunable weights of the one-ply heuristic action judge. Defaults reproduce
+/// the original heuristic exactly. Order of `to_vec`/`from_vec` is the CMA-ES
+/// parameter order: scalar fields first, then thirty-one action-kind biases.
+#[derive(Clone, Debug)]
+pub struct JudgeWeights {
+    pub progress: f64,
+    pub score: f64,
+    pub vr: f64,
+    pub cows: f64,
+    pub income: f64,
+    pub techs: f64,
+    pub craftsmen: f64,
+    pub opp_best: f64,
+    pub opp_avg: f64,
+    pub price: f64,
+    pub pending: f64,
+    pub bid_pass: f64,
+    pub bid_amount: f64,
+    pub action_bias: [f64; ACTION_KINDS.len()],
+}
+
+impl Default for JudgeWeights {
+    fn default() -> Self {
+        let mut action_bias = [0.0; ACTION_KINDS.len()];
+        for (kind, slot) in action_bias.iter_mut().enumerate() {
+            *slot = match kind as u16 {
+                KIND_CANCEL_RAISE | KIND_CANCEL_PLACE_CRAFTSMEN => -1000.0,
+                KIND_IGNORE_AJE_SHALUGA => 0.5,
+                KIND_FINISH_RAISE => 10.0,
+                KIND_CONFIRM_PLACEMENTS => 3.0,
+                KIND_FINISH_BUILD_MONUMENT => 2.0,
+                KIND_CHOOSE_GOD => 15.0,
+                KIND_CHOOSE_SPEC => 13.0,
+                KIND_USE_HERD
+                | KIND_USE_NOMADS
+                | KIND_USE_BUILDER
+                | KIND_USE_RAIN
+                | KIND_USE_SHAMAN => 8.0,
+                KIND_BUILD_MONUMENT => 5.0,
+                KIND_RAISE_MONUMENT => 9.0,
+                KIND_BEGIN_PLACE_CRAFTSMEN => 5.0,
+                KIND_PLACE_CRAFTSMAN => 3.0,
+                KIND_CHOOSE_OFFERING_CRAFTSMAN | KIND_CHOOSE_OFFERING_RESOURCE => 0.5,
+                KIND_PLACE_WATER | KIND_PLACE_RESOURCE | KIND_CHOOSE_SHAMAN_RESOURCE => 2.0,
+                KIND_CHOOSE_ANYANWU_MONUMENT => 5.0,
+                KIND_BID_AJA => -2.0,
+                _ => 0.0,
+            };
+        }
+        JudgeWeights {
+            progress: 110.0,
+            score: 5.0,
+            vr: 0.35,
+            cows: 1.1,
+            income: 3.2,
+            techs: 1.2,
+            craftsmen: 0.4,
+            opp_best: 55.0,
+            opp_avg: 20.0,
+            price: 1.0,
+            pending: 1.0,
+            bid_pass: 2.0,
+            bid_amount: -0.2,
+            action_bias,
+        }
+    }
+}
+
+impl JudgeWeights {
+    pub fn to_vec(&self) -> Vec<f64> {
+        let mut out = vec![
+            self.progress,
+            self.score,
+            self.vr,
+            self.cows,
+            self.income,
+            self.techs,
+            self.craftsmen,
+            self.opp_best,
+            self.opp_avg,
+            self.price,
+            self.pending,
+            self.bid_pass,
+            self.bid_amount,
+        ];
+        out.extend_from_slice(&self.action_bias);
+        out
+    }
+
+    pub fn from_vec(values: &[f64]) -> Result<Self, String> {
+        if values.len() != 13 + ACTION_KINDS.len() {
+            return Err(format!(
+                "judge weights need {} values, got {}",
+                13 + ACTION_KINDS.len(),
+                values.len()
+            ));
+        }
+        if let Some(pos) = values.iter().position(|value| !value.is_finite()) {
+            return Err(format!("judge weight {pos} is not finite"));
+        }
+        let mut weights = JudgeWeights::default();
+        weights.progress = values[0];
+        weights.score = values[1];
+        weights.vr = values[2];
+        weights.cows = values[3];
+        weights.income = values[4];
+        weights.techs = values[5];
+        weights.craftsmen = values[6];
+        weights.opp_best = values[7];
+        weights.opp_avg = values[8];
+        weights.price = values[9];
+        weights.pending = values[10];
+        weights.bid_pass = values[11];
+        weights.bid_amount = values[12];
+        weights.action_bias = values[13..].try_into().map_err(|_| "bad action bias length")?;
+        Ok(weights)
+    }
+
+    pub fn load_file(path: &std::path::Path) -> Result<Self, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let values: Vec<f64> = serde_json::from_str(&text)
+            .map_err(|e| format!("{}: cannot parse judge weights: {e}", path.display()))?;
+        JudgeWeights::from_vec(&values).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    pub fn to_json(&self) -> String {
+        serde_json::to_string(&self.to_vec()).unwrap_or_else(|_| "[]".to_string())
+    }
+}
+
 impl Game {
     pub fn apply_for_ai(&mut self, action: &Value) {
         if let Ok(slots) = encode_action_slots(action) {
@@ -31,10 +161,27 @@ impl Game {
         self.ai_choose_slots_excluding(seat, &[])
     }
 
+    pub fn ai_choose_slots_with(
+        &self,
+        seat: usize,
+        weights: &JudgeWeights,
+    ) -> Result<ActionSlots, String> {
+        self.ai_choose_slots_excluding_with(seat, &[], weights)
+    }
+
     pub fn ai_choose_slots_excluding(
         &self,
         seat: usize,
         exclude_types: &[&str],
+    ) -> Result<ActionSlots, String> {
+        self.ai_choose_slots_excluding_with(seat, exclude_types, &JudgeWeights::default())
+    }
+
+    pub fn ai_choose_slots_excluding_with(
+        &self,
+        seat: usize,
+        exclude_types: &[&str],
+        weights: &JudgeWeights,
     ) -> Result<ActionSlots, String> {
         let actor = self.current_actor().ok_or("no current actor")?;
         if actor != seat {
@@ -66,8 +213,8 @@ impl Game {
             let dead_end = -1_000_000.0;
             let mut score = if opt.kind == KIND_RAISE_MONUMENT {
                 match g.simulate_raise_completion(seat) {
-                    Some(done) => done.evaluate_for(seat),
-                    None => g.evaluate_for(seat) + dead_end,
+                    Some(done) => done.evaluate_for_with(seat, weights),
+                    None => g.evaluate_for_with(seat, weights) + dead_end,
                 }
             } else if opt.kind == KIND_BEGIN_PLACE_CRAFTSMEN {
                 let has_next = g
@@ -75,12 +222,12 @@ impl Game {
                     .iter()
                     .any(|o| o.kind == KIND_PLACE_CRAFTSMAN);
                 if has_next {
-                    g.evaluate_for(seat)
+                    g.evaluate_for_with(seat, weights)
                 } else {
-                    g.evaluate_for(seat) + dead_end
+                    g.evaluate_for_with(seat, weights) + dead_end
                 }
             } else {
-                g.evaluate_for(seat)
+                g.evaluate_for_with(seat, weights)
             };
             if opt.kind == KIND_CONFIRM_PLACEMENTS
                 && matches!(self.pending, Pending::PlaceCraftsmen)
@@ -113,7 +260,7 @@ impl Game {
                     }
                 }
             }
-            score += action_bias(&opt);
+            score += action_bias_with(&opt, weights);
             if score > best_score {
                 best_score = score;
                 best = opt;
@@ -146,26 +293,34 @@ impl Game {
     }
 
     pub(crate) fn evaluate_for(&self, seat: usize) -> f64 {
+        self.evaluate_for_with(seat, &JudgeWeights::default())
+    }
+
+    pub fn evaluate_for_with(&self, seat: usize, weights: &JudgeWeights) -> f64 {
         if self.over {
             return if self.winner == Some(seat) { 100000.0 } else { -100000.0 };
         }
-        let values = self.evaluate_all_raw();
+        let values = self.evaluate_all_raw(weights);
         let mut val = values[seat];
         if self.current_actor() == Some(seat) {
-            val += self.pending_bonus();
+            val += weights.pending * self.pending_bonus();
         }
         val
     }
 
     pub(crate) fn evaluate_all(&self) -> Vec<f64> {
-        let mut out = self.evaluate_all_raw();
+        self.evaluate_all_with(&JudgeWeights::default())
+    }
+
+    pub fn evaluate_all_with(&self, weights: &JudgeWeights) -> Vec<f64> {
+        let mut out = self.evaluate_all_raw(weights);
         if let Some(actor) = self.current_actor() {
-            out[actor] += self.pending_bonus();
+            out[actor] += weights.pending * self.pending_bonus();
         }
         out
     }
 
-    fn evaluate_all_raw(&self) -> Vec<f64> {
+    fn evaluate_all_raw(&self, weights: &JudgeWeights) -> Vec<f64> {
         let n = self.players.len();
         let mut progress = Vec::with_capacity(n);
         let mut base = Vec::with_capacity(n);
@@ -176,12 +331,14 @@ impl Game {
             let income = self.get_turn_end_cows(seat, 9) as f64;
             progress.push(score / vr);
             base.push(
-                score * 5.0 - vr * 0.35 + p.cows as f64 * 1.1 + income * 3.2
-                    + p.techs.len() as f64 * 1.2
-                    + p.craftsmen.len() as f64 * 0.4,
+                score * weights.score - vr * weights.vr
+                    + p.cows as f64 * weights.cows
+                    + income * weights.income
+                    + p.techs.len() as f64 * weights.techs
+                    + p.craftsmen.len() as f64 * weights.craftsmen,
             );
         }
-        self.add_price_value(&progress, &mut base);
+        self.add_price_value(&progress, &mut base, weights);
         let mut out = Vec::with_capacity(n);
         let opp_count = n.saturating_sub(1).max(1) as f64;
         for seat in 0..n {
@@ -197,8 +354,8 @@ impl Game {
                 }
                 opp_sum += op;
             }
-            let val = progress[seat] * 110.0 + base[seat]
-                - (opp_best * 55.0 + (opp_sum / opp_count) * 20.0);
+            let val = progress[seat] * weights.progress + base[seat]
+                - (opp_best * weights.opp_best + (opp_sum / opp_count) * weights.opp_avg);
             out.push(val);
         }
         out
@@ -209,7 +366,7 @@ impl Game {
     /// a low price attracts uses (useful when the owner needs income or is
     /// offering a secondary good), and Anansi ignores the posted price. Search
     /// sees this term at every leaf, including tentative staged prices.
-    fn add_price_value(&self, progress: &[f64], base: &mut [f64]) {
+    fn add_price_value(&self, progress: &[f64], base: &mut [f64], weights: &JudgeWeights) {
         let n = self.players.len();
         let mut prices = vec![[1i16; 8]; n];
         let mut counts = vec![[0u8; 8]; n];
@@ -285,7 +442,7 @@ impl Game {
             }
         }
         for seat in 0..n {
-            base[seat] += bonus[seat];
+            base[seat] += bonus[seat] * weights.price;
         }
     }
 
@@ -394,32 +551,18 @@ fn offering_cost_estimate(g: &Game, seat: usize, opt: &ActionSlots) -> i32 {
 }
 
 pub(crate) fn action_bias(opt: &ActionSlots) -> f64 {
-    match opt.kind {
-        KIND_CANCEL_RAISE | KIND_CANCEL_PLACE_CRAFTSMEN => -1000.0,
-        KIND_IGNORE_AJE_SHALUGA => 0.5,
-        KIND_FINISH_RAISE => 10.0,
-        KIND_CONFIRM_PLACEMENTS => 3.0,
-        KIND_FINISH_BUILD_MONUMENT => 2.0,
-        KIND_CHOOSE_GOD => 15.0,
-        KIND_CHOOSE_SPEC => 13.0,
-        KIND_USE_HERD | KIND_USE_NOMADS | KIND_USE_BUILDER | KIND_USE_RAIN | KIND_USE_SHAMAN => 8.0,
-        KIND_BUILD_MONUMENT => 5.0,
-        KIND_RAISE_MONUMENT => 9.0,
-        KIND_BEGIN_PLACE_CRAFTSMEN => 5.0,
-        KIND_PLACE_CRAFTSMAN => 3.0,
-        KIND_CHOOSE_OFFERING_CRAFTSMAN => 0.5,
-        KIND_CHOOSE_OFFERING_RESOURCE => 0.5,
-        KIND_PLACE_WATER | KIND_PLACE_RESOURCE | KIND_CHOOSE_SHAMAN_RESOURCE => 2.0,
-        KIND_CHOOSE_ANYANWU_MONUMENT => 5.0,
-        KIND_SKIP_SECONDARY_RESOURCE => 0.0,
-        KIND_BID => {
-            let amount = opt.amount as f64;
-            if amount == 0.0 { 2.0 } else { -0.2 * amount }
+    action_bias_with(opt, &JudgeWeights::default())
+}
+
+pub(crate) fn action_bias_with(opt: &ActionSlots, weights: &JudgeWeights) -> f64 {
+    if opt.kind == KIND_BID {
+        let amount = opt.amount as f64;
+        if amount == 0.0 {
+            return weights.bid_pass;
         }
-        KIND_BID_AJA => -2.0,
-        KIND_END_TURN => 0.0,
-        _ => 0.0,
+        return weights.bid_amount * amount;
     }
+    weights.action_bias[opt.kind as usize]
 }
 
 #[allow(dead_code)]
