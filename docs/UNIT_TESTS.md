@@ -198,7 +198,8 @@ scenario, the opening current seat, the 2-player and solo Crown seats and diffic
 setup draft configuration, engine-applied
 moves, off-turn binding transfers, wrong-seat and stale rejection, spectator projections, the
 departed-seat pass, replay and spoiler-free replay caps, practice display aliases/finished
-practice/rewind, poll status fields, the help page and rematch prefill. Targeted
+practice/rewind, poll status fields, the help page, rematch prefill, the finish order and the
+refused practice copy. Targeted
 `manage.py test tests.test_jcs_rules_upgrade` checks that historical rule cutoffs stay fixed
 when moves are appended and when a rewind creates a new branch.
 `src/firm_plans.rs` tests the simultaneous firm rounds (order, clashes and their decider, refusals,

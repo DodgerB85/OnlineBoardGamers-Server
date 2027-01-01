@@ -5186,6 +5186,9 @@ def create_game_copy(request):
         # PPF state is private and projected per seat; a copy cannot be remapped
         # from the client's view without exposing every hand.
         return JsonResponse({"error": gettext("PPF game copies are not available yet.")}, status=403)
+    if source_game.gameCode == "JCS":
+        # JCS state is private and projected per seat, like PPF.
+        return JsonResponse({"error": gettext("JCS game copies are not available yet.")}, status=403)
     if source_game.gameCode == "EST":
         # EST's hidden roof bag lives in serverData, not gameData; dropping it
         # leaves a practice copy that cannot draw roofs.
