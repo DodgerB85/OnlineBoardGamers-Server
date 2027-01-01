@@ -2,10 +2,13 @@ from django.conf import settings
 
 
 def hidden_game_codes(user):
+    missing_optional = frozenset(
+        code for code in getattr(settings, "OPTIONAL_GAME_APPS", ()) if code not in settings.INSTALLED_APPS
+    )
     if settings.DEBUG:
-        return frozenset()
+        return missing_optional
     if user.is_authenticated and user.get_username() in settings.SHOW_IN_DEV_GAME_TO:
-        return frozenset()
+        return missing_optional
     return settings.GAMES_IN_DEV
 
 
