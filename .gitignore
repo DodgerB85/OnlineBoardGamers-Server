@@ -41,6 +41,20 @@ Lobby/sharedFunctions/emailCounter.txt
 /Private/
 /private/
 
+# Hex (alpha game kept private)
+/HEX/
+
+# Bridges of Shangri-La and The Estates (alpha games kept private)
+/BSL/
+/Lobby/templates/Lobby/createBSL.html
+/Lobby/static/Lobby/createBSL.js
+/tests/test_bsl_game.py
+/EST/
+/Lobby/templates/Lobby/createEST.html
+/Lobby/static/Lobby/createEST.js
+/tests/test_est_game.py
+/Lobby/migrations/0022_alpha_gamecode_choices.py
+
 # Exclude specific static directories
 /FCM/static/FCM/JS/
 

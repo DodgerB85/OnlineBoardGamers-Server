@@ -57,7 +57,7 @@ from Lobby.models import (
 from Lobby.sharedFunctions.sharedNotifications import SN_sendAdminErrorMessage
 from user_visit.models import UserVisit
 
-GAME_CODES = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR", "DDL", "ROW", "UND", "NTR", "LBR", "PPF", "JCS"]
+GAME_CODES = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "HEX", "BSL", "EST", "RNB", "URR", "DDL", "ROW", "UND", "NTR", "LBR", "PPF", "JCS"]
 
 start_calc_time = time.perf_counter()
 deleted_games = 0  # Unused; consider removing unless used elsewhere
@@ -174,8 +174,8 @@ for gameCode in GAME_CODES:
             print(f"WOULD DELETE: {gameCode} - ID: {game_id}")
 
 # 3. Check FINISHED games for proper winner marking
-SINGLE_WINNER_GAMES = ["FCM", "HLC", "BUS", "TGZ", "CNS", "IND", "UND"]
-AT_LEAST_ONE_WINNER_GAMES = ["AQY", "KFW", "RNB", "WEB", "URR", "DDL", "ROW", "LBR"]
+SINGLE_WINNER_GAMES = ["FCM", "HLC", "BUS", "TGZ", "CNS", "IND", "UND", "HEX"]
+AT_LEAST_ONE_WINNER_GAMES = ["AQY", "KFW", "RNB", "WEB", "URR", "DDL", "ROW", "LBR", "BSL", "EST"]
 
 finished_games = Game.objects.filter(gameStatus="FINISHED").prefetch_related("players")
 winner_check_issues = 0

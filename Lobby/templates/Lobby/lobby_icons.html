@@ -50,6 +50,15 @@
     {% if "NTR" not in hidden_game_codes %}
     <div class="icon-cell">{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="NTR" %}<span class="icon-cell-label">{% translate "Napoleon's Triumph" %}</span></div>
     {% endif %}
+    {% if "HEX" not in hidden_game_codes %}
+    <div class="icon-cell">{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="HEX" %}<span class="icon-cell-label">{% translate "Hex" %}</span></div>
+    {% endif %}
+    {% if "BSL" not in hidden_game_codes %}
+    <div class="icon-cell">{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="BSL" %}<span class="icon-cell-label">{% translate "Bridges of Shangri-La" %}</span></div>
+    {% endif %}
+    {% if "EST" not in hidden_game_codes %}
+    <div class="icon-cell">{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="EST" %}<span class="icon-cell-label">{% translate "The Estates" %}</span></div>
+    {% endif %}
     {% if "LBR" not in hidden_game_codes %}
     <div class="icon-cell">{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="LBR" %}<span class="icon-cell-label">{% translate "Land Between Rivers" %}</span></div>
     {% endif %}

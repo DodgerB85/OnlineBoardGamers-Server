@@ -24,7 +24,7 @@ test("compact history rows carry event codes, deltas and packed integer params",
 		{ s: -1, a: "over", r: "treasures" },
 	]);
 	assert.deepEqual(rows, [
-		[HIST_START, -1, 0, 2],
+		[HIST_START, -1, 0],
 		[HISTORY_ACTION_CODES.tile, 0, 0, (7 << 4) | (2 << 2) | 1],
 		[HISTORY_ACTION_CODES.swap, 0, 0, 1 | (1 << 16)],
 		[HISTORY_ACTION_CODES.warOrder, 1, 0, 3],
@@ -32,7 +32,7 @@ test("compact history rows carry event codes, deltas and packed integer params",
 	]);
 	const decoded = decodeHistory(rows);
 	assert.equal(decoded[0].h, undefined);
-	assert.equal(decoded[0].n, 2);
+	assert.equal(decoded[0].n, undefined);
 	assert.equal(decoded[1].c, "G");
 	assert.equal(decoded[1].p, 7);
 	assert.equal(decoded[1].x, "war");
@@ -43,7 +43,7 @@ test("compact history rows carry event codes, deltas and packed integer params",
 	assert.equal(overReason(rows[4]), "treasures");
 	// Projected rows omit the hidden hands/draws; the public shape survives.
 	const projected = encodeHistory(decodeHistory(rows));
-	assert.deepEqual(projected[0], [HIST_START, -1, 0, 2]);
+	assert.deepEqual(projected[0], [HIST_START, -1, 0]);
 	assert.deepEqual(projected[2], [HISTORY_ACTION_CODES.swap, 0, 0, 1 | (1 << 16)]);
 	assert.equal(projected.some((entry) => entry[0] === 1), false);
 });
@@ -66,7 +66,7 @@ test("over reasons fold into the event code", () => {
 test("derived turns advance every full round without stored refresh rows", () => {
 	const pass = HISTORY_ACTION_CODES.pass;
 	const history = [
-		[HIST_START, -1, 0, 2],
+		[HIST_START, -1, 0],
 		[pass, 0, 0],
 		[pass, 0, 0],
 		[pass, 1, 0],
@@ -84,7 +84,7 @@ test("computedHistory derives the welcome row, timestamps and turn headings with
 	store.playerNames = ["Ann", "Bob"];
 	const pass = HISTORY_ACTION_CODES.pass;
 	const history = [
-		[HIST_START, -1, 0, 2],
+		[HIST_START, -1, 0],
 		[pass, 0, 10],
 		[pass, 0, 0],
 		[pass, 1, 20],

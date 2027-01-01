@@ -123,11 +123,8 @@ export function encodeEntry(entry, delta = 0) {
 	}
 	let params = null;
 	switch (action) {
-		case "start": {
-			if (Number.isInteger(entry.n)) params = entry.n;
-			else if (Array.isArray(entry.h) && entry.h.length) params = entry.h.length;
+		case "start":
 			break;
-		}
 		case "tile":
 		case "leader": {
 			const conflict = entry.x === "war" ? 1 : entry.x === "revolt" ? 2 : 0;
@@ -229,7 +226,6 @@ export function decodeEntry(entry) {
 	switch (action) {
 		case "start":
 			row.s = -1;
-			if (Number.isInteger(params)) row.n = params;
 			break;
 		case "over": {
 			row.s = -1;

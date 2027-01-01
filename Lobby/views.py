@@ -433,6 +433,9 @@ GAME_NAMES_MODELS = {
     "IND": "IND",
     "KFW": "KFW",
     "WEB": "WEB",
+    "HEX": "HEX",
+    "BSL": "BSL",
+    "EST": "EST",
     "RNB": "RNB",
     "ROW": "ROW",
     "UND": "UND",
@@ -648,6 +651,9 @@ def DBO_deleteGame(request, game_type):
         "IND": Game,
         "KFW": Game,
         "WEB": Game,
+        "HEX": Game,
+        "BSL": Game,
+        "EST": Game,
         "PPF": Game,
         "UND": Game,
     }
@@ -1214,7 +1220,7 @@ def stats(request):
         cache.set("stats_excluded_game_ids", excluded_game_ids, 300)
 
     # 3. Batch Fetch ALL Counts (1 Query instead of 18)
-    game_codes = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR", "ROW", "LBR", "PPF", "NTR", "DDL"]
+    game_codes = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "HEX", "BSL", "EST", "RNB", "URR", "ROW", "LBR", "PPF", "NTR", "DDL"]
 
     hidden_codes = hidden_game_codes(request.user)
     visible_codes = [code for code in game_codes if code not in hidden_codes]
@@ -1261,6 +1267,9 @@ def stats(request):
         "IND": {"name": "Indonesia", "gameCode": "IND"},
         "KFW": {"name": "KFW", "gameCode": "KFW"},
         "WEB": {"name": "WEB", "gameCode": "WEB"},
+        "HEX": {"name": "Hex", "gameCode": "HEX"},
+        "BSL": {"name": "Bridges of Shangri-La", "gameCode": "BSL"},
+        "EST": {"name": "The Estates", "gameCode": "EST"},
         "RNB": {"name": "Roads & Boats", "gameCode": "RNB"},
         "URR": {"name": "UR: 1830 BC", "gameCode": "URR"},
         "ROW": {"name": "Ranchers of the Old West", "gameCode": "ROW"},
@@ -3009,6 +3018,102 @@ def createWEBpage(request, gameID=0):
 
 
 @login_required
+def createHEXpage(request, gameID=0):
+    experienced = SF_hasRequiredExperience(request, "HEX", Game)
+    if request.method != "POST" and gameID == 0:
+        return render(request, "Lobby/createHEX.html", {"experienced": experienced})
+    elif request.method != "POST" and gameID != 0:
+        try:
+            currentGame = Game.objects.get(id=gameID, gameCode="HEX")
+        except Game.DoesNotExist:
+            raise Http404(gettext("Game does not exist")) from None
+        all_players = currentGame.players.exclude(player=request.user).select_related("player")
+        playerNames = [gp.player.username for gp in all_players if gp.player]
+        loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
+        messages.success(request, (gettext("Game creation for rematch")))
+        return render(
+            request,
+            "Lobby/createHEX.html",
+            {
+                "fillData": True,
+                "gameName": currentGame.presenter().getGameName(),
+                "gameDescription": currentGame.gameDescription,
+                "gamePace": currentGame.gamePace,
+                "playerNumber": currentGame.maxPlayers,
+                "playerNames": playerNames,
+                "kickoutDuration": currentGame.kickoutDuration,
+                "startingOptions": loadedStartingOptions,
+                "experienced": experienced,
+            },
+        )
+    return HttpResponse(status=204)
+
+
+@login_required
+def createBSLpage(request, gameID=0):
+    experienced = SF_hasRequiredExperience(request, "BSL", Game)
+    if request.method != "POST" and gameID == 0:
+        return render(request, "Lobby/createBSL.html", {"experienced": experienced})
+    elif request.method != "POST" and gameID != 0:
+        try:
+            currentGame = Game.objects.get(id=gameID, gameCode="BSL")
+        except Game.DoesNotExist:
+            raise Http404(gettext("Game does not exist")) from None
+        all_players = currentGame.players.exclude(player=request.user).select_related("player")
+        playerNames = [gp.player.username for gp in all_players if gp.player]
+        loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
+        messages.success(request, (gettext("Game creation for rematch")))
+        return render(
+            request,
+            "Lobby/createBSL.html",
+            {
+                "fillData": True,
+                "gameName": currentGame.presenter().getGameName(),
+                "gameDescription": currentGame.gameDescription,
+                "gamePace": currentGame.gamePace,
+                "playerNumber": currentGame.maxPlayers,
+                "playerNames": playerNames,
+                "kickoutDuration": currentGame.kickoutDuration,
+                "startingOptions": loadedStartingOptions,
+                "experienced": experienced,
+            },
+        )
+    return HttpResponse(status=204)
+
+
+@login_required
+def createESTpage(request, gameID=0):
+    experienced = SF_hasRequiredExperience(request, "EST", Game)
+    if request.method != "POST" and gameID == 0:
+        return render(request, "Lobby/createEST.html", {"experienced": experienced})
+    elif request.method != "POST" and gameID != 0:
+        try:
+            currentGame = Game.objects.get(id=gameID, gameCode="EST")
+        except Game.DoesNotExist:
+            raise Http404(gettext("Game does not exist")) from None
+        all_players = currentGame.players.exclude(player=request.user).select_related("player")
+        playerNames = [gp.player.username for gp in all_players if gp.player]
+        loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
+        messages.success(request, (gettext("Game creation for rematch")))
+        return render(
+            request,
+            "Lobby/createEST.html",
+            {
+                "fillData": True,
+                "gameName": currentGame.presenter().getGameName(),
+                "gameDescription": currentGame.gameDescription,
+                "gamePace": currentGame.gamePace,
+                "playerNumber": currentGame.maxPlayers,
+                "playerNames": playerNames,
+                "kickoutDuration": currentGame.kickoutDuration,
+                "startingOptions": loadedStartingOptions,
+                "experienced": experienced,
+            },
+        )
+    return HttpResponse(status=204)
+
+
+@login_required
 def createRNBpage(request, gameID=0):
     experienced = SF_hasRequiredExperience(request, "RNB", Game)
     # Get settings debug flag for RNB map rendering
@@ -3917,6 +4022,9 @@ GAME_BOX_IMAGES = {
     "IND": "IND/images/INDbox.jpg",
     "KFW": "KFW/images/KFWbox.jpg",
     "WEB": "WEB/images/WEBbox.jpg",
+    "HEX": "HEX/images/HEXbox.jpg",
+    "BSL": "BSL/images/BSLbox.jpg",
+    "EST": "EST/images/ESTbox.jpg",
     "RNB": "RNB/images/RNBbox.jpg",
     "URR": "URR/images/ur-box.jpg",
     "LBR": "LBR/images/box.jpg",

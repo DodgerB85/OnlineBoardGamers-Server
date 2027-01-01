@@ -1007,6 +1007,242 @@ class WEBpresenter(GamePresenter):
             self._sendStartGameNotification(request, playerListToNotify)
 
 
+class HEXpresenter(GamePresenter):
+    def startGame(self, request):
+        from Lobby.models import GamePlayer
+
+        import HEX.HEXconstants as rfHEX
+
+        self.gameObj.gameStatus = "ACTIVE"
+        self.gameObj.playerOrderSeed = random.randint(1000, 32767)
+        game_players = list(self.gameObj.players.exclude(is_kicked=True).select_related("player"))
+        options = json.loads(self.gameObj.startingOptions) if self.gameObj.startingOptions else []
+        setup = rfHEX.parse_starting_options(options)
+        creator_id = self.gameObj.creator_id
+        red_gp = None
+        if setup["red_choice"] == "creator":
+            red_gp = next((gp for gp in game_players if gp.player_id == creator_id), None)
+        elif setup["red_choice"] == "opponent":
+            red_gp = next((gp for gp in game_players if gp.player_id != creator_id), None)
+        if red_gp is None:
+            random.Random(self.gameObj.playerOrderSeed).shuffle(game_players)
+        else:
+            game_players = [red_gp] + [gp for gp in game_players if gp.pk != red_gp.pk]
+
+        for idx, gp in enumerate(game_players):
+            gp.seat_order = idx
+            gp.remainingTurnOrder = idx + 1
+            gp.is_current = idx == 0
+        GamePlayer.objects.bulk_update(game_players, ["seat_order", "is_current", "remainingTurnOrder"])
+        self.gameObj.serverCurrentPlayerNamesInTurnOrder = [gp.player.username for gp in game_players if gp.player]
+        self.gameObj.turn = 1
+        self.gameObj.phase = rfHEX.PHASE_PLAYING
+        self.gameObj.save()
+
+        if not self.gameObj.players.filter(player__username__in=rf.SHADOW_USERNAMES).exists():
+            playerListToNotify = [
+                gp.player.username
+                for gp in game_players
+                if gp.player and gp.player.username != request.user.username
+            ]
+            self._sendStartGameNotification(request, playerListToNotify)
+
+    def endGame(self, request, _winner=None, _finalPositions=None, _gameID=None, winnerSeats=None, finalPositionsSeats=None):
+        from django_q.tasks import async_task
+
+        self.clearGeneralDataOnGameEndWithoutSave()
+        winner_usernames = self.winnerNamesForSeats(
+            winnerSeats,
+            _winner if isinstance(_winner, (str, list, tuple)) else None,
+        )
+        self.markWinnerNames(winner_usernames)
+        self.gameObj.save()
+        self.markPlayersPendingFinish(request)
+
+        names_by_seat = self.getSeatNameMap()
+        ordered_seats = list(finalPositionsSeats or [])
+        if not ordered_seats and _finalPositions:
+            ordered_seats = [seat for group in _finalPositions for seat in group]
+        if not ordered_seats:
+            ordered_seats = list(names_by_seat.keys())
+        rows = []
+        for pos, seat in enumerate(ordered_seats):
+            username = names_by_seat.get(seat, "Unknown")
+            if not winner_usernames:
+                pos_text = "Draw"
+            elif len(winner_usernames) > 1:
+                pos_text = "Joint 1st - Congratulations!" if username in winner_usernames else f"{pos + 1}th"
+            else:
+                pos_text = "1st - Congratulations!" if username in winner_usernames else ("Runner Up" if pos == 1 else f"{pos + 1}th")
+            rows.append([username, pos_text, pos])
+
+        if not self.gameObj.players.filter(player__username__in=rf.SHADOW_USERNAMES).exists():
+            async_task(
+                "Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame",
+                "HEX",
+                rows,
+                _gameID or self.gameObj.id,
+                self.gameObj.gamePace,
+                self.getGameName(),
+                request.user.username,
+            )
+
+
+class BSLpresenter(GamePresenter):
+    def startGame(self, request):
+        from Lobby.models import GamePlayer
+
+        import BSL.BSLconstants as rfBSL
+        import BSL.codec as bsl_codec
+
+        self.gameObj.gameStatus = "ACTIVE"
+        self.gameObj.playerOrderSeed = random.randint(1000, 32767)
+        game_players = list(self.gameObj.players.exclude(is_kicked=True).select_related("player"))
+        random.Random(self.gameObj.playerOrderSeed).shuffle(game_players)
+
+        for idx, gp in enumerate(game_players):
+            gp.seat_order = idx
+            gp.remainingTurnOrder = idx + 1
+            gp.is_current = idx == 0
+        GamePlayer.objects.bulk_update(game_players, ["seat_order", "is_current", "remainingTurnOrder"])
+        self.gameObj.serverCurrentPlayerNamesInTurnOrder = [gp.player.username for gp in game_players if gp.player]
+        self.gameObj.turn = 1
+        self.gameObj.phase = rfBSL.PHASE_PLAYING
+        options = json.loads(self.gameObj.startingOptions) if self.gameObj.startingOptions else []
+        standard_deployment = rfBSL.uses_standard_deployment(options)
+        initial = bsl_codec.initial_data(
+            len(game_players),
+            standard_deployment,
+            random.Random(self.gameObj.playerOrderSeed),
+        )
+        self.gameObj.gameData = bsl_codec.encode(initial)
+        self.gameObj.save()
+
+        if not self.gameObj.players.filter(player__username__in=rf.SHADOW_USERNAMES).exists():
+            playerListToNotify = [
+                gp.player.username
+                for gp in game_players
+                if gp.player and gp.player.username != request.user.username
+            ]
+            self._sendStartGameNotification(request, playerListToNotify)
+
+    def endGame(self, request, _winner=None, _finalPositions=None, _gameID=None, winnerSeats=None, finalPositionsSeats=None):
+        from django_q.tasks import async_task
+
+        self.clearGeneralDataOnGameEndWithoutSave()
+        winner_usernames = self.winnerNamesForSeats(
+            winnerSeats,
+            _winner if isinstance(_winner, (str, list, tuple)) else None,
+        )
+        self.markWinnerNames(winner_usernames)
+        self.gameObj.save()
+        self.markPlayersPendingFinish(request)
+
+        names_by_seat = self.getSeatNameMap()
+        ordered_seats = list(finalPositionsSeats or [])
+        if not ordered_seats and _finalPositions:
+            ordered_seats = [seat for group in _finalPositions for seat in group]
+        if not ordered_seats:
+            ordered_seats = list(names_by_seat.keys())
+        rows = []
+        for pos, seat in enumerate(ordered_seats):
+            username = names_by_seat.get(seat, "Unknown")
+            if not winner_usernames:
+                pos_text = "Draw"
+            elif len(winner_usernames) > 1:
+                pos_text = "Joint 1st - Congratulations!" if username in winner_usernames else f"{pos + 1}th"
+            else:
+                pos_text = "1st - Congratulations!" if username in winner_usernames else ("Runner Up" if pos == 1 else f"{pos + 1}th")
+            rows.append([username, pos_text, pos])
+
+        if not self.gameObj.players.filter(player__username__in=rf.SHADOW_USERNAMES).exists():
+            async_task(
+                "Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame",
+                "BSL",
+                rows,
+                _gameID or self.gameObj.id,
+                self.gameObj.gamePace,
+                self.getGameName(),
+                request.user.username,
+            )
+
+
+class ESTpresenter(GamePresenter):
+    def startGame(self, request):
+        from Lobby.models import GamePlayer
+
+        import EST.ESTconstants as rfEST
+        import EST.codec as est_codec
+        import EST.setup as est_setup
+
+        self.gameObj.gameStatus = "ACTIVE"
+        self.gameObj.playerOrderSeed = random.randint(1000, 32767)
+        game_players = list(self.gameObj.players.exclude(is_kicked=True).select_related("player"))
+        random.Random(self.gameObj.playerOrderSeed).shuffle(game_players)
+
+        for idx, gp in enumerate(game_players):
+            gp.seat_order = idx
+            gp.remainingTurnOrder = idx + 1
+            gp.is_current = idx == 0
+        GamePlayer.objects.bulk_update(game_players, ["seat_order", "is_current", "remainingTurnOrder"])
+        self.gameObj.serverCurrentPlayerNamesInTurnOrder = [gp.player.username for gp in game_players if gp.player]
+        self.gameObj.turn = 1
+        self.gameObj.phase = rfEST.PHASE_PLAYING
+        state, bag = est_setup.initial_state(len(game_players), random.Random(self.gameObj.playerOrderSeed))
+        initial = [rfEST.EXPORT_VERSION, state, [], 1, json.loads(json.dumps(state))]
+        self.gameObj.gameData = est_codec.encode(initial)
+        self.gameObj.serverData = json.dumps(bag, separators=(",", ":"))
+        self.gameObj.save()
+
+        if not self.gameObj.players.filter(player__username__in=rf.SHADOW_USERNAMES).exists():
+            playerListToNotify = [
+                gp.player.username
+                for gp in game_players
+                if gp.player and gp.player.username != request.user.username
+            ]
+            self._sendStartGameNotification(request, playerListToNotify)
+
+    def endGame(self, request, _winner=None, _finalPositions=None, _gameID=None, winnerSeats=None, finalPositionsSeats=None):
+        from django_q.tasks import async_task
+
+        self.clearGeneralDataOnGameEndWithoutSave()
+        winner_usernames = self.winnerNamesForSeats(
+            winnerSeats,
+            _winner if isinstance(_winner, (str, list, tuple)) else None,
+        )
+        self.markWinnerNames(winner_usernames)
+        self.gameObj.save()
+        self.markPlayersPendingFinish(request)
+
+        names_by_seat = self.getSeatNameMap()
+        ordered_seats = list(finalPositionsSeats or [])
+        if not ordered_seats and _finalPositions:
+            ordered_seats = [seat for group in _finalPositions for seat in group]
+        if not ordered_seats:
+            ordered_seats = list(names_by_seat.keys())
+        rows = []
+        for pos, seat in enumerate(ordered_seats):
+            username = names_by_seat.get(seat, "Unknown")
+            if not winner_usernames:
+                pos_text = "Draw"
+            elif len(winner_usernames) > 1:
+                pos_text = "Joint 1st - Congratulations!" if username in winner_usernames else f"{pos + 1}th"
+            else:
+                pos_text = "1st - Congratulations!" if username in winner_usernames else ("Runner Up" if pos == 1 else f"{pos + 1}th")
+            rows.append([username, pos_text, pos])
+
+        if not self.gameObj.players.filter(player__username__in=rf.SHADOW_USERNAMES).exists():
+            async_task(
+                "Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame",
+                "EST",
+                rows,
+                _gameID or self.gameObj.id,
+                self.gameObj.gamePace,
+                self.getGameName(),
+                request.user.username,
+            )
+
+
 class AQYpresenter(GamePresenter):
     def endGame(self, request, _winner, _finalPositions, _gameID):
         from django_q.tasks import async_task

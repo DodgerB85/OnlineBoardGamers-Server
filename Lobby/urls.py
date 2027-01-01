@@ -122,6 +122,12 @@ urlpatterns = [
     ),
     path("createWEBpage/", views.createWEBpage, name="createWEBpage"),
     path("createWEBpage/<int:gameID>/", views.createWEBpage, name="createWEBpage"),
+    path("createHEXpage/", views.createHEXpage, name="createHEXpage"),
+    path("createHEXpage/<int:gameID>/", views.createHEXpage, name="createHEXpage"),
+    path("createBSLpage/", views.createBSLpage, name="createBSLpage"),
+    path("createBSLpage/<int:gameID>/", views.createBSLpage, name="createBSLpage"),
+    path("createESTpage/", views.createESTpage, name="createESTpage"),
+    path("createESTpage/<int:gameID>/", views.createESTpage, name="createESTpage"),
     path(
         "createWEBminiTournament/",
         views.createWEBminiTournament,

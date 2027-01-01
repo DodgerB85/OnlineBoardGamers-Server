@@ -34,6 +34,9 @@ from .presenters import (
     DDLpresenter,
     FCMpresenter,
     GamePresenter,
+    HEXpresenter,
+    BSLpresenter,
+    ESTpresenter,
     HLCpresenter,
     INDpresenter,
     KFWpresenter,
@@ -55,6 +58,9 @@ from .sharedFunctions.sharedRefs import (
     SR_getBUSstartingOptionsHTML,
     SR_getCNSstartingOptionsHTML,
     SR_getFCMstartingOptionsHTML,
+    SR_getHEXstartingOptionsHTML,
+    SR_getBSLstartingOptionsHTML,
+    SR_getESTstartingOptionsHTML,
     SR_getHLCstartingOptionsHTML,
     SR_getINDstartingOptionsHTML,
     SR_getKFWstartingOptionsHTML,
@@ -315,6 +321,12 @@ class Tournament(models.Model):
             startingOptionsHTML = SR_getCNSstartingOptionsHTML(json.loads(self.startingOptions) if self.startingOptions else [])
         if self.gameCode == "WEB":
             startingOptionsHTML = SR_getWEBstartingOptionsHTML(json.loads(self.startingOptions) if self.startingOptions else [])
+        if self.gameCode == "HEX":
+            startingOptionsHTML = SR_getHEXstartingOptionsHTML(json.loads(self.startingOptions) if self.startingOptions else [])
+        if self.gameCode == "BSL":
+            startingOptionsHTML = SR_getBSLstartingOptionsHTML(json.loads(self.startingOptions) if self.startingOptions else [])
+        if self.gameCode == "EST":
+            startingOptionsHTML = SR_getESTstartingOptionsHTML(json.loads(self.startingOptions) if self.startingOptions else [])
         if self.gameCode == "ROW":
             startingOptionsHTML = SR_getROWstartingOptionsHTML(json.loads(self.startingOptions) if self.startingOptions else [])
         if self.gameCode == "UND":
@@ -513,6 +525,9 @@ class Game(BaseGame):
     PRESENTER_MAP = {
         "CNS": CNSpresenter,
         "WEB": WEBpresenter,
+        "HEX": HEXpresenter,
+        "BSL": BSLpresenter,
+        "EST": ESTpresenter,
         "AQY": AQYpresenter,
         "TGZ": TGZpresenter,
         "IND": INDpresenter,

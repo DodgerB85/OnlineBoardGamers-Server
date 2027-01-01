@@ -252,6 +252,63 @@ def getGameStrings(game):
             "tournmentOpenSubject": gettext("Web - Tournament Open for Signup"),
             "MTinviteSubject": gettext("Web - Mini Tournament Invitation Received"),
         }
+    elif game == "HEX":
+        return {
+            "boxName": gettext("Hex"),
+            "finishedSubject": gettext("Your Hex game has finished"),
+            "yourTurnSubject": gettext("It is your turn in Hex"),
+            "clickHereToPlayText": gettext("Click here to play Hex"),
+            "bugReportSubject": gettext("Hex Bug Report"),
+            "inviteSubject": gettext("Hex - Invitation Received"),
+            "tournamentGameStartSubject": gettext("Hex - Tournament Game Started"),
+            "miniTournamentGameStartSubject": gettext("Hex - Mini Tournament Game Started"),
+            "tournamentWinSubject": gettext("Hex - Tournament Won!"),
+            "miniTournamentWinSubject": gettext("Hex - Mini Tournament Won!"),
+            "gameStartSubject": gettext("Your Hex game has started"),
+            "gameDeclineSubject": gettext("A player has declined your invitation for Hex"),
+            "lessThan2hoursSubject": gettext("Hex - Less than 2 hours to move"),
+            "turnExpiredSubject": gettext("Hex - Turn Expired"),
+            "tournmentOpenSubject": gettext("Hex - Tournament Open for Signup"),
+            "MTinviteSubject": gettext("Hex - Mini Tournament Invitation Received"),
+        }
+    elif game == "BSL":
+        return {
+            "boxName": gettext("Bridges of Shangri-La"),
+            "finishedSubject": gettext("Your Bridges of Shangri-La game has finished"),
+            "yourTurnSubject": gettext("It is your turn in Bridges of Shangri-La"),
+            "clickHereToPlayText": gettext("Click here to play Bridges of Shangri-La"),
+            "bugReportSubject": gettext("Bridges of Shangri-La Bug Report"),
+            "inviteSubject": gettext("Bridges of Shangri-La - Invitation Received"),
+            "tournamentGameStartSubject": gettext("Bridges of Shangri-La - Tournament Game Started"),
+            "miniTournamentGameStartSubject": gettext("Bridges of Shangri-La - Mini Tournament Game Started"),
+            "tournamentWinSubject": gettext("Bridges of Shangri-La - Tournament Won!"),
+            "miniTournamentWinSubject": gettext("Bridges of Shangri-La - Mini Tournament Won!"),
+            "gameStartSubject": gettext("Your Bridges of Shangri-La game has started"),
+            "gameDeclineSubject": gettext("A player has declined your invitation for Bridges of Shangri-La"),
+            "lessThan2hoursSubject": gettext("Bridges of Shangri-La - Less than 2 hours to move"),
+            "turnExpiredSubject": gettext("Bridges of Shangri-La - Turn Expired"),
+            "tournmentOpenSubject": gettext("Bridges of Shangri-La - Tournament Open for Signup"),
+            "MTinviteSubject": gettext("Bridges of Shangri-La - Mini Tournament Invitation Received"),
+        }
+    elif game == "EST":
+        return {
+            "boxName": gettext("The Estates"),
+            "finishedSubject": gettext("Your Estates game has finished"),
+            "yourTurnSubject": gettext("It is your turn in The Estates"),
+            "clickHereToPlayText": gettext("Click here to play The Estates"),
+            "bugReportSubject": gettext("The Estates Bug Report"),
+            "inviteSubject": gettext("The Estates - Invitation Received"),
+            "tournamentGameStartSubject": gettext("The Estates - Tournament Game Started"),
+            "miniTournamentGameStartSubject": gettext("The Estates - Mini Tournament Game Started"),
+            "tournamentWinSubject": gettext("The Estates - Tournament Won!"),
+            "miniTournamentWinSubject": gettext("The Estates - Mini Tournament Won!"),
+            "gameStartSubject": gettext("Your Estates game has started"),
+            "gameDeclineSubject": gettext("A player has declined your invitation for The Estates"),
+            "lessThan2hoursSubject": gettext("The Estates - Less than 2 hours to move"),
+            "turnExpiredSubject": gettext("The Estates - Turn Expired"),
+            "tournmentOpenSubject": gettext("The Estates - Tournament Open for Signup"),
+            "MTinviteSubject": gettext("The Estates - Mini Tournament Invitation Received"),
+        }
     elif game == "RNB":
         return {
             "boxName": gettext("Roads & Boats"),

@@ -161,7 +161,7 @@ test("history rows synthesize the welcome card and mark turn and game boundaries
 test("compact history rows derive timestamps and turns from deltas and actions", () => {
 	const pass = HISTORY_ACTION_CODES.pass;
 	const history = [
-		[HIST_START, -1, 0, 2],
+		[HIST_START, -1, 0],
 		[pass, 0, 10],
 		[pass, 0, 0],
 		[pass, 1, 20],

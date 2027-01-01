@@ -184,12 +184,7 @@ def encode_entry(entry, delta=0):
         return [code, seat, int(delta)]
     params = None
     if action == "start":
-        n = entry.get("n")
-        hands = entry.get("h")
-        if _number(n):
-            params = int(n)
-        elif isinstance(hands, list) and hands:
-            params = len(hands)
+        pass
     elif action in ("tile", "leader"):
         conflict = 1 if entry.get("x") == "war" else 2 if entry.get("x") == "revolt" else 0
         params = _pack_tile(entry.get("c"), int(entry.get("p", -1)), conflict)
@@ -284,8 +279,6 @@ def decode_entry(entry):
     row = {"s": seat, "a": action}
     if action == "start":
         row["s"] = -1
-        if isinstance(params, int) and not isinstance(params, bool):
-            row["n"] = params
     elif action == "over":
         row["s"] = -1
         reason = over_reason(entry)

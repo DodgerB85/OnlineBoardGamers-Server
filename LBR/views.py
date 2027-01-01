@@ -1,5 +1,6 @@
 import base64
 import gzip
+import hashlib
 import json
 import time
 from typing import TYPE_CHECKING, cast
@@ -330,6 +331,11 @@ def _processLBRturn(request):
     return apply_departure(request, currentGame, presenter, target_gp, action, final_position, voter, voter_gp, selected_seat)
 
 
+def action_id_digest(action_id):
+    """Short retry receipt: the action id is only ever compared for equality."""
+    return hashlib.sha256(action_id.encode("utf-8")).hexdigest()[:16]
+
+
 def state_actor(state):
     pending = state.get("pending")
     if isinstance(pending, dict) and isinstance(pending.get("seat"), int):
@@ -446,7 +452,7 @@ def perform_move(request, currentGame, jsonData, presenter, selected_seat=None):
         return JsonResponse({"error": gettext("You are not a player in this game")}, status=403)
 
     # A retry of a committed batch returns the committed position.
-    if state.get("lastActionID") == action_id:
+    if state.get("lastActionID") == action_id_digest(action_id):
         return move_response(request, currentGame, presenter, selected_seat)
 
     db_latest_update = currentGame.latestUpdate
@@ -492,7 +498,7 @@ def perform_ai_move(request, currentGame, jsonData, presenter):
 
     state = gameplay.ensure_state(currentGame)
     action_id = jsonData.get("actionID")
-    if isinstance(action_id, str) and state.get("lastActionID") == action_id:
+    if isinstance(action_id, str) and state.get("lastActionID") == action_id_digest(action_id):
         return move_response(request, currentGame, presenter, selected_seat)
 
     if str(jsonData.get("latestUpdate")) != str(currentGame.latestUpdate):
@@ -619,7 +625,7 @@ def commit_state(
     winner_seats=None,
 ):
     new_state = dict(new_state)
-    new_state["lastActionID"] = action_id
+    new_state["lastActionID"] = action_id_digest(action_id)
     finished = bool(new_state.get("gameOver"))
     if finished:
         standings = gameplay.final_standings(new_state, currentGame, winner_seats=winner_seats)

@@ -50,6 +50,9 @@ SR_GAMES_CODES_AND_NAMES_CHOICES = [
     ("IND", gettext_lazy("Indonesia")),
     ("KFW", gettext_lazy("Keyflower")),
     ("WEB", gettext_lazy("Web")),
+    ("HEX", gettext_lazy("Hex")),
+    ("BSL", gettext_lazy("Bridges of Shangri-La")),
+    ("EST", gettext_lazy("The Estates")),
     ("RNB", gettext_lazy("Roads & Boats")),
     ("URR", gettext_lazy("UR: 1830 BC")),
     ("DDL", gettext_lazy("Duck Dealer")),
@@ -541,6 +544,18 @@ def SR_currentTurnString(gameCode, turn, phase):
         return currentTurnString
 
     elif gameCode == "WEB":
+        currentTurnString = gettext("Turn") + " - " + str(turn)
+        return currentTurnString
+
+    elif gameCode == "HEX":
+        currentTurnString = gettext("Turn") + " - " + str(turn)
+        return currentTurnString
+
+    elif gameCode == "BSL":
+        currentTurnString = gettext("Turn") + " - " + str(turn)
+        return currentTurnString
+
+    elif gameCode == "EST":
         currentTurnString = gettext("Turn") + " - " + str(turn)
         return currentTurnString
 
@@ -1285,6 +1300,55 @@ def SR_getWEBstartingOptionsHTML(startingOptionsArr):
             startingOptionsHTML += "<img class ='startingOption' src='/static/Lobby/images/startingOptions/so_experiencedGame.svg' title='" + gettext("Experienced Game") + "'>"
 
     return startingOptionsHTML
+
+
+def SR_getHEXstartingOptionsHTML(startingOptionsArr):
+    import HEX.HEXconstants as rfHEX
+
+    if not startingOptionsArr:
+        return ""
+    setup = rfHEX.parse_starting_options(startingOptionsArr)
+    size = rfHEX.BOARD_SIZES[setup["size_index"]]
+    labels = [gettext("Board %(size)sx%(size)s") % {"size": size}]
+    labels.append(gettext("Pie rule on") if setup["swap_rule"] else gettext("Pie rule off"))
+    labels.append(gettext("Red: %(choice)s") % {"choice": gettext(setup["red_choice"].capitalize())})
+    html = ""
+    for label in labels:
+        html += f"<img class='startingOption' src='/static/HEX/images/so_hex.svg' alt='{escape(label)}' title='{escape(label)}'>"
+    if rf.SO_LEARNING_GAME in startingOptionsArr:
+        html += "<img class ='startingOption' src='/static/Lobby/images/startingOptions/so_learningGame.svg' title='" + gettext("Learning Game") + "'>"
+    if rf.SO_EXPERIENCED_GAME in startingOptionsArr:
+        html += "<img class ='startingOption' src='/static/Lobby/images/startingOptions/so_experiencedGame.svg' title='" + gettext("Experienced Game") + "'>"
+    return html
+
+
+def SR_getBSLstartingOptionsHTML(startingOptionsArr):
+    import BSL.BSLconstants as rfBSL
+
+    if not startingOptionsArr:
+        return ""
+    labels = []
+    if rfBSL.uses_standard_deployment(startingOptionsArr):
+        labels.append(gettext("Standard Deployment"))
+    html = ""
+    for label in labels:
+        html += f"<img class='startingOption' src='/static/BSL/images/so_bsl.svg' alt='{escape(label)}' title='{escape(label)}'>"
+    if rf.SO_LEARNING_GAME in startingOptionsArr:
+        html += "<img class ='startingOption' src='/static/Lobby/images/startingOptions/so_learningGame.svg' title='" + gettext("Learning Game") + "'>"
+    if rf.SO_EXPERIENCED_GAME in startingOptionsArr:
+        html += "<img class ='startingOption' src='/static/Lobby/images/startingOptions/so_experiencedGame.svg' title='" + gettext("Experienced Game") + "'>"
+    return html
+
+
+def SR_getESTstartingOptionsHTML(startingOptionsArr):
+    if not startingOptionsArr:
+        return ""
+    html = ""
+    if rf.SO_LEARNING_GAME in startingOptionsArr:
+        html += "<img class ='startingOption' src='/static/Lobby/images/startingOptions/so_learningGame.svg' title='" + gettext("Learning Game") + "'>"
+    if rf.SO_EXPERIENCED_GAME in startingOptionsArr:
+        html += "<img class ='startingOption' src='/static/Lobby/images/startingOptions/so_experiencedGame.svg' title='" + gettext("Experienced Game") + "'>"
+    return html
 
 
 def SR_getROWstartingOptionsHTML(startingOptionsArr):
