@@ -17,17 +17,22 @@ test("bug report form limits screenshots by count, type and size", () => {
 	const scope = effectScope();
 	try {
 		const state = scope.run(() => BugReportForm.setup(reactive({ gameCode: "FCM", gameId: 1, getGameData: () => "{}" }), { expose() {}, emit() {} }));
-		state.labels.value = { imageError: "Bad image." };
+		state.labels.value = { imageTooMany: "Too many.", imageBadType: "Bad type.", imageTooLarge: "Too large." };
 		const png = () => new File(["x"], "a.png", { type: "image/png" });
 		state.addImages([new File(["x"], "a.gif", { type: "image/gif" })]);
-		assert.equal(state.error.value, "Bad image.");
+		assert.equal(state.error.value, "Bad type.");
 		state.addImages([png(), png(), png()]);
 		assert.equal(state.error.value, "");
 		state.addImages([png()]);
 		assert.equal(state.images.value.length, 3);
-		assert.equal(state.error.value, "Bad image.");
+		assert.equal(state.error.value, "Too many.");
 		state.removeImage(0);
 		assert.equal(state.images.value.length, 2);
+		const huge = png();
+		Object.defineProperty(huge, "size", { value: 5 * 1024 * 1024 + 1 });
+		state.addImages([huge]);
+		assert.equal(state.images.value.length, 2);
+		assert.equal(state.error.value, "Too large.");
 	} finally {
 		scope.stop();
 	}

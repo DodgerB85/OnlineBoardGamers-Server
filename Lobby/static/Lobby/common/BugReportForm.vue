@@ -50,8 +50,16 @@ onMounted(async () => {
 
 function addImages(files) {
 	const incoming = [...files]
-	if (images.value.length + incoming.length > 3 || incoming.some(file => !["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
-		error.value = labels.value.imageError
+	if (images.value.length + incoming.length > 3) {
+		error.value = labels.value.imageTooMany
+		return
+	}
+	if (incoming.some(file => !["image/png", "image/jpeg", "image/webp"].includes(file.type))) {
+		error.value = labels.value.imageBadType
+		return
+	}
+	if (incoming.some(file => file.size > 5 * 1024 * 1024)) {
+		error.value = labels.value.imageTooLarge
 		return
 	}
 	error.value = ""
