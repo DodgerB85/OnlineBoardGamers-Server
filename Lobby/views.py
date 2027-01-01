@@ -111,10 +111,13 @@ from Lobby.sharedFunctions.sharedRefs import (
     SR_getAnyTournamentPlayersData,
     SR_getAnyTournamentRoundsData,
     SR_getAQYstartingOptionsHTML,
+    SR_getBSLstartingOptionsHTML,
     SR_getBUSstartingOptionsHTML,
     SR_getCNSstartingOptionsHTML,
+    SR_getESTstartingOptionsHTML,
     SR_getFCMstartingOptionsHTML,
     SR_getgodsVRoptionsHTML,
+    SR_getHEXstartingOptionsHTML,
     SR_getHLCstartingOptionsHTML,
     SR_getINDstartingOptionsHTML,
     SR_getKFWstartingOptionsHTML,
@@ -729,7 +732,7 @@ def newGamesPage(request):
 
 @login_required
 def newMiniTournaments(request):
-    return render(request, "Lobby/newMiniTournaments.html")
+    return render(request, "Lobby/newMiniTournaments.html", {"hidden_game_codes": hidden_game_codes(request.user)})
 
 
 @login_required
@@ -3017,6 +3020,33 @@ def createWEBpage(request, gameID=0):
     return HttpResponse(status=204)  # No Content
 
 
+def _practice_rematch_names(current_game, request, all_players, starting_options):
+    """Seat names for a rematch, keeping the practice game's shadow aliases."""
+    player_names = [gp.player.username for gp in all_players if gp.player]
+    if rf.SO_TRAINING_GAME not in starting_options:
+        return player_names
+    aliases = None
+    user_gp = current_game.players.select_related("player").filter(player=request.user).first()
+    if user_gp and user_gp.notes:
+        try:
+            parsed = json.loads(user_gp.notes)
+            if isinstance(parsed, list) and parsed:
+                aliases = [str(name) for name in parsed]
+        except (TypeError, ValueError):
+            aliases = None
+    if not aliases and current_game.gameData:
+        try:
+            payload = json.loads(safe_gzip_decompress(base64.b64decode(current_game.gameData)).decode("utf-8"))
+            display_names = payload[5] if isinstance(payload, list) and len(payload) > 5 and isinstance(payload[5], dict) else None
+            if display_names:
+                aliases = [str(display_names.get(name, name)) for name in player_names]
+        except Exception:
+            aliases = None
+    if not aliases:
+        return player_names
+    return [aliases[index] if index < len(aliases) else name for index, name in enumerate(player_names)]
+
+
 @login_required
 def createHEXpage(request, gameID=0):
     experienced = SF_hasRequiredExperience(request, "HEX", Game)
@@ -3027,9 +3057,9 @@ def createHEXpage(request, gameID=0):
             currentGame = Game.objects.get(id=gameID, gameCode="HEX")
         except Game.DoesNotExist:
             raise Http404(gettext("Game does not exist")) from None
-        all_players = currentGame.players.exclude(player=request.user).select_related("player")
-        playerNames = [gp.player.username for gp in all_players if gp.player]
+        all_players = currentGame.players.exclude(player=request.user).select_related("player").order_by("seat_order")
         loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
+        playerNames = _practice_rematch_names(currentGame, request, all_players, loadedStartingOptions)
         messages.success(request, (gettext("Game creation for rematch")))
         return render(
             request,
@@ -3059,9 +3089,9 @@ def createBSLpage(request, gameID=0):
             currentGame = Game.objects.get(id=gameID, gameCode="BSL")
         except Game.DoesNotExist:
             raise Http404(gettext("Game does not exist")) from None
-        all_players = currentGame.players.exclude(player=request.user).select_related("player")
-        playerNames = [gp.player.username for gp in all_players if gp.player]
+        all_players = currentGame.players.exclude(player=request.user).select_related("player").order_by("seat_order")
         loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
+        playerNames = _practice_rematch_names(currentGame, request, all_players, loadedStartingOptions)
         messages.success(request, (gettext("Game creation for rematch")))
         return render(
             request,
@@ -3091,9 +3121,9 @@ def createESTpage(request, gameID=0):
             currentGame = Game.objects.get(id=gameID, gameCode="EST")
         except Game.DoesNotExist:
             raise Http404(gettext("Game does not exist")) from None
-        all_players = currentGame.players.exclude(player=request.user).select_related("player")
-        playerNames = [gp.player.username for gp in all_players if gp.player]
+        all_players = currentGame.players.exclude(player=request.user).select_related("player").order_by("seat_order")
         loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
+        playerNames = _practice_rematch_names(currentGame, request, all_players, loadedStartingOptions)
         messages.success(request, (gettext("Game creation for rematch")))
         return render(
             request,
@@ -5156,6 +5186,10 @@ def create_game_copy(request):
         # PPF state is private and projected per seat; a copy cannot be remapped
         # from the client's view without exposing every hand.
         return JsonResponse({"error": gettext("PPF game copies are not available yet.")}, status=403)
+    if source_game.gameCode == "EST":
+        # EST's hidden roof bag lives in serverData, not gameData; dropping it
+        # leaves a practice copy that cannot draw roofs.
+        return JsonResponse({"error": gettext("EST game copies are not available yet.")}, status=403)
 
     data = jsonData.get("data")
     if source_game.gameCode == "LBR":
@@ -6012,6 +6046,12 @@ def MiniTournament(request, Mini_Tournament_id):
         startingOptionsHTML = SR_getROWstartingOptionsHTML(json.loads(Mini_Tournament.startingOptions) if Mini_Tournament.startingOptions else [])
     elif Mini_Tournament.gameCode == "NTR":
         startingOptionsHTML = SR_getNTRstartingOptionsHTML(json.loads(Mini_Tournament.startingOptions) if Mini_Tournament.startingOptions else [])
+    elif Mini_Tournament.gameCode == "HEX":
+        startingOptionsHTML = SR_getHEXstartingOptionsHTML(json.loads(Mini_Tournament.startingOptions) if Mini_Tournament.startingOptions else [])
+    elif Mini_Tournament.gameCode == "BSL":
+        startingOptionsHTML = SR_getBSLstartingOptionsHTML(json.loads(Mini_Tournament.startingOptions) if Mini_Tournament.startingOptions else [])
+    elif Mini_Tournament.gameCode == "EST":
+        startingOptionsHTML = SR_getESTstartingOptionsHTML(json.loads(Mini_Tournament.startingOptions) if Mini_Tournament.startingOptions else [])
 
     pointsValues = {}
     if Mini_Tournament.tournamentType == "PT":
@@ -6488,25 +6528,35 @@ def createAQYminiTournament(request):
 @login_required
 @rate_limit("createMT", 5, 3600, redirect_to="MiniTournaments")
 def createMiniTournamentWithStandardOptions(request, game_code="URR"):
+    configs = {
+        "URR": ("createURR.html", "3,4,5,6", 3, range(3, 7), gettext("UR: 1830 BC games need 3 to 6 players")),
+        "ROW": ("createROW.html", "2,3,4", 3, range(2, 5), gettext("Ranchers of the Old West games need 2 to 4 players")),
+        "HEX": ("createHEX.html", "2", 2, (2,), gettext("Hex is a two player game")),
+        "BSL": ("createBSL.html", "2,3,4", 3, range(2, 5), gettext("Bridges of Shangri-La is for 2 to 4 players")),
+        "EST": ("createEST.html", "2,3,4,5", 4, range(2, 6), gettext("The Estates is for 2 to 5 players")),
+    }
+    template, count_values, default_players, allowed_counts, error_message = configs[game_code]
     is_row = game_code == "ROW"
     create_url = f"create{game_code}miniTournament"
     if request.method != "POST":
         return render(
             request,
-            "Lobby/createROW.html" if is_row else "Lobby/createURR.html",
+            f"Lobby/{template}",
             {
                 "experienced": False,
                 "MT_Creation": True,
+                "mtPlayerCounts": count_values,
+                "mtDefaultPlayers": default_players,
             },
         )
 
     # Now it is a POST response
     try:
-        players_per_game = int(request.POST.get("playersPerGameMT", 3))
+        players_per_game = int(request.POST.get("playersPerGameMT", default_players))
     except ValueError:
         players_per_game = 0
-    if players_per_game not in (range(2, 5) if is_row else range(3, 7)):
-        messages.error(request, gettext("Ranchers of the Old West games need 2 to 4 players") if is_row else gettext("UR: 1830 BC games need 3 to 6 players"))
+    if players_per_game not in allowed_counts:
+        messages.error(request, error_message)
         return HttpResponseRedirect(reverse(create_url))
 
     startingOptions = []
@@ -7010,6 +7060,12 @@ def MainTournament(request, Main_Tournament_id):
         startingOptionsHTML = SR_getROWstartingOptionsHTML(json.loads(currentTournament.startingOptions) if currentTournament.startingOptions else [])
     elif currentTournament.gameCode == "LBR":
         startingOptionsHTML = SR_getLBRstartingOptionsHTML(json.loads(currentTournament.startingOptions) if currentTournament.startingOptions else [])
+    elif currentTournament.gameCode == "HEX":
+        startingOptionsHTML = SR_getHEXstartingOptionsHTML(json.loads(currentTournament.startingOptions) if currentTournament.startingOptions else [])
+    elif currentTournament.gameCode == "BSL":
+        startingOptionsHTML = SR_getBSLstartingOptionsHTML(json.loads(currentTournament.startingOptions) if currentTournament.startingOptions else [])
+    elif currentTournament.gameCode == "EST":
+        startingOptionsHTML = SR_getESTstartingOptionsHTML(json.loads(currentTournament.startingOptions) if currentTournament.startingOptions else [])
 
     pointsValues = {}
     if currentTournament.tournamentType == "PT":

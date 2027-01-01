@@ -14,13 +14,22 @@ from .modelProxies import (
     BUSgame,
     BUSMainTournament,
     BUSMiniTournament,
+    BSLgame,
+    BSLMainTournament,
+    BSLMiniTournament,
     CNSgame,
     CNSMainTournament,
     CNSMiniTournament,
     DDLgame,
+    ESTgame,
+    ESTMainTournament,
+    ESTMiniTournament,
     FCMgame,
     FCMMainTournament,
     FCMMiniTournament,
+    HEXgame,
+    HEXMainTournament,
+    HEXMiniTournament,
     HLCgame,
     HLCMainTournament,
     HLCMiniTournament,
@@ -922,6 +931,87 @@ class LBRMiniTournamentAdmin(TournamentAdmin):
 
     class Meta:
         app_label = "LBR"
+
+
+@admin.register(HEXMiniTournament)
+class HEXMiniTournamentAdmin(TournamentAdmin):
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="HEX", tournamentCategory="Mini")
+
+    class Meta:
+        app_label = "HEX"
+
+
+@admin.register(HEXMainTournament)
+class HEXMainTournamentAdmin(TournamentAdmin):
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="HEX", tournamentCategory="Main")
+
+    class Meta:
+        app_label = "HEX"
+
+
+@admin.register(BSLMiniTournament)
+class BSLMiniTournamentAdmin(TournamentAdmin):
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="BSL", tournamentCategory="Mini")
+
+    class Meta:
+        app_label = "BSL"
+
+
+@admin.register(BSLMainTournament)
+class BSLMainTournamentAdmin(TournamentAdmin):
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="BSL", tournamentCategory="Main")
+
+    class Meta:
+        app_label = "BSL"
+
+
+@admin.register(ESTMiniTournament)
+class ESTMiniTournamentAdmin(TournamentAdmin):
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="EST", tournamentCategory="Mini")
+
+    class Meta:
+        app_label = "EST"
+
+
+@admin.register(ESTMainTournament)
+class ESTMainTournamentAdmin(TournamentAdmin):
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="EST", tournamentCategory="Main")
+
+    class Meta:
+        app_label = "EST"
+
+
+@admin.register(HEXgame)
+class HEXgameAdmin(GameAdmin):
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="HEX")
+
+    class Meta:
+        app_label = "HEX"
+
+
+@admin.register(BSLgame)
+class BSLgameAdmin(GameAdmin):
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="BSL")
+
+    class Meta:
+        app_label = "BSL"
+
+
+@admin.register(ESTgame)
+class ESTgameAdmin(GameAdmin):
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="EST")
+
+    class Meta:
+        app_label = "EST"
 
 
 ################### END Register Tournament objects to specific app

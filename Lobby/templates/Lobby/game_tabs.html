@@ -79,3 +79,18 @@
   <img src="{% static 'DDL/images/ddl_icon.svg' %}" alt="{% translate 'Duck Dealer' %}" title="{% translate 'Duck Dealer' %}" class="statsIMG" width="36" height="36">
 </button>
 {% endif %}
+{% if "HEX" not in hidden_game_codes %}
+<button class="tab tablinks" id="HEX">
+  <img src="{% static 'HEX/images/hex_icon.svg' %}" alt="{% translate 'Hex' %}" title="{% translate 'Hex' %}" class="statsIMG" width="36" height="36">
+</button>
+{% endif %}
+{% if "BSL" not in hidden_game_codes %}
+<button class="tab tablinks" id="BSL">
+  <img src="{% static 'BSL/images/bsl_icon.svg' %}" alt="{% translate 'Bridges of Shangri-La' %}" title="{% translate 'Bridges of Shangri-La' %}" class="statsIMG" width="36" height="36">
+</button>
+{% endif %}
+{% if "EST" not in hidden_game_codes %}
+<button class="tab tablinks" id="EST">
+  <img src="{% static 'EST/images/est_icon.svg' %}" alt="{% translate 'The Estates' %}" title="{% translate 'The Estates' %}" class="statsIMG" width="36" height="36">
+</button>
+{% endif %}

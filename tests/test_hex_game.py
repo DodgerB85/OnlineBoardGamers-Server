@@ -309,6 +309,21 @@ class HexGameFlowTests(TestCase):
         self.assertEqual(saved[2][-1][0], rfHEX.HIST_LEAVE)
         self.assertTrue(any(call.args and call.args[0].endswith("SN_M_sendEndGameNotificationAnyGame") for call in async_task.call_args_list))
 
+    def test_save_resets_kickout_state_and_returns_flexi_bank(self):
+        self._create()
+        game = self._start(Game.objects.get(gameCode="HEX"))
+        old = codec.initial_data_from_options(json.loads(game.startingOptions))
+        new = make_move(old, 0, cell=0)
+        game.latestUpdate = str((int(time.time()) - 5 * 24 * 60 * 60) * 1000)
+        game.save(update_fields=["latestUpdate"])
+        response = self._turn_request(game, self.client, new)
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        for field in ("secondsToNextKickout", "kickoutRequired", "KickoutFlexiDataArray", "kickoutVotesData", "kickoutVoteThreshold"):
+            self.assertIn(field, body)
+        self.assertEqual(body["kickoutRequired"], 0)
+        self.assertTrue(any(entry[0] == "creator" and entry[1] > 0 for entry in body["KickoutFlexiDataArray"]))
+
     def test_kickout_finishes_game_for_the_other_player(self):
         self._create(kickoutDuration="10")
         game = self._start(Game.objects.get(gameCode="HEX"))

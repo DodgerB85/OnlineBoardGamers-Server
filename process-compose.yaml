@@ -43,6 +43,18 @@ processes:
     command: "npm run dev"
     working_dir: "RNB/vueRNB"
 
+  hex:
+    command: "npm run dev"
+    working_dir: "HEX/vueHEX"
+
+  bsl:
+    command: "npm run dev"
+    working_dir: "BSL/vueBSL"
+
+  est:
+    command: "npm run dev"
+    working_dir: "EST/vueEST"
+
   ntr:
     command: "npm run dev"
     working_dir: "NTR/vueNTR"

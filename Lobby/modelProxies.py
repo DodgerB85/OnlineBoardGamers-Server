@@ -437,6 +437,99 @@ class NTRgame(Game):
         verbose_name_plural = "NTR_Games"
 
 
+# HEX
+class HEXgame(Game):
+    class Meta(Game.Meta):
+        proxy = True
+        app_label = "HEX"
+        verbose_name = "HEX_Game"
+        verbose_name_plural = "HEX_Games"
+
+
+class HEXMainTournament(Tournament):
+    class Meta:
+        proxy = True
+        app_label = "HEX"
+        verbose_name = "HEX Main Tournament"
+        verbose_name_plural = "HEX Main Tournaments"
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="HEX", tournamentCategory="Main")
+
+
+class HEXMiniTournament(Tournament):
+    class Meta:
+        proxy = True
+        app_label = "HEX"
+        verbose_name = "HEX Mini Tournament"
+        verbose_name_plural = "HEX Mini Tournaments"
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="HEX", tournamentCategory="Mini")
+
+
+# BSL
+class BSLgame(Game):
+    class Meta(Game.Meta):
+        proxy = True
+        app_label = "BSL"
+        verbose_name = "BSL_Game"
+        verbose_name_plural = "BSL_Games"
+
+
+class BSLMainTournament(Tournament):
+    class Meta:
+        proxy = True
+        app_label = "BSL"
+        verbose_name = "BSL Main Tournament"
+        verbose_name_plural = "BSL Main Tournaments"
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="BSL", tournamentCategory="Main")
+
+
+class BSLMiniTournament(Tournament):
+    class Meta:
+        proxy = True
+        app_label = "BSL"
+        verbose_name = "BSL Mini Tournament"
+        verbose_name_plural = "BSL Mini Tournaments"
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="BSL", tournamentCategory="Mini")
+
+
+# EST
+class ESTgame(Game):
+    class Meta(Game.Meta):
+        proxy = True
+        app_label = "EST"
+        verbose_name = "EST_Game"
+        verbose_name_plural = "EST_Games"
+
+
+class ESTMainTournament(Tournament):
+    class Meta:
+        proxy = True
+        app_label = "EST"
+        verbose_name = "EST Main Tournament"
+        verbose_name_plural = "EST Main Tournaments"
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="EST", tournamentCategory="Main")
+
+
+class ESTMiniTournament(Tournament):
+    class Meta:
+        proxy = True
+        app_label = "EST"
+        verbose_name = "EST Mini Tournament"
+        verbose_name_plural = "EST Mini Tournaments"
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="EST", tournamentCategory="Mini")
+
+
 ################### Games that need attention
 
 

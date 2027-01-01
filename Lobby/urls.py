@@ -128,6 +128,9 @@ urlpatterns = [
     path("createBSLpage/<int:gameID>/", views.createBSLpage, name="createBSLpage"),
     path("createESTpage/", views.createESTpage, name="createESTpage"),
     path("createESTpage/<int:gameID>/", views.createESTpage, name="createESTpage"),
+    path("createHEXminiTournament/", views.createMiniTournamentWithStandardOptions, {"game_code": "HEX"}, name="createHEXminiTournament"),
+    path("createBSLminiTournament/", views.createMiniTournamentWithStandardOptions, {"game_code": "BSL"}, name="createBSLminiTournament"),
+    path("createESTminiTournament/", views.createMiniTournamentWithStandardOptions, {"game_code": "EST"}, name="createESTminiTournament"),
     path(
         "createWEBminiTournament/",
         views.createWEBminiTournament,

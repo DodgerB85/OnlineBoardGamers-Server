@@ -104,6 +104,18 @@ Focused Vitest runs from `DDL/vueDDL/`:
 - `npm test -- src/components/DDLcontrols.test.js src/components/MapArea.test.js`: action controls, quantities, resignation confirmation and map interaction.
 - `npm test -- src/js/DDLrules.test.js src/js/DDLmap.test.js`: setup, finite energy, movement, construction, trading, scoring and the printed road graph.
 
+## HEX, BSL and EST checks
+
+Backend coverage lives in `tests/test_hex_game.py`, `tests/test_bsl_game.py` and
+`tests/test_est_game.py` (rules transitions, compact codecs, saves, rewinds,
+resign/kickout and flexi-time responses). `tests/test_alpha_games_site.py`
+covers practice rematch aliases, mini-tournament creation/start and EST hidden
+data headers/copy rejection.
+
+Run `npm test` from `HEX/vueHEX`, `BSL/vueBSL` or `EST/vueEST` for the Node rule
+suites plus `src/js/*live.test.js`: socket live updates, kickout flexi/vote
+helpers, chat delta timestamps and BG Stats URLs.
+
 ## RNB frontend tests
 
 Run `npm test` from `RNB/vueRNB/`. It runs both suites:

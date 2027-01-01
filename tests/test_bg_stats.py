@@ -28,6 +28,9 @@ GAME_TEMPLATES = [
     "LBR/templates/LBR/showLBRgame.html",
     "PPF/templates/PPF/showPPFgame.html",
     "JCS/templates/JCS/showJCSgame.html",
+    "HEX/templates/HEX/showHEXgame.html",
+    "BSL/templates/BSL/showBSLgame.html",
+    "EST/templates/EST/showESTgame.html",
 ]
 
 GAME_BG_STATS_COMPONENTS = [
@@ -47,6 +50,9 @@ GAME_BG_STATS_COMPONENTS = [
     "TGZ/vueTGZ/src/components/ActionArea.vue",
     "URR/vueURR/src/components/GameActions.vue",
     "WEB/vueWEB/src/components/ActionArea.vue",
+    "HEX/vueHEX/src/components/GameOverPanel.vue",
+    "BSL/vueBSL/src/components/GameOverPanel.vue",
+    "EST/vueEST/src/components/GameOverPanel.vue",
 ]
 
 # The matching labels live in each game's English locale (PPF/HLC use gettext directly).
@@ -64,6 +70,9 @@ GAME_BG_STATS_LOCALE_FILES = [
     "TGZ/vueTGZ/src/locales/en.js",
     "URR/vueURR/src/locales/en.js",
     "WEB/vueWEB/src/locales/en.js",
+    "HEX/vueHEX/src/locales/en.js",
+    "BSL/vueBSL/src/locales/en.js",
+    "EST/vueEST/src/locales/en.js",
 ]
 
 PROFILE_POST = {
