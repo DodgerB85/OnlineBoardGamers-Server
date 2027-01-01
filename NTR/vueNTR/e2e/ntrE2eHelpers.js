@@ -69,6 +69,59 @@ export function initData(overrides = {}) {
   }
 }
 
+// Build a saved position with one French and two Allied units facing each other, through the browser's own Vite modules.
+export async function buildBattleGameData(page, teamRules = 'shared') {
+  await page.route('**/static/fixture.html', (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: '<!DOCTYPE html><html><body></body></html>' })
+  )
+  await page.goto(`${BASE_URL}fixture.html`)
+  return page.evaluate(async (rules) => {
+    const engine = await import('/static/js/engine/index.js')
+    const harness = await import('/static/js/engine/harness.js')
+    const save = await import('/static/js/NTRsave.js')
+    const { suggestedDeployment } = await import('/static/js/engine/suggestedDeployment.js')
+    const { ActionType, Game, Side } = engine
+    const teamSize = rules === 'full' ? 2 : 1
+    let state = engine.createGame({ scenario: 'December2', playerIds: ['0', '1'], seed: 7, teamSize, teamRules: rules })
+    const actions = []
+    const play = (action) => {
+      actions.push(action)
+      state = engine.applyAction(state, action)
+    }
+    play({
+      type: ActionType.DeployArmy,
+      playerId: '0',
+      ...(teamSize > 1 ? { seat: 0 } : {}),
+      deployment: suggestedDeployment(new Game(state), Side.Allied),
+    })
+    play({
+      type: ActionType.DeployArmy,
+      playerId: '1',
+      ...(teamSize > 1 ? { seat: 2 } : {}),
+      deployment: suggestedDeployment(new Game(state), Side.French),
+    })
+    if (teamSize > 1) {
+      play({ type: ActionType.EndTurn, playerId: '0', seat: 0 })
+      play({ type: ActionType.EndTurn, playerId: '0', seat: 1 })
+    } else {
+      play({ type: ActionType.EndTurn, playerId: '0' })
+    }
+    const target = {
+      arrange(edit) {
+        const hydrated = new Game(state)
+        edit(hydrated)
+        state = hydrated.dehydrate()
+      },
+    }
+    harness.arrangeBattlefield(target, [
+      { id: 'F-unit', side: Side.French, face: harness.infantry(3), locale: 95, commanderId: 'davout' },
+      { id: 'A-unit', side: Side.Allied, face: harness.infantry(3), locale: 108, commanderId: 'langeron' },
+      { id: 'A-idle', side: Side.Allied, face: harness.infantry(1), locale: 108, commanderId: 'langeron' },
+    ])
+    return save.exportSave(state, actions)
+  }, teamRules)
+}
+
 export async function openGame(page, overrides = {}) {
   const saves = []
   const data = initData(overrides)

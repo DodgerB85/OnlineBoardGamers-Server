@@ -5,7 +5,7 @@ import { waitOffMap } from './engine/reinforcements.js'
 import { BATTLE_FROM, BATTLE_INTO } from './engine/battles.js'
 import { AUSTERLITZ } from './engine/austerlitz.js'
 import { suggestedDeployment } from './engine/suggestedDeployment.js'
-import { initialDraft, deploymentOf, moveTargets, threatTargets, previewAction, emptySelection, stepKey, errorText, defaultRetreat, retreatFacts, withRetreatDestination, attackerGroups, attackCommand, CommandKind, combatReport, reportLines, routeLabel, detachmentLocales, draftPieces, localeName, setupFacts } from './NTRui.js'
+import { initialDraft, deploymentOf, moveTargets, threatTargets, previewAction, emptySelection, stepKey, errorText, defaultRetreat, retreatFacts, retreatSummary, withRetreatDestination, attackerGroups, attackCommand, CommandKind, combatReport, reportLines, routeLabel, detachmentLocales, draftPieces, localeName, setupFacts } from './NTRui.js'
 
 function started(scenario = 'December2') {
   let state = createGame({ scenario, playerIds: ['0', '1'], seed: 7 })
@@ -64,7 +64,13 @@ describe('NTR ui derivations', () => {
     game.act(ActionType.ThreatenAttack, french, { approach: AUSTERLITZ.approachBetween(BATTLE_FROM, BATTLE_INTO).id })
     const plan = defaultRetreat(game.state)
     expect(retreatFacts(game.state).walkers).toEqual(['A-inf', 'A-cav'])
-    expect(previewAction(game.state, { type: ActionType.Retreat, playerId: allied, ...plan }).ok).toBe(true)
+    const preview = previewAction(game.state, { type: ActionType.Retreat, playerId: allied, ...plan })
+    expect(preview.ok).toBe(true)
+    expect(preview.losses.length).toBeGreaterThan(0)
+    expect(preview.losses.every((loss) => loss.steps > 0)).toBe(true)
+    const summary = retreatSummary(game.state, plan)
+    expect(summary.rows.map((row) => row.id)).toEqual(['A-inf', 'A-cav'])
+    expect(summary.steps).toBe(preview.losses.reduce((sum, loss) => sum + loss.steps, 0))
     game.act(ActionType.Retreat, allied, plan)
     expect(game.state.machineState).toBe(MachineState.Occupying)
     const [group] = attackerGroups(game.state, true)
@@ -72,6 +78,43 @@ describe('NTR ui derivations', () => {
     expect(command.orders).toBeDefined()
     expect(previewAction(game.state, { type: ActionType.Occupy, playerId: french, orders: command.orders }).ok).toBe(true)
   })
+})
+
+it('breaks a retreat down by piece, including artillery destroyed and units left with no destination', () => {
+  const game = frenchTurn([
+    { id: 'F-inf', side: Side.French, face: infantry(3), locale: BATTLE_FROM },
+    { id: 'A-inf', side: Side.Allied, face: infantry(2), locale: BATTLE_INTO, commanderId: 'langeron' },
+    { id: 'A-art', side: Side.Allied, face: artillery(), locale: BATTLE_INTO, commanderId: 'langeron' },
+    { id: 'A-lost', side: Side.Allied, face: cavalry(2), locale: BATTLE_INTO, commanderId: 'langeron' },
+  ])
+  const allied = game.playerOf(Side.Allied)
+  game.act(ActionType.ThreatenAttack, game.playerOf(Side.French), {
+    approach: AUSTERLITZ.approachBetween(BATTLE_FROM, BATTLE_INTO).id,
+  })
+  const base = defaultRetreat(game.state)
+  expect(previewAction(game.state, { type: ActionType.Retreat, playerId: allied, ...base }).ok).toBe(true)
+  const plan = { ...base, destinations: { ...base.destinations } }
+  delete plan.destinations['A-lost']
+  const summary = retreatSummary(game.state, plan)
+  expect(summary.rows.find((row) => row.id === 'A-art')).toEqual({
+    id: 'A-art',
+    steps: 1,
+    destination: undefined,
+    destroyed: true,
+  })
+  expect(summary.rows.find((row) => row.id === 'A-lost')).toEqual({
+    id: 'A-lost',
+    steps: 2,
+    destination: undefined,
+    destroyed: false,
+  })
+  expect(summary.rows.find((row) => row.id === 'A-inf')).toEqual({
+    id: 'A-inf',
+    steps: plan.losses['A-inf'] ?? 0,
+    destination: plan.destinations['A-inf'],
+    destroyed: false,
+  })
+  expect(summary.steps).toBe((plan.losses['A-inf'] ?? 0) + 3)
 })
 
 it('sets a retreat destination only to a locale that has room', () => {

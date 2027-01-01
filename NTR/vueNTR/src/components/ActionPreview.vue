@@ -48,6 +48,13 @@ const sidePlayer = (playerId) => {
         {{ t('attack.finalResult', { result: preview.finalResult }) }}
         <span v-if="preview.attackerWon !== undefined"> — {{ t(preview.attackerWon ? 'attack.attackerWins' : 'attack.defenderWins') }}</span>
       </div>
+      <div v-if="preview.losses?.length" class="losses">
+        <div class="lossTitle">{{ t('attack.lossBreakdown') }}</div>
+        <div v-for="(loss, i) in preview.losses" :key="'loss' + i" class="lossLine">
+          <span>{{ faceGlyph(loss.face) }}</span>
+          <b>−{{ loss.steps }}</b>
+        </div>
+      </div>
     </template>
   </div>
 </template>
@@ -64,4 +71,7 @@ const sidePlayer = (playerId) => {
 .accountName { flex: 1; }
 .accountFaces { color: #5b533f; font-family: monospace; font-size: 0.8rem; }
 .accountValue { min-width: 2em; text-align: right; font-variant-numeric: tabular-nums; }
+.losses { margin: 4px 0; padding: 4px 6px; border: 1px solid #e0c5c1; border-radius: 4px; background: rgba(255, 255, 255, .55); }
+.lossTitle { margin-bottom: 2px; font-weight: bold; color: #7a2c22; }
+.lossLine { display: flex; align-items: baseline; gap: 6px; }
 </style>
