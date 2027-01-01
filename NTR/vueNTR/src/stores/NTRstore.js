@@ -46,6 +46,7 @@ export const useModelStore = defineStore('model', () => {
     isSendingChat: false,
     isSavingNotes: false,
     mapView: { x: 0, y: 0, scale: 1 },
+    mapAids: { orientation: 'north', localeNumbers: false, capacities: false, approachBars: false, hideUnits: false, turnMoves: false },
     generatingReplay: false,
     replayProgress: 0,
     replayAtBottom: false,
@@ -67,12 +68,13 @@ export const useModelStore = defineStore('model', () => {
   const notes = ref('')
 
   const replayIndex = ref(-1)
-  const historyHighlights = reactive({ unitIds: [], commanderIds: [], locales: [], approaches: [] })
+  const historyHighlights = reactive({ unitIds: [], commanderIds: [], locales: [], approaches: [], moves: [] })
   function clearHistoryHighlights() {
     historyHighlights.unitIds.splice(0)
     historyHighlights.commanderIds.splice(0)
     historyHighlights.locales.splice(0)
     historyHighlights.approaches.splice(0)
+    historyHighlights.moves.splice(0)
   }
 
   // Shared by the map and the panel: the pieces picked to move (kind Corps/Detach/Unit) and the approach to threaten.
@@ -95,6 +97,7 @@ export const useModelStore = defineStore('model', () => {
   const viewState = computed(() => replayState.value ?? engineState.value)
   const activeSeats = computed(() => (engineState.value ? handoffSeats(engineState.value) : []))
   const turn = computed(() => Math.max(1, engineState.value?.rounds.count ?? 1))
+  const isPregame = computed(() => [MachineState.Bidding, MachineState.ChoosingSide].includes(engineState.value?.machineState))
   const isGameOver = computed(() => finishedGame.value || engineState.value?.machineState === MachineState.EndOfGame)
   // The server's phase column: the side whose turn it is (not who must answer an attack inside that turn).
   const phase = computed(() => {
@@ -167,7 +170,7 @@ export const useModelStore = defineStore('model', () => {
     historyHighlights, clearHistoryHighlights,
     selection, inspected, draft, victory, winnerSeats, displayNames, gameMessages,
     // Computed
-    viewState, activeSeats, turn, phase, isAlliedTurn, isGameOver, canResign, myMove, viewerSeat, viewerId, board, history,
+    viewState, activeSeats, turn, phase, isPregame, isAlliedTurn, isGameOver, canResign, myMove, viewerSeat, viewerId, board, history,
     // Actions
     setPlayers,
   }

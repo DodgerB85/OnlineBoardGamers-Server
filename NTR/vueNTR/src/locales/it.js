@@ -2,6 +2,7 @@
 export const it = {
   common: { yes: 'Sì', cancel: 'Annulla' },
   history: {
+    pregameHeader: 'Prepartita', setupHeader: 'Schieramento', turnHeader: 'Turno {number}',
     welcome: 'Benvenuto in Napoleon\'s Triumph',
     finalScore: 'Punteggio finale', empty: 'Nessuno storico', actions: { ChooseSide: 'ha scelto uno schieramento', PlaceBid: 'ha fatto un’offerta', PassBid: 'ha passato l’offerta', DeployArmy: 'ha schierato l\'esercito', Move: 'ha mosso', Attach: 'ha assegnato un\'unità a un comandante', ThreatenAttack: 'ha minacciato un attacco', DeclareDefense: 'ha scelto di difendere', DeclareFeint: 'ha dichiarato una finta', PressAttack: 'ha proseguito l\'attacco', LeadDefense: 'ha indicato i difensori in prima linea', DeclareAttack: 'ha dichiarato un attacco', CounterAttack: 'ha contrattaccato', AssignLosses: 'ha assegnato le perdite', Regroup: 'si è riorganizzato', Advance: 'è avanzato', Retreat: 'si è ritirato', Occupy: 'ha occupato la zona', EndTurn: 'ha terminato il turno', AcknowledgeReveal: 'ha preso atto della cavalleria rivelata', StayInReserve: 'è rimasto in riserva' } , report: {
     leadersLabel: 'In testa',
@@ -12,10 +13,10 @@ export const it = {
     acting: 'Di turno', you: ' (Tu)', missing: ' (Assente)', kicked: ' (Espulso)', alliedMorale: 'Morale alleati', frenchMorale: 'Morale francesi', choosingSides: 'Scelta degli schieramenti' },
   action: { undo: 'Annulla', reset: 'Ripristina', endTurn: 'Termina turno', suggestedDeployment: 'Usa lo schieramento suggerito', confirmPass: 'Passare turno? Termina la tua fase.', alliedTurn: 'Turno alleati', frenchTurn: 'Turno francesi', waiting: 'In attesa avversario...', gameOver: 'Fine partita' },
   map: {
-    legendBlock: 'Blocca l\'accesso', strength: 'Forza {n}', moveHere: 'Muovi qui', blockHere: 'Blocca questo accesso', threatHere: 'Minaccia un attacco qui', retreatHere: 'Ritirati qui', moved: 'Mossa in questo turno', seen: 'Vista dal nemico', fixed: 'Fissa', legendMove: 'Mossa', legendRoad: 'Marcia su strada', legendThreat: 'Minaccia', locale: 'Zona', capacity: 'Capacità', resetView: 'Ripristina vista', allied: 'Alleati', french: 'Francesi', objective: 'Obiettivo', fogged: 'Nebbia di guerra' },
+    legendBlock: 'Blocca l\'accesso', strength: 'Forza {n}', moveHere: 'Muovi qui', blockHere: 'Blocca questo accesso', threatHere: 'Minaccia un attacco qui', retreatHere: 'Ritirati qui', moved: 'Mossa in questo turno', seen: 'Vista dal nemico', fixed: 'Fissa', legendMove: 'Mossa', legendRoad: 'Marcia su strada', legendThreat: 'Minaccia', locale: 'Zona', capacity: 'Capacità', orientation: 'Orientamento mappa', north: 'Nord', viewAllies: 'Alleati', viewFrench: 'Francesi', turnMoves: 'Mosse di questo turno', tools: 'Mappa', localeNumbers: 'Numeri delle zone', capacities: 'Capacità', approachBars: 'Accessi', hideUnits: 'Nascondi unità', resetView: 'Ripristina vista', allied: 'Alleati', french: 'Francesi', objective: 'Obiettivo', fogged: 'Nebbia di guerra' },
   units: { UNKNOWN: 'Blocco sconosciuto', COMMANDER: 'Comandante', INFANTRY: 'Fanteria', GUARD_INFANTRY: 'Fanteria guardie', CAVALRY: 'Cavalleria', ARTILLERY: 'Artiglieria' },
   approach: { wide: 'Largo', narrow: 'Stretto' },
-  phases: { alliedTurn: 'Turno alleati', frenchTurn: 'Turno francesi', gameOver: 'Fine partita' },
+  phases: { pregame: 'Prepartita', alliedTurn: 'Turno alleati', frenchTurn: 'Turno francesi', gameOver: 'Fine partita' },
   victory: {
     winnerBadge: 'Vincitore', winner: 'Vince {name}', Decisive: 'Vittoria decisiva', Marginal: 'Vittoria marginale', resignation: 'Abbandono' },
   pregame: { bidHint: 'Offri un numero intero da {min} a {max}.', highBid: 'Offerta più alta', noBid: 'nessuna offerta', waitingBid: '{name} sta offrendo.', bid: 'Offri', pass: 'Passa', wonAuction: '{name} ha vinto l’asta con {bid} e ora sceglie uno schieramento.', chooseHint: '{name} sceglie uno schieramento.', waitingChoose: 'Attendi che {name} scelga uno schieramento.', commandSide: 'Comanda: {side} — morale iniziale {morale}', bidApplies: 'L’offerta vincente di {bid} viene sottratta all’esercito scelto.' },

@@ -4,7 +4,8 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { t } from '../i18n'
 import * as view from '../js/NTRview'
 import * as controller from '../js/NTRcontroller'
-import { BOARD_SIZE, LOCALES, approachLine, approachSpec } from '../js/NTRmap'
+import { currentTurnMoves } from '../js/NTRreplay'
+import { ALL_APPROACHES, BOARD_SIZE, LOCALES, ORIENTATIONS, approachLine, approachSpec, orientationView } from '../js/NTRmap'
 import { orderPieces, groupGeometry, placeGroups, blockLayout, printedNear, inside, BAR_W, BAR_H, PITCH } from '../js/NTRboardLayout'
 import printed from '../js/NTRprinted.json'
 import { commanderDefinition } from '../js/engine/pieces.js'
@@ -12,7 +13,7 @@ import { AUSTERLITZ } from '../js/engine/austerlitz.js'
 import { MachineState } from '../js/engine/index.js'
 import {
   moveTargets, threatTargets, setupFacts, commandersOf, sideOfSetup, localeName, approachName, draftPieces,
-  attackerGroups, defenseChoices, defenseLeaderCandidates, counterCandidates, retreatFacts as retreatFactsOf,
+  attackerGroups, defenseChoices, defenseLeaderCandidates, counterCandidates, retreatFacts as retreatFactsOf, sideKey, sideOfPlayer,
 } from '../js/NTRui'
 
 const store = useModelStore()
@@ -33,6 +34,25 @@ const retreatFacts = computed(() => (retreating.value && store.draft.plan ? retr
 const retreatLocales = computed(() => Object.fromEntries((retreatFacts.value?.room ?? []).filter((room) => room.free > 0).map((room) => [String(room.locale), room])))
 const retreatUnit = computed(() => (retreating.value ? store.draft.retreatUnit ?? null : null))
 const retreatChosen = computed(() => (retreatUnit.value !== null ? String(store.draft.plan?.destinations?.[retreatUnit.value] ?? '') : ''))
+const mapAids = computed(() => store.viewSettings.mapAids)
+const showLocaleNumbers = computed(() => mapAids.value.localeNumbers)
+const showCapacities = computed(() => mapAids.value.capacities)
+const showApproachBars = computed(() => mapAids.value.approachBars)
+const showTurnMoves = computed(() => mapAids.value.turnMoves)
+const hideUnits = computed(() => mapAids.value.hideUnits && !inSetup.value)
+const orientation = computed(() => orientationView(mapAids.value.orientation))
+const viewBox = computed(() => `0 0 ${orientation.value.width} ${orientation.value.height}`)
+const orientationOptions = [
+  { value: 'north', key: 'map.north' },
+  { value: 'allies', key: 'map.viewAllies' },
+  { value: 'french', key: 'map.viewFrench' },
+]
+function setOrientation(value) {
+  if (!ORIENTATIONS.includes(value)) return
+  store.viewSettings.mapAids.orientation = value
+  controller.fitMap()
+  controller.scheduleMapViewSave()
+}
 
 // During deployment show the draft itself, not the printed-map set-up ghosts.
 const sourcePieces = computed(() => {
@@ -93,6 +113,43 @@ const pickedIds = computed(() => {
 })
 
 const polygonPoints = (locale) => locale.polygon.map(p => p.join(',')).join(' ')
+const positionPoint = (position) => {
+  if (!position) return null
+  if (position.approach === undefined) {
+    const locale = LOCALES[String(position.locale)]
+    return locale ? [locale.position.x, locale.position.y] : null
+  }
+  const line = approachLine(position.approach)
+  return [(line[0][0] + line[1][0]) / 2, (line[0][1] + line[1][1]) / 2]
+}
+const historyMoves = computed(() =>
+  (store.historyHighlights.moves ?? [])
+    .map((move) => ({ from: positionPoint(move.from), to: positionPoint(move.to) }))
+    .filter((move) => move.from && move.to)
+)
+const turnMovePaths = computed(() => {
+  if (!showTurnMoves.value) return []
+  let moves = []
+  try {
+    moves = currentTurnMoves()
+  } catch {
+    moves = []
+  }
+  return moves
+    .map((move) => {
+      const from = positionPoint(move.from)
+      const to = positionPoint(move.to)
+      if (!from || !to) return null
+      const side = sideKey(sideOfPlayer(store.engineState, move.playerId))
+      return {
+        from,
+        to,
+        color: side ? view.getMoraleColor(side) : '#6f5500',
+        marker: side ? `url(#turnArrow${side === 'allied' ? 'Allied' : 'French'})` : 'url(#historyArrowHead)',
+      }
+    })
+    .filter(Boolean)
+})
 
 const isSelected = (piece) => {
   if (retreatUnit.value !== null && piece.id === retreatUnit.value) return true
@@ -308,13 +365,18 @@ onUnmounted(() => {
 
 // Outlines stay a few screen pixels wide at any zoom: stroke widths are in board units, so CSS multiplies this by the pixels it wants.
 const mapWidth = ref(600)
-const unitsPerPixel = computed(() => BOARD_SIZE.width / mapWidth.value / panZoom.value.scale)
+const mapHeight = ref(400)
+const fitScale = computed(() =>
+  Math.min(mapWidth.value / orientation.value.width, mapHeight.value / orientation.value.height)
+)
+const unitsPerPixel = computed(() => 1 / (fitScale.value * panZoom.value.scale))
 // Blocks are drawn at the printed map's size, which is only ~1px wide at fit zoom. Scale groups up on screen
 // until a bar is legible, keeping the map position exact; zooming in gradually shrinks the boost to 1.
 const pieceScale = computed(() => Math.max(1, MIN_BAR_PX / (BAR_W / unitsPerPixel.value)))
 const groupPx = computed(() => unitsPerPixel.value / pieceScale.value)
 const measure = () => {
   mapWidth.value = containerRef.value?.clientWidth || 600
+  mapHeight.value = containerRef.value?.clientHeight || 400
   controller.clampMapView(panZoom.value)
 }
 
@@ -338,8 +400,29 @@ function localeTooltip(locale) {
 
 <template>
   <div id="mapArea" ref="containerRef" class="mapContainer" :class="{ pannable: panZoom.scale > 1 }" @pointerdown="handlePointerDown" @wheel="handleWheel">
-    <svg class="mapSvg" :style="{ transform, transformOrigin: '0 0', '--px': unitsPerPixel, '--gpx': groupPx, touchAction: panZoom.scale > 1 ? 'none' : 'auto' }" :viewBox="`0 0 ${BOARD_SIZE.width} ${BOARD_SIZE.height}`" preserveAspectRatio="xMidYMin meet">
+    <svg class="mapSvg" :style="{ transform, transformOrigin: '0 0', '--px': unitsPerPixel, '--gpx': groupPx, touchAction: panZoom.scale > 1 ? 'none' : 'auto' }" :viewBox="viewBox" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <marker id="historyArrowHead" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="3.5" markerHeight="3.5" orient="auto">
+          <path d="M0,0 L6,3 L0,6 z" fill="#ffd700" stroke="#6f5500" stroke-width="0.6" />
+        </marker>
+        <marker id="turnArrowAllied" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="3.5" markerHeight="3.5" orient="auto">
+          <path d="M0,0 L6,3 L0,6 z" fill="#ad2d2a" stroke="#5c1110" stroke-width="0.6" />
+        </marker>
+        <marker id="turnArrowFrench" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="3.5" markerHeight="3.5" orient="auto">
+          <path d="M0,0 L6,3 L0,6 z" fill="#0060a8" stroke="#002f53" stroke-width="0.6" />
+        </marker>
+      </defs>
+      <g :transform="orientation.transform">
       <image class="mapImage" :href="mapUrl" x="0" y="0" :width="BOARD_SIZE.width" :height="BOARD_SIZE.height" @click="handleBackgroundClick" />
+
+      <g v-if="showApproachBars" class="approachBarsAid" aria-hidden="true">
+        <line
+          v-for="approach in ALL_APPROACHES"
+          :key="'aid-' + approach.key"
+          :class="{ impassable: approach.impassable }"
+          :x1="approach.line[0][0]" :y1="approach.line[0][1]" :x2="approach.line[1][0]" :y2="approach.line[1][1]"
+        />
+      </g>
 
       <!-- Locales: click targets over the printed map; outlined only where the engine accepts a destination -->
       <g class="locales">
@@ -359,6 +442,23 @@ function localeTooltip(locale) {
           <title>{{ localeTooltip(locale) }}</title>
         </polygon>
         <text v-for="locale in locales" v-show="labelledLocales.has(Number(locale.id))" :key="'label-' + locale.id" class="localeLabel" :x="locale.position.x" :y="locale.position.y - 75" text-anchor="middle">{{ localeName(Number(locale.id)) }}</text>
+      </g>
+
+      <g v-if="showLocaleNumbers || showCapacities" class="localeAids" aria-hidden="true">
+        <g
+          v-for="locale in locales"
+          :key="'aid-locale-' + locale.id"
+          :transform="`translate(${locale.position.x} ${locale.position.y + 26 * unitsPerPixel})`"
+        >
+          <g v-if="showLocaleNumbers">
+            <rect class="aidBox" :x="-17 * unitsPerPixel" :y="-12 * unitsPerPixel" :width="34 * unitsPerPixel" :height="24 * unitsPerPixel" :rx="5 * unitsPerPixel" />
+            <text class="aidText" text-anchor="middle" dy="0.35em">{{ locale.id }}</text>
+          </g>
+          <g v-if="showCapacities" :transform="`translate(0 ${showLocaleNumbers ? 27 * unitsPerPixel : 0})`">
+            <rect class="aidBox capacity" :x="-13 * unitsPerPixel" :y="-11 * unitsPerPixel" :width="26 * unitsPerPixel" :height="22 * unitsPerPixel" :rx="4 * unitsPerPixel" />
+            <text class="aidText" text-anchor="middle" dy="0.35em">{{ locale.capacity }}</text>
+          </g>
+        </g>
       </g>
 
       <!-- Approaches where a corps may block -->
@@ -394,7 +494,7 @@ function localeTooltip(locale) {
       </g>
 
       <!-- Blocks and commanders: own faces open, the enemy's hidden (the plain back of the block) unless shown -->
-      <g class="pieces">
+      <g v-if="!hideUnits" class="pieces">
         <g
           v-for="group in groups" :key="group.key" class="group" :class="{ selected: groupSelected(group), detached: group.detached }" :transform="group.transform"
           tabindex="0" role="button" :aria-label="group.name + ' · ' + localeName(Number(group.locale))"
@@ -415,6 +515,27 @@ function localeTooltip(locale) {
         </g>
       </g>
 
+      <g v-if="turnMovePaths.length" class="turnMoves" aria-hidden="true">
+        <line
+          v-for="(move, index) in turnMovePaths"
+          :key="'turn-move-' + index"
+          class="turnMoveLine"
+          :style="{ stroke: move.color }"
+          :x1="move.from[0]" :y1="move.from[1]" :x2="move.to[0]" :y2="move.to[1]"
+          :marker-end="move.marker"
+        />
+      </g>
+
+      <g v-if="historyMoves.length" class="historyMoves" aria-hidden="true">
+        <line
+          v-for="(move, index) in historyMoves"
+          :key="'history-move-' + index"
+          class="historyMoveLine"
+          :x1="move.from[0]" :y1="move.from[1]" :x2="move.to[0]" :y2="move.to[1]"
+          marker-end="url(#historyArrowHead)"
+        />
+      </g>
+
       <line v-if="attackLine" class="attackLine" :x1="attackLine[0][0]" :y1="attackLine[0][1]" :x2="attackLine[1][0]" :y2="attackLine[1][1]" />
 
       <!-- Threats lie over the blocks: a gun on the approach would cover the middle of the line -->
@@ -430,7 +551,27 @@ function localeTooltip(locale) {
           <title>{{ approachName(id) }}</title>
         </g>
       </g>
+      </g>
     </svg>
+    <details class="mapTools" @pointerdown.stop @wheel.stop>
+      <summary>{{ t('map.tools') }}</summary>
+      <div class="orientationRow" role="group" :aria-label="t('map.orientation')">
+        <button
+          v-for="option in orientationOptions"
+          :key="option.value"
+          type="button"
+          class="orientationButton"
+          :class="{ on: mapAids.orientation === option.value }"
+          :aria-pressed="mapAids.orientation === option.value"
+          @click="setOrientation(option.value)"
+        >{{ t(option.key) }}</button>
+      </div>
+      <label><input v-model="store.viewSettings.mapAids.localeNumbers" type="checkbox" /> {{ t('map.localeNumbers') }}</label>
+      <label><input v-model="store.viewSettings.mapAids.capacities" type="checkbox" /> {{ t('map.capacities') }}</label>
+      <label><input v-model="store.viewSettings.mapAids.approachBars" type="checkbox" /> {{ t('map.approachBars') }}</label>
+      <label><input v-model="store.viewSettings.mapAids.turnMoves" type="checkbox" /> {{ t('map.turnMoves') }}</label>
+      <label :class="{ disabled: inSetup }"><input v-model="store.viewSettings.mapAids.hideUnits" type="checkbox" :disabled="inSetup" /> {{ t('map.hideUnits') }}</label>
+    </details>
     <div v-if="!inSetup" class="mapLegend" aria-hidden="true">
       <span><i class="swatch move"></i>{{ t('map.legendMove') }}</span>
       <span><i class="swatch road"></i>{{ t('map.legendRoad') }}</span>
@@ -456,6 +597,39 @@ function localeTooltip(locale) {
 
 .mapSvg { width: 100%; height: 100%; cursor: default; }
 .mapImage { filter: saturate(.58) brightness(1.05) contrast(.96); }
+
+.approachBarsAid line { stroke: rgba(28, 28, 28, .18); stroke-width: calc(7 * var(--px)); stroke-linecap: round; pointer-events: none; }
+.approachBarsAid line.impassable { stroke: rgba(122, 35, 35, .26); }
+.aidBox { fill: rgba(255, 249, 233, .93); stroke: #8a7b5c; stroke-width: calc(1.2 * var(--px)); pointer-events: none; }
+.aidBox.capacity { fill: rgba(255, 255, 255, .9); }
+.aidText { font-family: Arial, sans-serif; font-size: calc(12 * var(--px) * 1px); font-weight: bold; fill: #1c1c1c; pointer-events: none; }
+.mapTools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  min-width: 154px;
+  padding: 4px 8px;
+  border: 1px solid rgba(170, 155, 119, .9);
+  border-radius: 4px;
+  background: rgba(255, 249, 233, .95);
+  color: #302f27;
+  font-size: 12px;
+  text-align: left;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .15);
+}
+.mapTools summary { cursor: pointer; font-weight: bold; list-style: none; user-select: none; }
+.mapTools summary::-webkit-details-marker { display: none; }
+.mapTools summary::after { content: ' ▾'; float: right; }
+.mapTools[open] summary::after { content: ' ▴'; }
+.mapTools label { display: flex; align-items: center; gap: 5px; padding: 2px 0; cursor: pointer; white-space: nowrap; }
+.mapTools label.disabled { opacity: .55; cursor: default; }
+.mapTools input { margin: 0; accent-color: #177daf; }
+.mapTools summary:focus-visible, .mapTools input:focus-visible, .orientationButton:focus-visible { outline: 2px solid #177daf; outline-offset: 2px; }
+.orientationRow { display: flex; gap: 2px; margin: 4px 0 5px; padding: 2px; border: 1px solid #c4b894; border-radius: 4px; background: #f0e8d5; }
+.orientationButton { flex: 1; padding: 2px 4px; border: 0; border-radius: 3px; background: transparent; color: #302f27; font: inherit; font-size: 11px; cursor: pointer; }
+.orientationButton:hover { background: #e3d8be; }
+.orientationButton.on { background: #fff9e9; font-weight: bold; box-shadow: inset 0 0 0 1px #8a7b5c; }
 
 .locale {
   fill: transparent;
@@ -524,6 +698,23 @@ function localeTooltip(locale) {
   stroke-linecap: round;
   pointer-events: none;
   animation: historyGlow 0.6s infinite alternate;
+}
+.historyMoveLine {
+  fill: none;
+  stroke: #ffd700;
+  stroke-width: calc(4 * var(--px));
+  stroke-linecap: round;
+  pointer-events: none;
+  filter: drop-shadow(0 0 calc(2 * var(--px)) rgba(0, 0, 0, .45));
+}
+.turnMoveLine {
+  fill: none;
+  stroke-width: calc(3.5 * var(--px));
+  stroke-linecap: round;
+  stroke-dasharray: calc(7 * var(--px)) calc(4 * var(--px));
+  opacity: .78;
+  pointer-events: none;
+  filter: drop-shadow(0 0 calc(1.5 * var(--px)) rgba(255, 255, 255, .7));
 }
 .bar.historyGlow {
   stroke: #ffd700;

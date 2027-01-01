@@ -2,6 +2,7 @@
 export const fr = {
   common: { yes: 'Oui', cancel: 'Annuler' },
   history: {
+    pregameHeader: 'Avant-partie', setupHeader: 'Déploiement', turnHeader: 'Tour {number}',
     welcome: 'Bienvenue dans Napoleon\'s Triumph',
     finalScore: 'Score final', empty: 'Pas d\'historique', actions: { ChooseSide: 'a choisi un camp', PlaceBid: 'a fait une enchère', PassBid: 'a passé l’enchère', DeployArmy: 'a déployé l\'armée', Move: 'a déplacé', Attach: 'a rattaché une unité à un commandant', ThreatenAttack: 'a menacé d\'attaquer', DeclareDefense: 'a choisi de défendre', DeclareFeint: 'a déclaré une feinte', PressAttack: 'a poussé l\'attaque', LeadDefense: 'a désigné les défenseurs en tête', DeclareAttack: 'a déclaré une attaque', CounterAttack: 'a contre-attaqué', AssignLosses: 'a réparti les pertes', Regroup: 's\'est regroupé', Advance: 'a avancé', Retreat: 'a battu en retraite', Occupy: 'a occupé la zone', EndTurn: 'a terminé son tour', AcknowledgeReveal: 'a pris acte de la cavalerie révélée', StayInReserve: 'est resté en réserve' } , report: {
     leadersLabel: 'En tête',
@@ -12,10 +13,10 @@ export const fr = {
     acting: 'Au tour', you: ' (Vous)', missing: ' (Absent)', kicked: ' (Expulsé)', alliedMorale: 'Moral allié', frenchMorale: 'Moral français', choosingSides: 'Choix des camps' },
   action: { undo: 'Annuler', reset: 'Réinitialiser', endTurn: 'Finir le tour', suggestedDeployment: 'Utiliser le déploiement suggéré', confirmPass: 'Passer le tour ? Cela termine votre phase.', alliedTurn: 'Tour allié', frenchTurn: 'Tour français', waiting: 'En attente de l\'adversaire...', gameOver: 'Fin de partie' },
   map: {
-    legendBlock: 'Bloquer l\'accès', strength: 'Force {n}', moveHere: 'Se déplacer ici', blockHere: 'Bloquer cet accès', threatHere: 'Menacer d’une attaque ici', retreatHere: 'Se retirer ici', moved: 'A bougé ce tour', seen: 'Vu par l’ennemi', fixed: 'Fixe', legendMove: 'Mouvement', legendRoad: 'Marche sur route', legendThreat: 'Menace', locale: 'Zone', capacity: 'Capacité', resetView: 'Réinitialiser la vue', allied: 'Alliés', french: 'Français', objective: 'Objectif', fogged: 'Brouillard de guerre' },
+    legendBlock: 'Bloquer l\'accès', strength: 'Force {n}', moveHere: 'Se déplacer ici', blockHere: 'Bloquer cet accès', threatHere: 'Menacer d’une attaque ici', retreatHere: 'Se retirer ici', moved: 'A bougé ce tour', seen: 'Vu par l’ennemi', fixed: 'Fixe', legendMove: 'Mouvement', legendRoad: 'Marche sur route', legendThreat: 'Menace', locale: 'Zone', capacity: 'Capacité', orientation: 'Orientation de la carte', north: 'Nord', viewAllies: 'Alliés', viewFrench: 'Français', turnMoves: 'Mouvements de ce tour', tools: 'Carte', localeNumbers: 'Numéros de zone', capacities: 'Capacités', approachBars: 'Accès', hideUnits: 'Masquer les unités', resetView: 'Réinitialiser la vue', allied: 'Alliés', french: 'Français', objective: 'Objectif', fogged: 'Brouillard de guerre' },
   units: { UNKNOWN: 'Bloc inconnu', COMMANDER: 'Commandant', INFANTRY: 'Infanterie', GUARD_INFANTRY: 'Infanterie de garde', CAVALRY: 'Cavalerie', ARTILLERY: 'Artillerie' },
   approach: { wide: 'Large', narrow: 'Étroit' },
-  phases: { alliedTurn: 'Tour allié', frenchTurn: 'Tour français', gameOver: 'Fin de partie' },
+  phases: { pregame: 'Avant-partie', alliedTurn: 'Tour allié', frenchTurn: 'Tour français', gameOver: 'Fin de partie' },
   victory: {
     winnerBadge: 'Vainqueur', winner: '{name} gagne', Decisive: 'Victoire décisive', Marginal: 'Victoire marginale', resignation: 'Abandon' },
   pregame: { bidHint: 'Enchérissez un nombre entier de {min} à {max}.', highBid: 'Enchère la plus haute', noBid: 'aucune enchère', waitingBid: '{name} enchérit.', bid: 'Enchérir', pass: 'Passer', wonAuction: '{name} remporte l’enchère avec {bid} et choisit maintenant un camp.', chooseHint: '{name} choisit un camp.', waitingChoose: 'Attendez que {name} choisisse un camp.', commandSide: 'Commandez les {side} — moral initial {morale}', bidApplies: 'L’enchère gagnante de {bid} est retirée de l’armée choisie.' },

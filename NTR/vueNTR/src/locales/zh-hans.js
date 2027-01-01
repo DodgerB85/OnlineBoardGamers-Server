@@ -2,6 +2,7 @@
 export const zhHans = {
   common: { yes: '是', cancel: '取消' },
   history: {
+    pregameHeader: '开局前', setupHeader: '部署', turnHeader: '第 {number} 回合',
     welcome: '欢迎来到拿破仑的胜利',
     finalScore: '最终比分', empty: '暂无历史', actions: { ChooseSide: '选择了阵营', PlaceBid: '出价了', PassBid: '放弃出价', DeployArmy: '部署了军队', Move: '移动了', Attach: '将一个单位编入指挥官麾下', ThreatenAttack: '威胁发动攻击', DeclareDefense: '选择防御', DeclareFeint: '宣布佯攻', PressAttack: '继续进攻', LeadDefense: '指定了领头的防御单位', DeclareAttack: '宣布了攻击', CounterAttack: '发动了反击', AssignLosses: '分配了损失', Regroup: '重新集结', Advance: '推进了', Retreat: '撤退了', Occupy: '占领了该地区', EndTurn: '结束了回合', AcknowledgeReveal: '确认了被揭示的骑兵', StayInReserve: '留在预备队' } , report: {
     leadersLabel: '领军',
@@ -12,10 +13,10 @@ export const zhHans = {
     acting: '行动中', you: ' (你)', missing: ' (缺席)', kicked: ' (被踢)', alliedMorale: '联军士气', frenchMorale: '法军士气', choosingSides: '选择阵营' },
   action: { undo: '撤销', reset: '重置', endTurn: '结束回合', suggestedDeployment: '使用建议部署', confirmPass: '确定结束回合？这将结束你的阶段。', alliedTurn: '联军回合', frenchTurn: '法军回合', waiting: '等待对手...', gameOver: '游戏结束' },
   map: {
-    legendBlock: '封锁通道', strength: '兵力 {n}', moveHere: '移动到此', blockHere: '封锁此通道', threatHere: '在此威胁攻击', retreatHere: '撤退到此', moved: '本回合已移动', seen: '已被敌方看到', fixed: '固定', legendMove: '移动', legendRoad: '道路行军', legendThreat: '威胁', locale: '区域', capacity: '容量', resetView: '重置视图', allied: '联军', french: '法军', objective: '目标', fogged: '战争迷雾' },
+    legendBlock: '封锁通道', strength: '兵力 {n}', moveHere: '移动到此', blockHere: '封锁此通道', threatHere: '在此威胁攻击', retreatHere: '撤退到此', moved: '本回合已移动', seen: '已被敌方看到', fixed: '固定', legendMove: '移动', legendRoad: '道路行军', legendThreat: '威胁', locale: '区域', capacity: '容量', orientation: '地图方向', north: '北', viewAllies: '联军', viewFrench: '法军', turnMoves: '本回合移动', tools: '地图', localeNumbers: '区域编号', capacities: '容量', approachBars: '通道', hideUnits: '隐藏单位', resetView: '重置视图', allied: '联军', french: '法军', objective: '目标', fogged: '战争迷雾' },
   units: { UNKNOWN: '未知板块', COMMANDER: '指挥官', INFANTRY: '步兵', GUARD_INFANTRY: '卫队步兵', CAVALRY: '骑兵', ARTILLERY: '炮兵' },
   approach: { wide: '宽', narrow: '窄' },
-  phases: { alliedTurn: '联军回合', frenchTurn: '法军回合', gameOver: '游戏结束' },
+  phases: { pregame: '开局前', alliedTurn: '联军回合', frenchTurn: '法军回合', gameOver: '游戏结束' },
   victory: {
     winnerBadge: '胜者', winner: '{name} 获胜', Decisive: '决定性胜利', Marginal: '边缘胜利', resignation: '认输' },
   pregame: { bidHint: '出价一个 {min} 到 {max} 之间的整数。', highBid: '最高出价', noBid: '尚无出价', waitingBid: '{name} 正在出价。', bid: '出价', pass: '放弃', wonAuction: '{name} 以 {bid} 赢得竞价，现在选择阵营。', chooseHint: '{name} 正在选择阵营。', waitingChoose: '等待 {name} 选择阵营。', commandSide: '指挥{side}——初始士气 {morale}', bidApplies: '获胜出价 {bid} 将从所选军队的士气中扣除。' },

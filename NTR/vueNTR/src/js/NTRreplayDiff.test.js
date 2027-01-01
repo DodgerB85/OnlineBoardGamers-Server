@@ -27,6 +27,7 @@ describe("NTR replay highlight diff", () => {
 		expect(diff.commanderIds).toEqual(["c1"])
 		expect(diff.locales).toEqual(expect.arrayContaining(["10", "13", "12"]))
 		expect(diff.approaches).toEqual(expect.arrayContaining(["a1", "a2"]))
+		expect(diff.moves).toEqual([{ from: { locale: 10 }, to: { locale: 13, approach: "a2" }, playerId: "0" }])
 	})
 
 	it("names approaches the map can draw", () => {
@@ -44,5 +45,6 @@ describe("NTR replay highlight diff", () => {
 		const after = applyAction(before, { type: ActionType.EndTurn, playerId: "p0" })
 		expect(after.units.some((unit, i) => JSON.stringify(unit.face) !== JSON.stringify(before.units[i].face))).toBe(true)
 		expect(diffPositions(before, after).unitIds).toEqual([])
+		expect(diffPositions(before, after).moves).toEqual([])
 	})
 })

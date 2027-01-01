@@ -13,7 +13,28 @@ export const LOCALES = Object.fromEntries(Object.entries(board.locales).map(([id
   polygon: l.polygon,
   position: { x: l.reserve[0], y: l.reserve[1] },
   entry: l.entry,
+  capacity: l.capacity,
 }]))
+
+// All printed border bars, for the map-aid layer. Engine ids differ; these are only for drawing.
+export const ALL_APPROACHES = Object.entries(board.approaches).map(([key, approach]) => ({
+  key,
+  line: approach.line,
+  impassable: approach.impassable === true,
+}))
+
+export const ORIENTATIONS = ['north', 'allies', 'french']
+
+/** The rotated board occupies the swapped width and height; the inner board group turns as one. */
+export function orientationView(orientation) {
+  if (orientation === 'allies') {
+    return { width: BOARD_SIZE.height, height: BOARD_SIZE.width, transform: `translate(${BOARD_SIZE.height} 0) rotate(90)` }
+  }
+  if (orientation === 'french') {
+    return { width: BOARD_SIZE.height, height: BOARD_SIZE.width, transform: `translate(0 ${BOARD_SIZE.width}) rotate(-90)` }
+  }
+  return { width: BOARD_SIZE.width, height: BOARD_SIZE.height, transform: 'translate(0 0)' }
+}
 
 // The engine numbers each side of a border; the board draws one line per border (key "a-b", a < b).
 export function approachSpec(id) {

@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { useModelStore } from "../stores/NTRstore.js"
 import * as view from "../js/NTRview"
 import * as replay from "../js/NTRreplay"
-import { approachName, localeName, sideKey, sideOfSeat } from "../js/NTRui"
+import { actionDetail, historyPhaseLabel, markHistoryHeaders, phaseHistoryRows, sideKey, sideOfSeat } from "../js/NTRui"
 import { t } from "../i18n"
 import UnitBlock from "./UnitBlock.vue"
 
@@ -26,22 +26,13 @@ function formatWhen(at) {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-function detailOf(raw) {
-  if (!raw) return ""
-  if (raw.type === "Move" && raw.to?.locale !== undefined) return `→ ${localeName(Number(raw.to.locale))}`
-  if (raw.type === "ThreatenAttack" && raw.approach !== undefined) return `→ ${approachName(Number(raw.approach))}`
-  if (raw.type === "PlaceBid" && raw.amount !== undefined) return `→ ${raw.amount}`
-  if (raw.type === "ChooseSide" && raw.side) return `→ ${t("map." + sideKey(raw.side))}`
-  return ""
-}
-
 const historyRows = computed(() =>
-  store.history.map((entry, index) => ({
+  phaseHistoryRows(store.history.map((entry, index) => ({
     ...entry,
     index,
     when: formatWhen(entry.at),
-    detail: detailOf(entry.raw),
-  })),
+    detail: actionDetail(entry.raw, t),
+  }))),
 )
 
 const finalRows = computed(() => {
@@ -62,7 +53,7 @@ const finalRows = computed(() => {
 const entries = computed(() => {
   const list = [{ welcome: true }, ...historyRows.value]
   if (store.isGameOver) list.push({ final: true })
-  return newestFirst.value ? list.toReversed() : list
+  return markHistoryHeaders(newestFirst.value ? list.toReversed() : list)
 })
 
 watch(newestFirst, () => historyPanel.value?.scrollTo({ top: 0 }), { flush: "post" })
@@ -121,6 +112,8 @@ function findReplayPosition() {
       </p>
       <div id="historyMainDiv">
         <template v-for="entry in entries" :key="entry.welcome ? 'welcome' : entry.final ? 'final' : 'action-' + entry.index">
+          <div v-if="entry.showHeader" class="turnHeader">{{ historyPhaseLabel(entry, t) }}</div>
+
           <div v-if="entry.welcome" class="welcomeCard">
             <div class="welcomeTitle">{{ t("history.welcome") }}</div>
             <div class="welcomePlayers">
@@ -198,6 +191,8 @@ function findReplayPosition() {
 input:checked + .slider:before { transform: translateX(22px); }
 input:focus-visible + .slider { outline: 2px solid black; outline-offset: 2px; }
 #historyMainDiv { display: flex; flex-direction: column; gap: 4px; padding: 4px 5px 8px; }
+.turnHeader { margin-top: 4px; padding: 3px 6px; border-left: 3px solid #177daf; border-radius: 3px; background: #c4dff7; color: #1a2f42; font-size: 12px; font-weight: bold; text-align: left; }
+.turnHeader:first-child { margin-top: 0; }
 .welcomeCard { margin: 0; padding: 8px; border: 1px solid #8aa9bd; border-radius: 3px; background: #edf6fd; text-align: center; }
 .welcomeTitle { font-weight: bold; margin-bottom: 4px; }
 .welcomePlayers { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
