@@ -54,7 +54,8 @@ function fixture() {
 		rolls.length = 0
 	}
 	return {
-		rf, mine, outputs, rolls, reset, draw, playSetup, pendingGoods,
+		rf, mine, outputs, rolls, reset, draw, playSetup, pendingGoods, store,
+		finishSetup: () => finishSetup(),
 		recordChoice: (action) => model.addHistory(rf.HIST_STACK_ACTIONS, 0, 0, [rf.PHASE_PRODUCTION_SETUP_TO, action]),
 		choosePower: () => applySetup(0, [], [{ bldgID: plant.id, transporterID: 3 }]),
 		finish: (action) => {
@@ -96,6 +97,30 @@ test("live setup leaves the extra ore in the bag until the fuel choice is commit
 	playSetup(action, 0)
 	assert.deepEqual(outputs, [])
 	assert.equal(rolls.length, 0)
+})
+
+test("setup mine draw still resolves when mine entries from before setup exist", () => {
+	const { rf, mine, outputs, reset, choosePower, playSetup, finish, finishSetup, store } = fixture()
+	reset([1, 1])
+	store.history.splice(
+		0,
+		store.history.length,
+		[rf.HIST_NEW_TURN, -1, 0, [1]],
+		[rf.HIST_PRE_PRODUCTION_MINES, -1, 0, [[0, [15]]]],
+		[rf.HIST_NEW_TURN, -1, 0, [2]],
+		[rf.HIST_PRE_PRODUCTION_MINES, -1, 0, [[0, [15]]]]
+	)
+	const action = choosePower()
+	playSetup(action, 0)
+	assert.deepEqual(outputs, [])
+
+	const draws = finish(action)
+	assert.deepEqual(outputs, [rf.RES_GOLD])
+	assert.deepEqual(mine.remainingMineContent, [0, 1])
+	assert.equal(draws[0][2], rf.RES_GOLD)
+
+	finishSetup()
+	assert.deepEqual(outputs, [rf.RES_GOLD])
 })
 
 test("preset production defers the extra mine draw and saves the live result for replay", () => {

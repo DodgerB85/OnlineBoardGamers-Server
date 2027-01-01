@@ -144,11 +144,11 @@ export function resolveSetupMineOutputs(forPreTurn = false) {
 	// Guard: if we already recorded HIST_PRE_PRODUCTION_MINES after the setup stack this turn, skip
 	if (!forPreTurn) {
 		const turnStart = store.history.findLastIndex((entry) => entry[0] === rf.HIST_NEW_TURN)
-		const hasSetup = store.history.slice(turnStart + 1).some(
-			(e) => e[0] === rf.HIST_STACK_ACTIONS && e[3]?.[0] === rf.PHASE_PRODUCTION_SETUP_TO
+		const setupIndex = store.history.findLastIndex(
+			(entry, i) => i > turnStart && entry[0] === rf.HIST_STACK_ACTIONS && entry[3]?.[0] === rf.PHASE_PRODUCTION_SETUP_TO
 		)
-		if (!hasSetup) return
-		const alreadyResolved = store.history.some(
+		if (setupIndex === -1) return
+		const alreadyResolved = store.history.slice(setupIndex + 1).some(
 			(e) => e[0] === rf.HIST_PRE_PRODUCTION_MINES && e[3]?.[0]?.length > 0
 		)
 		if (alreadyResolved) return
