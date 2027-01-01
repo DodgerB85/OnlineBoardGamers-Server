@@ -301,5 +301,50 @@ services:
     ports:
       - "3036:3036"
 
+  hex:
+    build:
+      context: ./HEX/vueHEX
+      dockerfile: ../../vue.Dockerfile
+    working_dir: /app
+    volumes:
+      - ./HEX/vueHEX/src:/app/src
+      - ./HEX/static/HEX:/static/HEX
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
+    environment:
+      VITE_DJANGO_URL: http://obs:8000
+    ports:
+      - "3075:3075"
+
+  bsl:
+    build:
+      context: ./BSL/vueBSL
+      dockerfile: ../../vue.Dockerfile
+    working_dir: /app
+    volumes:
+      - ./BSL/vueBSL/src:/app/src
+      - ./BSL/static/BSL:/static/BSL
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
+    environment:
+      VITE_DJANGO_URL: http://obs:8000
+    ports:
+      - "3076:3076"
+
+  est:
+    build:
+      context: ./EST/vueEST
+      dockerfile: ../../vue.Dockerfile
+    working_dir: /app
+    volumes:
+      - ./EST/vueEST/src:/app/src
+      - ./EST/static/EST:/static/EST
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
+    environment:
+      VITE_DJANGO_URL: http://obs:8000
+    ports:
+      - "3077:3077"
+
 volumes:
   data:

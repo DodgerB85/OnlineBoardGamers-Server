@@ -171,6 +171,27 @@ function show_playerStatsTab(listType) {
 			document.getElementById("players2").style.display = "none"
 			document.getElementById("players5").style.display = "inline"
 			document.getElementById("players6").style.display = "none"
+		} else if (global.game === "HEX") {
+			if (global.players !== "players2") global.players = "allPlayers"
+			document.getElementById("players2").style.display = "inline"
+			document.getElementById("players3").style.display = "none"
+			document.getElementById("players4").style.display = "none"
+			document.getElementById("players5").style.display = "none"
+			document.getElementById("players6").style.display = "none"
+		} else if (global.game === "BSL") {
+			if (global.players === "players5" || global.players === "players6") global.players = "allPlayers"
+			document.getElementById("players2").style.display = "inline"
+			document.getElementById("players3").style.display = "inline"
+			document.getElementById("players4").style.display = "inline"
+			document.getElementById("players5").style.display = "none"
+			document.getElementById("players6").style.display = "none"
+		} else if (global.game === "EST") {
+			if (global.players === "players6") global.players = "allPlayers"
+			document.getElementById("players2").style.display = "inline"
+			document.getElementById("players3").style.display = "inline"
+			document.getElementById("players4").style.display = "inline"
+			document.getElementById("players5").style.display = "inline"
+			document.getElementById("players6").style.display = "none"
 		}
 
 		// Highlight the correct time and playercount

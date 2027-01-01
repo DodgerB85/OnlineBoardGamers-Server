@@ -911,6 +911,9 @@ def start_next_any_tournament_round(
     from ROW.common import create_row_game
     from URR.common import create_urr_game
     from WEB.common import create_web_game
+    from BSL.common import create_bsl_game
+    from EST.common import create_est_game
+    from HEX.common import create_hex_game
 
     # MG tournaments don't add next round players dynamically
     # End T check checks for not enough next round players
@@ -1022,6 +1025,12 @@ def start_next_any_tournament_round(
             newGameID = create_row_game(request, tournamentObj, tournamentGameName, currentPlayers)
         elif tournamentObj.gameCode == "URR":
             newGameID = create_urr_game(request, tournamentObj, tournamentGameName, currentPlayers)
+        elif tournamentObj.gameCode == "HEX":
+            newGameID = create_hex_game(request, tournamentObj, tournamentGameName, currentPlayers)
+        elif tournamentObj.gameCode == "BSL":
+            newGameID = create_bsl_game(request, tournamentObj, tournamentGameName, currentPlayers)
+        elif tournamentObj.gameCode == "EST":
+            newGameID = create_est_game(request, tournamentObj, tournamentGameName, currentPlayers)
         else:
             # LEGACY CODE FOR SEPERARTE TOURNAMENT MODELS
             # THIS WILL FAIL! THIS FUNCTION NO LONGER EXISTS

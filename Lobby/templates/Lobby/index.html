@@ -13,7 +13,7 @@
   "operatingSystem": "All",
   "browserRequirements": "Requires JavaScript",
   "inLanguage": ["en", "zh-Hans"],
-  "description": "An online platform to play heavy strategy board games directly in your browser. Play asynchronously with full rules enforcement, tournaments, and sandbox practice modes. Games include Food Chain Magnate (with all Ketchup expansions), Horseless Carriage, The Great Zimbabwe, Bus, Cannes, Antiquity, UR: 1830 BC, Indonesia, Keyflower, Web, Roads & Boats{% if "NTR" not in hidden_game_codes %}, Napoleon's Triumph{% endif %}{% if "ROW" not in hidden_game_codes %}, Ranchers of the Old West{% endif %}{% if "UND" not in hidden_game_codes %}, Undaunted Normandy{% endif %}{% if "LBR" not in hidden_game_codes %}, and Land Between Rivers{% endif %}{% if "PPF" not in hidden_game_codes %}, and Pax Pamir{% endif %}{% if "DDL" not in hidden_game_codes %}, and Duck Dealer{% endif %}.",
+  "description": "An online platform to play heavy strategy board games directly in your browser. Play asynchronously with full rules enforcement, tournaments, and sandbox practice modes. Games include Food Chain Magnate (with all Ketchup expansions), Horseless Carriage, The Great Zimbabwe, Bus, Cannes, Antiquity, UR: 1830 BC, Indonesia, Keyflower, Web, Roads & Boats{% if "NTR" not in hidden_game_codes %}, Napoleon's Triumph{% endif %}{% if "ROW" not in hidden_game_codes %}, Ranchers of the Old West{% endif %}{% if "UND" not in hidden_game_codes %}, Undaunted Normandy{% endif %}{% if "LBR" not in hidden_game_codes %}, and Land Between Rivers{% endif %}{% if "PPF" not in hidden_game_codes %}, and Pax Pamir{% endif %}{% if "DDL" not in hidden_game_codes %}, and Duck Dealer{% endif %}{% if "HEX" not in hidden_game_codes %}, and Hex{% endif %}{% if "BSL" not in hidden_game_codes %}, and Bridges of Shangri-La{% endif %}{% if "EST" not in hidden_game_codes %}, and The Estates{% endif %}.",
   "featureList": [
     "Asynchronous turn-based play",
     "Automated rules enforcement",
@@ -136,6 +136,24 @@
       "name": "Duck Dealer",
       "url": "https://www.onlineboardgamers.com/DDL/help/",
       "description": "Duck Dealer — an intergalactic trading and logistics strategy game by Jeroen Doumen and Joris Wiersinga, published by Splotter Spellen."
+    }{% endif %}{% if "HEX" not in hidden_game_codes %},
+    {
+      "@type": "WebApplication",
+      "name": "Hex",
+      "url": "https://www.onlineboardgamers.com/HEX/help/",
+      "description": "Hex - a two-player connection game by Piet Hein and John Nash."
+    }{% endif %}{% if "BSL" not in hidden_game_codes %},
+    {
+      "@type": "WebApplication",
+      "name": "Bridges of Shangri-La",
+      "url": "https://www.onlineboardgamers.com/BSL/help/",
+      "description": "Bridges of Shangri-La - a strategy game of scholars and migrations by Leo Colovini."
+    }{% endif %}{% if "EST" not in hidden_game_codes %},
+    {
+      "@type": "WebApplication",
+      "name": "The Estates",
+      "url": "https://www.onlineboardgamers.com/EST/help/",
+      "description": "The Estates - an auction and building game by Klaus Zoch."
     }{% endif %}
   ]
 }
@@ -157,6 +175,9 @@
             {% if "LBR" not in hidden_game_codes %}{% translate "Also Land Between Rivers." %}{% endif %}
             {% if "PPF" not in hidden_game_codes %}{% translate "Also Pax Pamir." %}{% endif %}
             {% if "DDL" not in hidden_game_codes %}{% translate "Also Duck Dealer." %}{% endif %}
+            {% if "HEX" not in hidden_game_codes %}{% translate "Also Hex." %}{% endif %}
+            {% if "BSL" not in hidden_game_codes %}{% translate "Also Bridges of Shangri-La." %}{% endif %}
+            {% if "EST" not in hidden_game_codes %}{% translate "Also The Estates." %}{% endif %}
           </p>
           <div class="hero-actions">
             <a class="button button-primary" href="{% url 'google_login' %}">
@@ -307,6 +328,15 @@
           {% include "Lobby/game_card.html" with game_code="NTR" title=_("Napoleon's Triumph") img="NTR/images/box.jpg" players="2" tagline=_("Command the French or Allied army at Austerlitz.") full_id="game-ntr" %}
           {% if "DDL" not in hidden_game_codes %}
           {% include "Lobby/game_card.html" with game_code="DDL" title=_("Duck Dealer") img="DDL/images/ddl_box.jpg" players="3–5" tagline=_("Trade goods across the galaxy and build the most profitable network of mines and factories.") full_id="game-ddl" %}
+          {% endif %}
+          {% if "HEX" not in hidden_game_codes %}
+          {% include "Lobby/game_card.html" with game_code="HEX" title=_("Hex") img="HEX/images/HEXbox.jpg" players="2" tagline=_("Connect your two sides of the board before your opponent connects theirs.") full_id="game-hex" %}
+          {% endif %}
+          {% if "BSL" not in hidden_game_codes %}
+          {% include "Lobby/game_card.html" with game_code="BSL" title=_("Bridges of Shangri-La") img="BSL/images/BSLbox.jpg" players="2-4" tagline=_("Place scholars, migrate students and build bridges to control the villages.") full_id="game-bsl" %}
+          {% endif %}
+          {% if "EST" not in hidden_game_codes %}
+          {% include "Lobby/game_card.html" with game_code="EST" title=_("The Estates") img="EST/images/ESTbox.jpg" players="2-5" tagline=_("Auction building permits and cubes, place them, and score the estates.") full_id="game-est" %}
           {% endif %}
         </div>
         <p class="section-hint">
@@ -594,6 +624,39 @@
                 {% translate "Duck Dealer is a game of complex planning set in intergalactic trade. Amass the most victory points by building mines, factories and consumer sites, and selling goods across the galaxy." %}
               </p>
               <p>{% translate "Play with 3-5 players." %}</p>
+            </div>
+          </details>
+          {% endif %}
+          {% if "HEX" not in hidden_game_codes %}
+          <details id="game-hex">
+            <summary>{% translate "Hex" %}</summary>
+            <div class="flavour-body">
+              {% include "Lobby/game_detail_actions.html" with create_url="createHEXpage" help_url="HEX:HEXhelp" %}
+              <p><a href="{% url 'HEX:HEXhelp' %}" target="_blank" rel="noopener">{% translate "Hex rules &amp; help" %}</a></p>
+              <p>{% translate "Hex is a two-player connection game invented by Piet Hein and John Nash. Place stones to connect your two sides of the board before your opponent connects theirs; the pie rule balances the first move." %}</p>
+              <p>{% translate "Play with 2 players." %}</p>
+            </div>
+          </details>
+          {% endif %}
+          {% if "BSL" not in hidden_game_codes %}
+          <details id="game-bsl">
+            <summary>{% translate "Bridges of Shangri-La" %}</summary>
+            <div class="flavour-body">
+              {% include "Lobby/game_detail_actions.html" with create_url="createBSLpage" help_url="BSL:BSLhelp" %}
+              <p><a href="{% url 'BSL:BSLhelp' %}" target="_blank" rel="noopener">{% translate "Bridges of Shangri-La rules &amp; help" %}</a></p>
+              <p>{% translate "Place scholars and students in the villages, then send them across bridges to migrate, displace rivals and surround villages in peace." %}</p>
+              <p>{% translate "Play with 2-4 players." %}</p>
+            </div>
+          </details>
+          {% endif %}
+          {% if "EST" not in hidden_game_codes %}
+          <details id="game-est">
+            <summary>{% translate "The Estates" %}</summary>
+            <div class="flavour-body">
+              {% include "Lobby/game_detail_actions.html" with create_url="createESTpage" help_url="EST:ESThelp" %}
+              <p><a href="{% url 'EST:ESThelp' %}" target="_blank" rel="noopener">{% translate "The Estates rules &amp; help" %}</a></p>
+              <p>{% translate "Auction building permits and company cubes, place roofs, barriers and mayors, and score the estates when the roof bag empties." %}</p>
+              <p>{% translate "Play with 2-5 players." %}</p>
             </div>
           </details>
           {% endif %}

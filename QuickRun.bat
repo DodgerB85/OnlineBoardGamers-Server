@@ -73,6 +73,15 @@ echo IND server started.
 start "Vue RNB" /D "%OBG_HOME%\RNB\vueRNB" cmd /c "call npm run dev"
 echo RNB server started.
 
+start "Vue HEX" /D "%OBG_HOME%\HEX\vueHEX" cmd /c "call npm run dev"
+echo HEX server started.
+
+start "Vue BSL" /D "%OBG_HOME%\BSL\vueBSL" cmd /c "call npm run dev"
+echo BSL server started.
+
+start "Vue EST" /D "%OBG_HOME%\EST\vueEST" cmd /c "call npm run dev"
+echo EST server started.
+
 start "Vue DDL" /D "%OBG_HOME%\DDL\vueDDL" cmd /c "call npm run dev"
 echo DDL server started.
 

@@ -22,11 +22,19 @@
                     <div class="form-row">
                         <label class="form-label" for="playersPerGameMT">{% translate "Players Per Game" %}</label>
                         <select name="playersPerGameMT" id="playersPerGameMT" onchange="mtPlayersPerGameChanged()">
-                            {% if allowTwoPlayers %}<option value="2">2</option>{% endif %}
-                            <option value=3 selected="selected">3</option>
-                            <option value=4>4</option>
-                            {% if not allowTwoPlayers %}<option value=5>5</option>
-                            <option value=6>6</option>{% endif %}
+                            {% if mtPlayerCounts %}
+                                {% if "2" in mtPlayerCounts %}<option value="2"{% if mtDefaultPlayers == 2 %} selected="selected"{% endif %}>2</option>{% endif %}
+                                {% if "3" in mtPlayerCounts %}<option value="3"{% if mtDefaultPlayers == 3 %} selected="selected"{% endif %}>3</option>{% endif %}
+                                {% if "4" in mtPlayerCounts %}<option value="4"{% if mtDefaultPlayers == 4 %} selected="selected"{% endif %}>4</option>{% endif %}
+                                {% if "5" in mtPlayerCounts %}<option value="5"{% if mtDefaultPlayers == 5 %} selected="selected"{% endif %}>5</option>{% endif %}
+                                {% if "6" in mtPlayerCounts %}<option value="6"{% if mtDefaultPlayers == 6 %} selected="selected"{% endif %}>6</option>{% endif %}
+                            {% else %}
+                                {% if allowTwoPlayers %}<option value="2">2</option>{% endif %}
+                                <option value=3 selected="selected">3</option>
+                                <option value=4>4</option>
+                                {% if not allowTwoPlayers %}<option value=5>5</option>
+                                <option value=6>6</option>{% endif %}
+                            {% endif %}
                         </select>
                         <div class="form-help">{% translate "Games will use this player count unless there are not enough players to fill the last game" %}</div>
                     </div>

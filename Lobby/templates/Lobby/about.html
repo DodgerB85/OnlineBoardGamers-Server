@@ -61,6 +61,15 @@
         {% if "DDL" not in hidden_game_codes %}
         <li><a href="{% url 'DDL:DDLhelp' %}">{% translate "Duck Dealer" %}</a></li>
         {% endif %}
+        {% if "HEX" not in hidden_game_codes %}
+        <li><a href="{% url 'HEX:HEXhelp' %}">{% translate "Hex" %}</a></li>
+        {% endif %}
+        {% if "BSL" not in hidden_game_codes %}
+        <li><a href="{% url 'BSL:BSLhelp' %}">{% translate "Bridges of Shangri-La" %}</a></li>
+        {% endif %}
+        {% if "EST" not in hidden_game_codes %}
+        <li><a href="{% url 'EST:ESThelp' %}">{% translate "The Estates" %}</a></li>
+        {% endif %}
       </ul>
     </div>
     <div class="card section">

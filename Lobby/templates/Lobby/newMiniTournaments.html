@@ -29,6 +29,9 @@
           {% include "Lobby/create_tile.html" with url="createKFWminiTournament" game_code="KFW" title=_("Keyflower") img="KFW/images/KFWbox.jpg" %}
           {% include "Lobby/create_tile.html" with url="createLBRminiTournament" game_code="LBR" title=_("Land Between Rivers") img="LBR/images/box.webp" %}
           {% include "Lobby/create_tile.html" with url="createNTRminiTournament" game_code="NTR" title=_("Napoleon's Triumph") img="NTR/images/box.jpg" %}
+          {% if "HEX" not in hidden_game_codes %}{% include "Lobby/create_tile.html" with url="createHEXminiTournament" game_code="HEX" title=_("Hex") img="HEX/images/HEXbox.jpg" %}{% endif %}
+          {% if "BSL" not in hidden_game_codes %}{% include "Lobby/create_tile.html" with url="createBSLminiTournament" game_code="BSL" title=_("Bridges of Shangri-La") img="BSL/images/BSLbox.jpg" %}{% endif %}
+          {% if "EST" not in hidden_game_codes %}{% include "Lobby/create_tile.html" with url="createESTminiTournament" game_code="EST" title=_("The Estates") img="EST/images/ESTbox.jpg" %}{% endif %}
         </div>
       </div>
     </div>

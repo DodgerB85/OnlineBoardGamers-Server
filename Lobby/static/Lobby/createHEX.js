@@ -1,6 +1,12 @@
 // Hex create page. Setup choices are sent as POST fields (hexSize, hexSwap, hexRed)
 // and stored in startingOptions as strings by HEX/common.py.
 function initGameCreation(fillData, setupData = {}) {
+	if (global.MT_Creation) {
+		global.invitedPlayersArr = []
+		autocomplete(document.getElementById("playerToInviteMT"))
+		document.getElementById("invitePlayerMTbutton").addEventListener("click", invitePlayerMT)
+		return
+	}
 	if (global.experienced) document.getElementById("experiencedGame").disabled = false
 	selectPlayers()
 	setKickoutOptions()
@@ -13,9 +19,6 @@ function initGameCreation(fillData, setupData = {}) {
 		setKickoutOptions()
 		validateOptions("pace")
 
-		if (setupData.playerNames && setupData.playerNames.length > 0) {
-			document.getElementById("player2").value = setupData.playerNames[0]
-		}
 		document.getElementById("kickoutDuration").value = setupData.kickoutDuration
 		if (document.getElementById("kickoutDuration").value == "") document.getElementById("kickoutDuration").selectedIndex = "0"
 
@@ -41,6 +44,10 @@ function initGameCreation(fillData, setupData = {}) {
 		if (startingOptions.includes(120)) {
 			document.getElementById("experiencedGame").checked = true
 			validateOptions("experiencedGame")
+		}
+		// Set the saved practice aliases after the practice seat placeholders.
+		if (setupData.playerNames && setupData.playerNames.length > 0) {
+			document.getElementById("player2").value = setupData.playerNames[0]
 		}
 	}
 }
