@@ -321,6 +321,7 @@ const getDonkeyWarningText = computed(() => {
 })
 
 const lastSoloTurn = computed(() => {
+	if (customTurnLimit.value > 0) return customTurnLimit.value
 	if (store.CUSTOM_RULES.includes(rf.CR_USE_ONLY_28_NEUTRAL_BRICKS)) return 11
 	return 20
 })
