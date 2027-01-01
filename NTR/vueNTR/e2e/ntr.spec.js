@@ -242,6 +242,67 @@ test.describe('Napoleon’s Triumph E2E', () => {
     await expect(row(2)).toHaveClass(/acting/)
   })
 
+  test('wide attack shows defense-leader, target and counter-attack map feedback', async ({ page }) => {
+    const gameData = await buildBattleGameData(page, 'shared', { wide: true })
+    await openGame(page, { gameData })
+    await expect(page.getByRole('heading', { name: 'Commanding' })).toBeVisible()
+
+    await page.locator('.group[aria-label^="Davout"]').click()
+    await page.locator('.approachTarget.threat').first().click()
+    await page.getByRole('button', { name: 'Threaten attack', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Defense response' })).toBeVisible()
+    const defenders = page.locator('.unitChip')
+    await expect(defenders).toHaveCount(3)
+    for (let index = 0; index < 3; index++) await defenders.nth(index).click()
+    await page.getByRole('button', { name: 'Defend', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Feint or press the attack' })).toBeVisible()
+    await page.getByRole('button', { name: 'Press the attack', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Lead the defense' })).toBeVisible()
+    await expect(page.locator('.mapPickLegend .pickDot.leader')).toBeVisible()
+    const leaders = page.locator('.unitChip')
+    await leaders.nth(0).click()
+    await leaders.nth(1).click()
+    await expect(page.locator('.bar.attackLeader')).toHaveCount(2)
+    await page.getByRole('button', { name: 'Lead with these', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Declare the attack' })).toBeVisible()
+    await expect(page.locator('.bar.attackPicked')).toHaveCount(2)
+    await page.locator('.leadPill').first().click()
+    await expect(page.locator('.bar.attackLeader')).toHaveCount(1)
+    await page.getByRole('button', { name: 'Narrow', exact: true }).click()
+    await expect(page.locator('.mapPickLegend .pickDot.target')).toBeVisible()
+    await expect(page.locator('.bar.attackTarget')).toHaveCount(1)
+    const targets = page.locator('.fieldRow .unitChip')
+    await expect(targets).toHaveCount(2)
+    await targets.nth(1).click()
+    await expect(page.locator('.bar.attackTarget')).toHaveCount(1)
+    await page.getByRole('button', { name: 'Attack', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Counter-attack' })).toBeVisible()
+    await expect(page.locator('.mapPickLegend .pickDot.counter')).toBeVisible()
+    await page.locator('.unitChip').first().click()
+    await expect(page.locator('.bar.attackCounter')).toHaveCount(1)
+  })
+
+  test('full rule 19 refuses another teammate’s corps in an attack', async ({ page }) => {
+    const gameData = await buildBattleGameData(page, 'full', { otherTeammate: true })
+    await openGame(page, {
+      gameData,
+      playerNames: ['Seat 0', 'Seat 1', 'Seat 2', 'Seat 3'],
+      startingMap: JSON.stringify(startingMap({ teamSize: 2, teamRules: 'full' })),
+    })
+    await expect(page.getByRole('heading', { name: 'Commanding' })).toBeVisible()
+    await page.locator('.group[aria-label^="Lannes"]').click()
+    await page.locator('.approachTarget.threat').first().click()
+    await page.getByRole('button', { name: 'Threaten attack', exact: true }).click()
+    await expect(page.locator('.gameError')).toBeVisible()
+    await expect(page.locator('.gameError')).toContainText('another teammate')
+
+    await page.locator('.group[aria-label^="Davout"]').dispatchEvent('click')
+    await page.locator('.approachTarget.threat').first().click()
+    await page.getByRole('button', { name: 'Threaten attack', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Defense response' })).toBeVisible()
+    await expect(page.locator('#playerTable .playerRow').nth(1)).toHaveClass(/acting/)
+  })
+
   test('full pass playthrough reaches game over', async ({ page }) => {
     test.setTimeout(180000)
     await openGame(page)

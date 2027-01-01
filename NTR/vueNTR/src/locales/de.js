@@ -260,6 +260,11 @@ export const de = {
   },
 
   attack: {
+    mapEligible: 'Wählbar',
+    mapPicked: 'Gewählt',
+    mapLeader: 'Anführer',
+    mapCounter: 'Gegenangriff',
+    mapTarget: 'Getroffenes Ziel',
     attackers: 'Angreifende Einheiten',
     retreatSummary: 'Rückzugsübersicht',
     retreatTotal: 'Verlorene Schritte: {steps}',
