@@ -41,6 +41,26 @@ class StatsPageTests(TestCase):
         self.assertContains(response, 'id="NTR"')
         self.assertContains(response, 'id="winTotalsTotalDivNTR"')
 
+    def test_missing_optional_games_stay_hidden_even_for_dev_accounts(self):
+        from django.conf import settings
+        from Lobby.sharedFunctions.gameVisibility import hidden_game_codes
+
+        admin = User.objects.create_user(username="admin")
+        without_optional = [app for app in settings.INSTALLED_APPS if app not in ("HEX", "BSL", "EST")]
+        with self.settings(
+            INSTALLED_APPS=without_optional,
+            OPTIONAL_GAME_APPS=("HEX", "BSL", "EST"),
+            GAMES_IN_DEV={"HEX", "BSL", "EST"},
+            SHOW_IN_DEV_GAME_TO={"admin"},
+        ):
+            self.assertEqual(hidden_game_codes(admin), frozenset({"HEX", "BSL", "EST"}))
+            self.client.force_login(admin)
+            response = self.client.get(reverse("stats"))
+            self.assertEqual(response.status_code, 200)
+            codes = [game["gameCode"] for game in response.context["game_stats"]]
+            self.assertTrue(codes)
+            self.assertTrue(not {"HEX", "BSL", "EST"} & set(codes))
+
     def test_player_profile_has_a_urr_tab_and_stats_div(self):
         response = self.client.get(reverse("playerInfo", args=[self.user.username]))
 
