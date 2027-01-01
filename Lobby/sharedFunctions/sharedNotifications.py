@@ -31,7 +31,7 @@ import Lobby.sharedFunctions.constants as rf
 # from django.core.mail import get_connection, EmailMessage
 # from django.urls import reverse
 # from django.http import HttpResponseRedirect
-from Lobby.models import Game, GameWebhook, Profile, User
+from Lobby.models import Game, Profile, User
 from Lobby.sharedFunctions.hotStreaks import get_turn_nudge_message
 from Lobby.sharedFunctions.sharedRefs import DISCORD, OTHER, SLACK, SR_currentTurnString, SR_valid_webhook_url
 
@@ -1570,9 +1570,7 @@ def SN_sendBugReportEmail(reporterUsername, reporterEmail, gameCode, gameID, gam
         f"Bug Description: {bugDescription[:1700]}\n"  # Discord rejects messages over 2000; the email has it all
         f"URL: <{the_url}>"
     )
-    game_webhook = GameWebhook.objects.filter(gameCode=gameCode).first()
-    if not (game_webhook and SN_sendAdminErrorMessage(bug_message, webhook_url=game_webhook.url)):
-        SN_sendAdminErrorMessage(bug_message, webhook_key="WEBHOOK_BUG_REPORTS")
+    SN_sendAdminErrorMessage(bug_message, webhook_key="WEBHOOK_BUG_REPORTS")
     try:
         adminUser.email_user(subject, message)
     except Exception as e:

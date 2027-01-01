@@ -82,11 +82,11 @@ class GameWebhookTests(TestCase):
             SN_sendBugReportEmail("user", "u@example.com", "PPF", 1, "", description, "", "")
         return send.call_args_list
 
-    def test_report_goes_to_the_game_channel_with_shared_fallback(self):
+    def test_report_always_uses_shared_bug_reports_channel(self):
         self.assertEqual([c.kwargs for c in self.send()], [{"webhook_key": "WEBHOOK_BUG_REPORTS"}])
         GameWebhook.objects.create(gameCode="PPF", url=HOOK)
-        self.assertEqual([c.kwargs for c in self.send()], [{"webhook_url": HOOK}])
-        self.assertEqual([c.kwargs for c in self.send(sent_ok=False)], [{"webhook_url": HOOK}, {"webhook_key": "WEBHOOK_BUG_REPORTS"}])
+        self.assertEqual([c.kwargs for c in self.send()], [{"webhook_key": "WEBHOOK_BUG_REPORTS"}])
+        self.assertEqual([c.kwargs for c in self.send(sent_ok=False)], [{"webhook_key": "WEBHOOK_BUG_REPORTS"}])
 
     def test_long_report_fits_a_discord_message(self):
         self.assertLessEqual(len(self.send(description="x" * 5000)[0].args[0]), 2000)

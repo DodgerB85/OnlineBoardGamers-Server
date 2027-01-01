@@ -33,19 +33,34 @@ test("bug report form limits screenshots by count, type and size", () => {
 	}
 });
 
-test("bug report submit explains why it is unavailable", async () => {
+test("bug report only requires a description and posts to Discord by default", async () => {
 	const props = reactive({ gameCode: "FCM", gameId: 1, getGameData: () => "{}" });
 	const scope = effectScope();
+	const originalDocument = globalThis.document;
+	const originalFetch = globalThis.fetch;
 	try {
 		const state = scope.run(() => BugReportForm.setup(props, { expose() {}, emit() {} }));
-		state.labels.value = { descriptionRequired: "Enter a public description.", consentRequired: "Tick consent." };
+		state.labels.value = { descriptionRequired: "Enter a public description.", error: "Failed." };
+		assert.equal(state.postToDiscord.value, true);
 		await state.submit();
 		assert.equal(state.error.value, "Enter a public description.");
 		state.description.value = "The turn button is stuck";
+		state.postToDiscord.value = false;
+		let sentBody;
+		globalThis.document = { cookie: "" };
+		globalThis.fetch = async (url, options) => {
+			sentBody = options.body;
+			return { ok: true, json: async () => ({ bugEntrySuccess: true, reportReference: "x", imagesSkipped: false }) };
+		};
 		await state.submit();
-		assert.equal(state.error.value, "Tick consent.");
-		assert.equal(state.isSending.value, false);
+		assert.equal(state.receipt.value, "x");
+		const fields = Object.fromEntries([...sentBody.entries()]);
+		assert.equal(fields.postToDiscord, "false");
+		assert.equal("publicConsent" in fields, false);
+		assert.equal("mentionReporter" in fields, false);
 	} finally {
+		globalThis.document = originalDocument;
+		globalThis.fetch = originalFetch;
 		scope.stop();
 	}
 });

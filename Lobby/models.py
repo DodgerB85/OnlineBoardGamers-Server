@@ -617,11 +617,12 @@ class BugReport(models.Model):
     kind = models.CharField(max_length=10)
     title = models.CharField(max_length=150)
     description = models.TextField()
-    mention_reporter = models.BooleanField(default=False)
+    post_to_game_discord = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     github_url = models.URLField(blank=True)
     email_sent = models.BooleanField(default=False)
     discord_sent = models.BooleanField(default=False)
+    game_discord_sent = models.BooleanField(default=False)
     # Game facts (and beta game data) published in the GitHub issue.
     public_details = models.TextField(blank=True, default="")
     # Full private diagnostics, for site admins only.
