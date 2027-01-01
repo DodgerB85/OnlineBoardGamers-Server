@@ -4294,7 +4294,7 @@ var View = function (model) {
 		var bugForm = document.getElementById("bugReportForm")
 		var submitButton = bugForm.querySelector("#submitBug")
 		function syncBugSubmitState() {
-			var ready = bugForm.elements.description.value.trim() !== "" && bugForm.elements.publicConsent.checked
+			var ready = bugForm.elements.description.value.trim() !== ""
 			submitButton.setAttribute("aria-disabled", String(!ready))
 		}
 		$(bugForm).off("input.bug change.bug").on("input.bug change.bug", syncBugSubmitState)
@@ -4314,16 +4314,10 @@ var View = function (model) {
 					form.elements.description.focus()
 					return
 				}
-				if (!form.elements.publicConsent.checked) {
-					errorNode.textContent = gettext("Tick the box confirming your description may be posted on GitHub and Discord.")
-					form.elements.publicConsent.focus()
-					return
-				}
 				form.dataset.submissionId ||= crypto.randomUUID()
 				var report = new FormData(form)
 				report.set("submissionID", form.dataset.submissionId)
-				report.set("publicConsent", String(form.elements.publicConsent.checked))
-				report.set("mentionReporter", String(!!form.elements.mentionReporter?.checked))
+				report.set("postToDiscord", String(form.elements.postToDiscord.checked))
 				submitButton.disabled = true
 				IO.bugEntry(report, returnFromBugSubmit, v).finally(() => { submitButton.disabled = false })
 			})

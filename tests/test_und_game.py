@@ -704,7 +704,7 @@ class UNDGameFlowTests(TestCase):
         )
         self.assertEqual(vote.status_code, 200)
 
-        with patch("django_q.tasks.async_task"):
+        with patch("Lobby.bugReports.async_task"):
             bug = self.client.post(
                 reverse("UND:bugEntryUND"),
                 data=json.dumps({"gameID": game.id, "gameData": "gd", "description": "bug"}),

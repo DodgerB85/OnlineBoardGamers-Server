@@ -40,7 +40,7 @@ class BugReportTests(TestCase):
         self.payload = {
             "gameID": self.game.id, "gameData": "PRIVATE-CLIENT-STATE", "kind": "bug",
             "description": "The turn button is stuck. @everyone",
-            "privateDetails": "PRIVATE-DETAILS", "publicConsent": "true", "mentionReporter": "true",
+            "privateDetails": "PRIVATE-DETAILS", "postToDiscord": "true",
             "submissionID": str(uuid.uuid4()),
         }
 
@@ -55,6 +55,7 @@ class BugReportTests(TestCase):
         self.assertEqual(response.json()["reportReference"], str(report.id))
         self.assertEqual(report.title, "FCM issue 1")
         self.assertEqual(report.stage, "RELEASED")
+        self.assertTrue(report.post_to_game_discord)
         self.assertEqual(report.images.count(), 1)
         body = enqueue.call_args.args[2]
         for secret in ("PRIVATE-CLIENT-STATE", "PRIVATE-SERVER-STATE", "PRIVATE-NOTES", "PRIVATE-DETAILS", self.user.email):
@@ -160,8 +161,8 @@ class BugReportTests(TestCase):
         self.assertEqual(BugReport.objects.get(pk=reports[29].pk).snapshot, "s")
         self.assertEqual(BugReport.objects.get(pk=reports[31].pk).snapshot, "")
 
-    def test_validation_rejects_missing_consent_bad_fields_and_images(self):
-        for change in ({"publicConsent": "false"}, {"kind": "other"}, {"description": " "},
+    def test_validation_rejects_bad_fields_and_images(self):
+        for change in ({"kind": "other"}, {"description": " "},
                        {"description": "x" * 5001}, {"privateDetails": "x" * 5001},
                        {"screenshots": [screenshot() for index in range(4)]}):
             with self.subTest(change=list(change)):
@@ -187,7 +188,10 @@ class BugReportTests(TestCase):
 
     def test_form_options_and_authentication(self):
         options = self.client.get(reverse("bugReportOptions")).json()
-        self.assertTrue(options["hasDiscord"])
+        self.assertNotIn("hasDiscord", options)
+        self.assertEqual(options["labels"]["postToDiscord"], "Post to discord to improve response time")
+        self.assertNotIn("mention", options["labels"])
+        self.assertNotIn("consent", options["labels"])
         self.assertIn("Public Description", options["labels"]["publicDescription"])
         self.assertIn("addImages", options["labels"])
         self.assertNotIn("title", options["labels"])
@@ -197,9 +201,11 @@ class BugReportTests(TestCase):
 
     @patch("Lobby.bugReports.async_task")
     def test_suggestion_and_rate_limit(self, enqueue):
-        response = self.submit(kind="suggestion")
+        response = self.submit(kind="suggestion", postToDiscord="false")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(BugReport.objects.get().kind, "suggestion")
+        report = BugReport.objects.get()
+        self.assertEqual(report.kind, "suggestion")
+        self.assertFalse(report.post_to_game_discord)
         with patch("Lobby.gameViewHelpers.is_rate_limited", return_value=True):
             self.assertEqual(self.submit().status_code, 429)
 
@@ -236,16 +242,17 @@ class BugReportTests(TestCase):
 
     @patch("Lobby.bugReports.publish_issue", return_value="https://github.com/owner/repo/issues/1")
     @patch("Lobby.bugReports.SN_sendAdminErrorMessage", return_value=True)
-    def test_delivery_keeps_diagnostics_in_email_and_mentions_only_reporter(self, discord, github):
-        report = self.make_report(mention_reporter=True)
+    def test_delivery_always_posts_to_website_channel_without_mentions(self, discord, github):
+        report = self.make_report(post_to_game_discord=True)
         deliver_report(str(report.id), "PRIVATE-EMAIL-DIAGNOSTICS")
         self.assertIn("PRIVATE-EMAIL-DIAGNOSTICS", mail.outbox[0].body)
         self.assertIn("https://github.com/owner/repo/issues/1", mail.outbox[0].body)
         message = discord.call_args.args[0]
         self.assertNotIn("PRIVATE-", message)
         self.assertIn(f"https://www.onlineboardgamers.com/FCM/{self.game.id}/show/", message)
-        self.assertIn("<@123456789012345678>", message)
-        self.assertEqual(discord.call_args.kwargs["mention_user_id"], self.user.profile.discord_id)
+        self.assertIn("Reported by a player", message)
+        self.assertNotIn("<@", message)
+        self.assertEqual(discord.call_args.kwargs, {"webhook_key": "WEBHOOK_BUG_REPORTS"})
         deliver_report(str(report.id), "PRIVATE-EMAIL-DIAGNOSTICS")
         self.assertEqual(len(mail.outbox), 1)
         discord.assert_called_once()
@@ -259,16 +266,46 @@ class BugReportTests(TestCase):
             deliver_report(str(report.id), "private diagnostic snapshot")
         self.assertEqual(len(mail.outbox), 1)
         discord.assert_called_once()
-        self.assertIsNone(discord.call_args.kwargs["mention_user_id"])
+        self.assertEqual(discord.call_args.kwargs, {"webhook_key": "WEBHOOK_BUG_REPORTS"})
 
     @patch("Lobby.bugReports.publish_issue", return_value="https://github.com/owner/repo/issues/1")
-    @patch("Lobby.bugReports.SN_sendAdminErrorMessage", side_effect=[False, True])
-    def test_discord_uses_per_game_channel_with_shared_fallback(self, discord, github):
-        report = self.make_report()
+    @patch("Lobby.bugReports.SN_sendAdminErrorMessage", return_value=True)
+    def test_checked_report_also_posts_to_dedicated_game_channel(self, discord, github):
+        report = self.make_report(post_to_game_discord=True)
         webhook = GameWebhook.objects.create(gameCode="FCM", url="https://discord.com/api/webhooks/1/test")
         deliver_report(str(report.id), "private diagnostic snapshot")
-        self.assertEqual(discord.call_args_list[0].kwargs["webhook_url"], webhook.url)
-        self.assertEqual(discord.call_args_list[1].kwargs["webhook_key"], "WEBHOOK_BUG_REPORTS")
+        self.assertEqual([call.kwargs for call in discord.call_args_list], [
+            {"webhook_key": "WEBHOOK_BUG_REPORTS"},
+            {"webhook_url": webhook.url},
+        ])
+        self.assertEqual(discord.call_args_list[0].args[0], discord.call_args_list[1].args[0])
+        report.refresh_from_db()
+        self.assertTrue(report.discord_sent)
+        self.assertTrue(report.game_discord_sent)
+
+    @patch("Lobby.bugReports.publish_issue", return_value="https://github.com/owner/repo/issues/1")
+    @patch("Lobby.bugReports.SN_sendAdminErrorMessage", return_value=True)
+    def test_unchecked_report_skips_dedicated_game_channel(self, discord, github):
+        report = self.make_report(post_to_game_discord=False)
+        GameWebhook.objects.create(gameCode="FCM", url="https://discord.com/api/webhooks/1/test")
+        deliver_report(str(report.id), "private diagnostic snapshot")
+        self.assertEqual(discord.call_args.kwargs, {"webhook_key": "WEBHOOK_BUG_REPORTS"})
+
+    @patch("Lobby.bugReports.publish_issue", return_value="https://github.com/owner/repo/issues/1")
+    @patch("Lobby.bugReports.SN_sendAdminErrorMessage", side_effect=[True, False, True])
+    def test_dedicated_discord_failure_retries_only_that_channel(self, discord, github):
+        report = self.make_report(post_to_game_discord=True)
+        webhook = GameWebhook.objects.create(gameCode="FCM", url="https://discord.com/api/webhooks/1/test")
+        with self.assertRaisesMessage(RuntimeError, "Game Discord:"):
+            deliver_report(str(report.id), "private diagnostic snapshot")
+        deliver_report(str(report.id), "private diagnostic snapshot")
+        self.assertEqual(len(mail.outbox), 1)
+        github.assert_called_once()
+        self.assertEqual([call.kwargs for call in discord.call_args_list], [
+            {"webhook_key": "WEBHOOK_BUG_REPORTS"},
+            {"webhook_url": webhook.url},
+            {"webhook_url": webhook.url},
+        ])
 
     @patch("Lobby.bugReports.publish_issue", return_value="https://github.com/owner/repo/issues/1")
     @patch("Lobby.bugReports.SN_sendAdminErrorMessage", return_value=True)

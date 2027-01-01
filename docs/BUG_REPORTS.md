@@ -2,15 +2,17 @@
 
 The game menu opens a shared panel above the game, which slides down to show
 it like the RNB notes panel. It has a report type, one public-description box,
-optional private details, a Discord mention checkbox when the reporter has a
-Discord ID in their profile, and the publication-consent checkbox.
-Reporters can add or paste up to three screenshots. Every Vue game uses the
-shared form; the older HLC page mirrors it with a native form without
-screenshots, and TGT uses the shared endpoint too.
+optional private details, and a checkbox labelled "Post to discord to improve
+response time", checked by default, to also post the report to a game's
+dedicated Discord channel when one exists. Reporters can add or paste up to
+three screenshots. Every Vue game uses the shared form; the older HLC page
+mirrors it with a native form without screenshots, and TGT uses the shared
+endpoint too.
 
-The reporter must agree to publication on GitHub and Discord. Reports are titled
-`JCS issue 1`, `JCS issue 2` and so on. `BugReportCounter` holds the last number
-per game, so a deleted report's number is not reused.
+Reports are always posted to GitHub and to the website-bug-reports Discord
+channel. Reports are titled `JCS issue 1`, `JCS issue 2` and so on.
+`BugReportCounter` holds the last number per game, so a deleted report's number
+is not reused.
 
 The GitHub issue holds the description, the screenshots and basic facts: game
 ID, status, turn, phase, player count, options and time. For games whose stage
@@ -28,9 +30,9 @@ information out of the description and screenshots themselves.
 
 The diagnostic email is rendered when submitted, preserving the position being
 reported. Its body travels through the existing private ORM task queue and is
-stored as the report's snapshot. Existing clients posting the legacy
-JSON payload keep the previous email/Discord behavior and do not create GitHub
-issues without publication consent.
+stored as the report's snapshot. Legacy JSON clients use the same report
+pipeline with defaults: bug report, no screenshots or private details, and no
+dedicated-channel post.
 
 ## GitHub setup
 
@@ -49,7 +51,7 @@ BUG_REPORT_GITHUB_TOKEN=your-fine-grained-token
 
 Restart the web process and Django Q worker after changing them. Do not commit
 the token. Issues must be enabled in the chosen repository. Choose its visibility
-with the publication notice in mind; reporters do not need GitHub accounts.
+with the public report content in mind; reporters do not need GitHub accounts.
 
 Create these repository labels before enabling the integration:
 
@@ -72,9 +74,12 @@ asynchronous.
 Each destination records successful delivery. Failed deliveries retry through
 Django Q up to the configured attempt limit, skipping successful destinations.
 The issue body contains a report marker, which is checked before creating an
-issue again. Discord retains the existing per-game routing and shared fallback.
-Only the opted-in reporter's configured Discord ID is allowed to ping;
-Discord's channel access and notification settings still apply.
+issue again. Discord always posts to the website-bug-reports channel
+(`WEBHOOK_BUG_REPORTS`). When the reporter leaves the Discord checkbox ticked
+and the game has a `GameWebhook` row, the report is also posted to that
+dedicated channel; both Discord posts record success independently. Reports
+never mention or ping the reporter. Discord's channel access and notification
+settings still apply.
 
 GitHub failure does not block email or Discord. Those messages include the
 game link and report reference and say the issue was not published. If GitHub

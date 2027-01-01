@@ -10,12 +10,10 @@ const props = defineProps({
 const emit = defineEmits(["close"])
 const initialOptions = cachedBugReportOptions()
 const labels = ref(initialOptions?.labels ?? null)
-const hasDiscord = ref(initialOptions?.hasDiscord ?? false)
 const kind = ref("bug")
 const description = ref("")
 const privateDetails = ref("")
-const mentionReporter = ref(true)
-const publicConsent = ref(false)
+const postToDiscord = ref(true)
 const images = ref([])
 const imagesSkipped = ref(false)
 const fileInput = ref(null)
@@ -41,7 +39,6 @@ onMounted(async () => {
 		try {
 			const options = await loadBugReportOptions()
 			labels.value = options.labels
-			hasDiscord.value = options.hasDiscord
 			await nextTick()
 		} catch (failure) {
 			console.error("Unable to load report form:", failure)
@@ -86,18 +83,13 @@ async function submit() {
 		error.value = labels.value.descriptionRequired
 		return
 	}
-	if (!publicConsent.value) {
-		error.value = labels.value.consentRequired
-		return
-	}
 	isSending.value = true
 	try {
 		const body = new FormData()
 		for (const [key, value] of Object.entries({
 			gameID: props.gameId, gameData: props.getGameData(), submissionID,
 			kind: kind.value, description: description.value.trim(),
-			privateDetails: privateDetails.value, mentionReporter: hasDiscord.value && mentionReporter.value,
-			publicConsent: publicConsent.value,
+			privateDetails: privateDetails.value, postToDiscord: postToDiscord.value,
 		})) body.append(key, value)
 		for (const image of images.value) body.append("screenshots", image.file)
 		const csrf = document.cookie.split("; ").find(cookie => cookie.startsWith("csrftoken="))?.slice(10)
@@ -140,9 +132,8 @@ async function submit() {
 					</figure>
 				</div>
 				<label>{{ labels.private }}<textarea v-model="privateDetails" name="privateDetails" rows="2" maxlength="5000"></textarea></label>
-				<label v-if="hasDiscord" class="reportCheck"><input v-model="mentionReporter" type="checkbox" />{{ labels.mention }}</label>
-				<label class="reportCheck reportConsent"><input v-model="publicConsent" type="checkbox" @change="error = ''" />{{ labels.consent }}</label>
-				<button class="actionsLineButton reportSend" type="submit" :disabled="isSending" :aria-disabled="!description.trim() || !publicConsent">{{ isSending ? labels.sending : labels.send }}</button>
+				<label class="reportCheck"><input v-model="postToDiscord" type="checkbox" @change="error = ''" />{{ labels.postToDiscord }}</label>
+				<button class="actionsLineButton reportSend" type="submit" :disabled="isSending" :aria-disabled="!description.trim()">{{ isSending ? labels.sending : labels.send }}</button>
 			</fieldset>
 		</form>
 		<button class="actionsLineButton" type="button" :disabled="isSending" @click="emit('close')">{{ labels.cancel }}</button>
@@ -163,7 +154,6 @@ select { width: auto; min-width: 150px; }
 .reportHint { margin: 4px 0 10px; font-size: 13px; line-height: 1.4; }
 .reportCheck { display: flex; align-items: flex-start; gap: 8px; line-height: 1.4; font-weight: normal; }
 .reportCheck input { flex: 0 0 auto; margin: 3px 0 0; }
-.reportConsent { padding: 10px; background: #eaf5ff; border: 1px solid #94afc3; border-radius: 4px; }
 .reportAddImages, figcaption button { cursor: pointer; }
 .reportImages { display: flex; flex-wrap: wrap; gap: 10px; }
 figure { width: 140px; margin: 8px 0; }

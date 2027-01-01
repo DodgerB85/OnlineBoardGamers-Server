@@ -228,13 +228,12 @@
                             <h2>{% translate "Report a bug or suggestion" %}</h2>
                             <form id="bugReportForm" method="post" action="{% url 'HLC:bugEntry' %}" enctype="multipart/form-data" novalidate>
                               {% csrf_token %}
-                              <p>{% translate "Help us improve the game. Your report will be tracked on GitHub and shared on Discord." %}</p>
+                              <p>{% translate "Help us improve the game. Your report will be tracked on GitHub" %}</p>
                               <p><label>{% translate "Report type" %} <select name="kind"><option value="bug">{% translate "Bug" %}</option><option value="suggestion">{% translate "Suggestion" %}</option></select></label></p>
                               <p><label>{% translate "Public Description (Shown on Discord & GitHub)" %}<br><textarea name="description" id="bugContent" rows="5" cols="100" maxlength="5000"></textarea></label></p>
                               <p><b>{% translate "Screenshots (optional)" %}</b><br>{% translate "You can upload a screenshot to Discord." %}</p>
                               <p><label>{% translate "Private details (optional, these will only be emailed to the admin)" %}<br><textarea name="privateDetails" rows="2" cols="100" maxlength="5000"></textarea></label></p>
-                              {% if user.profile.discord_id %}<p><label><input name="mentionReporter" type="checkbox" checked>{% translate "Mention me on Discord when this report is posted." %}</label></p>{% endif %}
-                              <p><label><input name="publicConsent" type="checkbox">{% translate "My description may be posted on GitHub and Discord for info/bug fixing." %}</label></p>
+                              <p><label><input name="postToDiscord" type="checkbox" checked>{% translate "Post to discord to improve response time" %}</label></p>
                               <p id="bugError" class="errorText" role="alert"></p>
                               <button type="submit" class="actionsLineButton" id="submitBug">{% translate "Send report" %}</button>
                               <button type="button" class="actionsLineButton" id="resetBug">{% translate "Cancel" %}</button>

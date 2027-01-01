@@ -1,4 +1,5 @@
 import json
+import uuid
 
 from decouple import config
 from django.contrib import messages
@@ -324,8 +325,6 @@ def shared_save_notes(request, game_code, json_key="notes"):
 
 
 def shared_bug_entry(request, game_code, extra_info_fn=None):
-    from django_q.tasks import async_task
-
     if request.method != "POST":
         return JsonResponse({"error": "POST request required."}, status=400)
 
@@ -355,19 +354,18 @@ def shared_bug_entry(request, game_code, extra_info_fn=None):
     if is_form:
         return create_report(request, currentGame, extra_info)
 
-    async_task("Lobby.sharedFunctions.sharedNotifications.SN_sendBugReportEmail",
-        request.user.username,
-        request.user.email,
-        game_code,
-        gameID,
-        jsonData["gameData"],
-        description,
-        currentGame.rewindData,
-        extra_info,
+    return create_report(
+        request, currentGame, extra_info,
+        data={
+            "description": description,
+            "privateDetails": "",
+            "kind": "bug",
+            "gameData": jsonData.get("gameData", ""),
+            "postToDiscord": "false",
+        },
+        uploads=[],
+        submission_id=uuid.uuid4(),
     )
-
-
-    return JsonResponse({"bugEntrySuccess": True})
 
 
 def shared_cast_vote(request):

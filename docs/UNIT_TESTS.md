@@ -35,10 +35,10 @@ Run on Linux with `.venv/bin/python manage.py test tests.test_momentum --keepdb`
 
 ## Conventions
 
-- `tests/test_bug_reports.py`: publication consent, per-game issue numbers,
+- `tests/test_bug_reports.py`: default Discord checkbox, per-game issue numbers,
   public game data by stage, snapshot access, image limits, 30-day cleanup, image validation and metadata
   removal, duplicate submissions, queue rollback, GitHub labels/recovery,
-  Discord mentions, independent delivery failures and DEBUG delivery guards.
+  always-on website Discord channel, optional dedicated game channel, independent delivery failures and DEBUG delivery guards.
 - `tests/test_webhook_urls.py` / `tests/test_webhooks.py`: Discord/Slack URL
   checks, generic (ntfy-style) HTTPS webhook validation and SSRF guards, adding
   and testing a webhook from the profile, and plain-text delivery.

@@ -39,9 +39,9 @@ PRIVATE_KEYS = {"chat", "chatdata", "notes", "email"}
 @login_required
 @require_GET
 def report_options(request):
-    return JsonResponse({"hasDiscord": bool(request.user.profile.discord_id), "labels": {
+    return JsonResponse({"labels": {
         "heading": gettext("Report a bug or suggestion"),
-        "intro": gettext("Help us improve the game. Your report will be tracked on GitHub and shared on Discord."),
+        "intro": gettext("Help us improve the game. Your report will be tracked on GitHub"),
         "kind": gettext("Report type"), "bug": gettext("Bug"), "suggestion": gettext("Suggestion"),
         "publicDescription": gettext("Public Description (Shown on Discord & GitHub)"),
         "hint": gettext("What happened, and what did you expect? For suggestions, describe the change and why it would help."),
@@ -51,13 +51,11 @@ def report_options(request):
         "imageError": gettext("Choose up to 3 PNG, JPEG or WebP images, 5 MB each."),
         "imagesSkipped": gettext("The screenshot limit was reached, so your report was sent without screenshots."),
         "private": gettext("Private details (optional, these will only be emailed to the admin)"),
-        "mention": gettext("Mention me on Discord when this report is posted."),
-        "consent": gettext("My description, screenshots and, for games still in testing, the game data I can see may be posted publicly on GitHub and Discord."),
+        "postToDiscord": gettext("Post to discord to improve response time"),
         "send": gettext("Send report"), "sending": gettext("Sending…"), "cancel": gettext("Close"),
         "success": gettext("Report received. Thank you!"), "reference": gettext("Report reference"),
         "error": gettext("The report could not be sent. Your draft has been kept; please try again."),
         "descriptionRequired": gettext("Enter a public description."),
-        "consentRequired": gettext("Tick the box confirming your report may be posted on GitHub and Discord."),
     }})
 
 
@@ -144,24 +142,31 @@ def delete_expired_report_data():
     return images, reports
 
 
-def create_report(request, game, extra_info):
-    data = request.POST
+def create_report(request, game, extra_info, data=None, uploads=None, submission_id=None):
+    is_form = data is None
+    if is_form:
+        data = request.POST
+        uploads = request.FILES.getlist("screenshots")
+        if len(uploads) > 3 or set(request.FILES) - {"screenshots"}:
+            return JsonResponse({"error": gettext("You can attach up to three screenshots.")}, status=400)
+    else:
+        uploads = uploads or []
+        if len(uploads) > 3:
+            return JsonResponse({"error": gettext("You can attach up to three screenshots.")}, status=400)
     description = data.get("description", "").strip()
     private_details = data.get("privateDetails", "")
     kind = data.get("kind", "bug")
     if not description or len(description) > 5000 or len(private_details) > 5000:
         return JsonResponse({"error": gettext("Enter a description. Each details field allows up to 5000 characters.")}, status=400)
-    if kind not in ("bug", "suggestion") or data.get("publicConsent") != "true":
-        return JsonResponse({"error": gettext("Confirm that your report may be posted on GitHub and Discord.")}, status=400)
-    try:
-        report_id = uuid.UUID(data.get("submissionID", ""))
-    except ValueError:
-        return JsonResponse({"error": gettext("Invalid report reference. Reload the page and try again.")}, status=400)
-    uploads = request.FILES.getlist("screenshots")
-    if len(uploads) > 3 or set(request.FILES) - {"screenshots"}:
-        return JsonResponse({"error": gettext("You can attach up to three screenshots.")}, status=400)
+    if kind not in ("bug", "suggestion"):
+        return JsonResponse({"error": gettext("Invalid report type.")}, status=400)
+    if submission_id is None:
+        try:
+            submission_id = uuid.UUID(data.get("submissionID", ""))
+        except (ValueError, TypeError):
+            return JsonResponse({"error": gettext("Invalid report reference. Reload the page and try again.")}, status=400)
     recent_reports = BugReport.objects.filter(reporter=request.user, created_at__gte=timezone.now() - timedelta(days=1))
-    if recent_reports.exclude(pk=report_id).count() >= MAX_USER_REPORTS_PER_DAY:
+    if recent_reports.exclude(pk=submission_id).count() >= MAX_USER_REPORTS_PER_DAY:
         return JsonResponse({"error": gettext("Too many bug reports. Please try again later.")}, status=429)
     try:
         images = [] if image_limit_reached(request.user, len(uploads)) else [clean_image(upload) for upload in uploads]
@@ -172,11 +177,11 @@ def create_report(request, game, extra_info):
     with transaction.atomic():
         # The row lock gives simultaneous reports for one game different numbers.
         counter = BugReportCounter.objects.select_for_update().get(game_code=game.gameCode)
-        report, created = BugReport.objects.get_or_create(id=report_id, defaults={
+        report, created = BugReport.objects.get_or_create(id=submission_id, defaults={
             "reporter": request.user, "game_code": game.gameCode, "game_id": game.id,
             "stage": settings.GAME_STAGES.get(game.gameCode, "RELEASED"),
             "kind": kind, "title": f"{game.gameCode} issue {counter.last_number + 1}", "description": description,
-            "mention_reporter": data.get("mentionReporter") == "true",
+            "post_to_game_discord": data.get("postToDiscord") == "true",
         })
         if report.reporter_id != request.user.id or report.game_id != game.id:
             return JsonResponse({"error": gettext("Invalid report reference.")}, status=400)
@@ -280,28 +285,28 @@ def deliver_report(report_id, email_body):
                 failures.append(f"Email: {type(error).__name__}")
                 print(f"Bug report {report.id}: email delivery failed: {error}")
 
-        if not settings.DEBUG and not report.discord_sent:
-            discord_id = report.reporter.profile.discord_id if report.reporter and report.mention_reporter else None
-            if not (discord_id and discord_id.isascii() and discord_id.isdigit()):
-                discord_id = None
-            author = f"<@{discord_id}>" if discord_id else "a player"
+        if not settings.DEBUG:
             message = (
                 f"BUG REPORT · {report.game_code} · {report.stage} · {report.kind}\n"
-                f"{report.title}\nReported by {author}\n"
+                f"{report.title}\nReported by a player\n"
                 f"Game: https://www.onlineboardgamers.com/{report.game_code}/{report.game_id}/show/\n"
                 f"{report.description[:900]}\n{issue_line}"
             )
             for image in report.images.all():
                 message += image_url(image) + "\n"
-            webhook = GameWebhook.objects.filter(gameCode=report.game_code).first()
-            kwargs = {"mention_user_id": discord_id}
-            sent = webhook and SN_sendAdminErrorMessage(message, webhook_url=webhook.url, **kwargs)
-            if not sent:
-                sent = SN_sendAdminErrorMessage(message, webhook_key="WEBHOOK_BUG_REPORTS", **kwargs)
-            if sent:
-                report.discord_sent = True
-                report.save(update_fields=["discord_sent"])
-            else:
-                failures.append("Discord: delivery failed")
+            if not report.discord_sent:
+                if SN_sendAdminErrorMessage(message, webhook_key="WEBHOOK_BUG_REPORTS"):
+                    report.discord_sent = True
+                    report.save(update_fields=["discord_sent"])
+                else:
+                    failures.append("Discord: delivery failed")
+            if report.post_to_game_discord and not report.game_discord_sent:
+                webhook = GameWebhook.objects.filter(gameCode=report.game_code).first()
+                if webhook:
+                    if SN_sendAdminErrorMessage(message, webhook_url=webhook.url):
+                        report.game_discord_sent = True
+                        report.save(update_fields=["game_discord_sent"])
+                    else:
+                        failures.append("Game Discord: delivery failed")
         if failures:
             raise RuntimeError(f"Bug report {report.id}: " + "; ".join(failures))
