@@ -101,15 +101,15 @@ readable; put the compact codec at the storage boundary (`rules_engine.dump` /
 `load`), and measure four things separately: stored DB chars, decoded stored
 payload chars, runtime expanded state, and transfer/replay response bytes.
 
-**Server-engine shape** (`STORAGE_VERSION = 2`, 30 positional slots; see
+**Server-engine shape** (`STORAGE_VERSION = 3`, 26 positional slots; see
 `_pack`/`_unpack` in `LBR/rules_engine.py` for the exact codec):
 
 ```python
 # [version, v, numSeats, map, finishRound,
 #  tiles_sparse, leaders_sparse, treasures_idx, catastrophes_idx, unification,
-#  monuments, availableMonuments, players_compact, bag, bagCount, activeSeat,
-#  actionsUsed, turnNumber, pending, followUp, war, revolt, gameOver, standings,
-#  history, displayNames, lastActionID, seed, rng, startPlayer]
+#  monuments, availableMonuments, players_compact, bag, activeSeat,
+#  actionsUsed, turnNumber, pending, followUp, war, revolt,
+#  history, displayNames, lastActionID, seed, rng]
 #
 # All enums are numeric indexes; default/absent optional records are 0.
 #   map:                 index in MAP_NAMES
@@ -129,10 +129,18 @@ payload chars, runtime expanded state, and transfer/replay response bytes.
 #                            defenderPos, attackerSupport, defenderSupport,
 #                            sentFlags], ...]]
 #   revolt:              0 or one conflict tuple
-#   standings:           0 or [rows [[seat, score, treasures, total,
-#                          R,B,G,K], ...], winners]
+#   history:             compact rows [event, seat, delta, packedParams?];
+#                          single-value params are integers/bitfields
+#                          (tile/leader pos+colour+conflict flags, swap RGBK
+#                          bytes, support count+colour, monument pos+type,
+#                          conflict colour+loser+pos, evict owner+colour+pos);
+#                          over reason is folded into the over event code
 #   followUp/displayNames/lastActionID: 0 when absent (displayNames keeps
 #                          genuine user labels; lastActionID is the retry id)
+#
+# Derived, not stored: bagCount is the sum of bag; gameOver is an over event
+# in history; startPlayer is the first decision seat (else 0); final standings
+# are recomputed from scores, over reason and departed-seat flags.
 ```
 
 - **Deterministic bytes:** `dump()` gzips the compact tuple with
@@ -164,11 +172,13 @@ payload chars, runtime expanded state, and transfer/replay response bytes.
   tiles, `monument` keeps position/type).
 - **History:** rows stay `[event, seat, deltaSeconds, params]` compact arrays
   and every history row the engine can derive must stay representable. Do not
-  store hidden refresh or swap draw arrays: replay regenerates draws from the
-  saved seed, projections redact them anyway, and the display history only
-  needs the `refresh` row for turn derivation. The starting hands in the first `start` row
-  stay because the engine's replay consumes them. Server-appended rows decode
-  the state, append, and re-encode; never `json.dumps` a recently dumped payload.
+  store hidden refresh rows, refresh/swap draw arrays or opening hands:
+  replay regenerates draws and the seeded deal from the saved seed, and both
+  server and client derive turn numbers from the normal-action/follow-up
+  sequence (`LBR/history.py::derive_turns` and its JS mirror). The server
+  reinjects the seeded starting hands into the decoded adapter row only for
+  the native replay call. Server-appended rows decode the state, append, and
+  re-encode; never `json.dumps` a recently dumped payload.
 - **Rewind:** `Game.rewindData` is a flat JSON array of compressed state
   strings, capped at 20. `rewindTempData` is one JSON-encoded point. Rewind
   still refuses to cross a hidden draw; do not keep older points there.
@@ -195,12 +205,13 @@ payload chars, runtime expanded state, and transfer/replay response bytes.
 
 `tests/test_lbr_setup.py` pins the format with compressed-state, deterministic
 dump, corrupt and malformed-version payload rejection, compact-tuple
-round-trip, replay-log reconstruction for every decision event, hidden
-refresh/swap-draw removal, flat-rewind and gzip-transfer tests. The v2 tuple
-replaces the remaining string enum/nested-object slots (map, monuments,
-available monuments, players, pending/war/revolt/standings) with numeric and
-sparse forms; a new 2-player state is about 290 raw JSON chars and 208 stored
-base64 chars.
+round-trip, replay-log reconstruction for every decision event, refresh/start-
+hand removal, packed history params, flat-rewind and gzip-transfer tests. The
+v2 tuple replaced string enum/nested-object slots with numeric and sparse
+forms; v3 removes the derived bagCount/gameOver/standings/startPlayer slots,
+drops refresh rows and start hands, and packs single-value history params
+(including the over reason in the event code). A new 2-player state is about
+262 raw JSON chars and 196 stored base64 chars (v2: 290/208).
 `tests.test_lbr_parity` proves the native and Wasm engines still agree.
 
 Dev tool: [`tools/playtest/rust_game_fixture.py`](../tools/playtest/README.md) saves a game's `gameData` as a fixture and loads it as a new game, and PPF's `find_decision` example finds positions with a given pending decision.

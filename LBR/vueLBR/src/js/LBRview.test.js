@@ -158,26 +158,26 @@ test("history rows synthesize the welcome card and mark turn and game boundaries
 	assert.equal(rows[3].boundary, true);
 });
 
-test("compact history rows derive timestamps and turns from deltas and refreshes", () => {
+test("compact history rows derive timestamps and turns from deltas and actions", () => {
 	const pass = HISTORY_ACTION_CODES.pass;
 	const history = [
-		[HIST_START, -1, 0, [2]],
+		[HIST_START, -1, 0, 2],
 		[pass, 0, 10],
-		[HIST_REFRESH, -1, 5],
+		[pass, 0, 0],
 		[pass, 1, 20],
-		[HIST_REFRESH, -1, 10],
+		[pass, 1, 0],
 		[HIST_REWIND, 0, 321],
-		[HIST_KICK, 1, 400, [0]],
+		[HIST_KICK, 1, 400, 0],
 	];
 	const rows = historyRows(history, ["Ann", "Bob"], "Welcome!", 2);
 	const rewind = rows.find((row) => row.index === 5);
 	const kick = rows.find((row) => row.index === 6);
-	assert.equal(rewind.time, 366);
+	assert.equal(rewind.time, 351);
 	assert.equal(rewind.turn, 2);
 	assert.equal(kick.seat, 1);
-	assert.equal(kick.time, 766);
+	assert.equal(kick.time, 751);
 	assert.equal(kick.turn, 2);
-	assert.equal(rows.some((row) => row.index === 2 || row.index === 4), false);
+	assert.equal(rows.some((row) => row.index === 0), false);
 	assert.deepEqual(rewind.parts, [{ text: en.history.shortRewind }]);
 	assert.equal(historyTitle(history[5], ["Ann", "Bob"]), "Ann rewound the game to here.");
 	assert.deepEqual(kick.parts, [{ text: en.history.shortKick }]);

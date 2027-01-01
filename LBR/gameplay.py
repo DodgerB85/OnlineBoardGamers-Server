@@ -163,6 +163,25 @@ def final_standings(state, game, extra_departed=(), winner_seats=None):
     return {**standings, "rows": live_rows + departed_rows, "winners": winners}
 
 
+def finished_standings(state, game):
+    """Recompute the final table from scores, departed seats and finish reason."""
+    over = next(
+        (entry for entry in reversed(state.get("history", [])) if lbr_history.event_name(entry) == "over"),
+        None,
+    )
+    if over and lbr_history.over_reason(over) == "lastPlayer":
+        # A surviving human wins regardless of score; with no human left,
+        # rank the remaining AI seats by score.
+        humans = list(
+            game.players.filter(
+                player__isnull=False, is_ai=False, is_missing=False, is_kicked=False,
+            ).values_list("seat_order", flat=True)
+        )
+        if len(humans) <= 1:
+            return final_standings(state, game, winner_seats=humans or None)
+    return final_standings(state, game)
+
+
 def projection(game, pov, user):
     if not game.gameData:
         return ""
@@ -181,24 +200,7 @@ def projection(game, pov, user):
         logger.exception("LBR projection failed for game %s", game.id)
         return ""
     if projected.get("gameOver"):
-        # The stored standings are derived data from the build that finished
-        # the game; recompute so old saves show the current tiebreak winner.
-        over = next(
-            (entry for entry in reversed(state.get("history", [])) if lbr_history.event_name(entry) == "over"),
-            None,
-        )
-        if over and lbr_history.over_reason(over) == "lastPlayer":
-            # A surviving human wins regardless of score; with no human left,
-            # rank the remaining AI seats by score.
-            humans = list(
-                game.players.filter(
-                    player__isnull=False, is_ai=False, is_missing=False, is_kicked=False,
-                ).values_list("seat_order", flat=True)
-            )
-            if len(humans) <= 1:
-                projected["standings"] = final_standings(state, game, winner_seats=humans or None)
-        else:
-            projected["standings"] = final_standings(state, game)
+        projected["standings"] = finished_standings(state, game)
     # Rust tracks seat turns for move processing. The table counts full rounds.
     projected["turnNumber"] = round_number(state["turnNumber"], state["numSeats"])
     return json.dumps(projected, separators=(",", ":"))
@@ -215,6 +217,9 @@ def replay_data(game, pov, user):
         reveal_scores=practice,
     )
     history = replay["history"]
-    for position, turn in zip(replay["positions"], lbr_history.derive_turns(history, state["numSeats"])):
-        position["turnNumber"] = turn
+    turns = lbr_history.derive_turns(history, state["numSeats"])
+    last_turn = round_number(state["turnNumber"], state["numSeats"])
+    positions = replay["positions"]
+    for index, position in enumerate(positions):
+        position["turnNumber"] = turns[index + 1] if index + 1 < len(turns) else last_turn
     return replay

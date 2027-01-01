@@ -623,7 +623,6 @@ def commit_state(
     finished = bool(new_state.get("gameOver"))
     if finished:
         standings = gameplay.final_standings(new_state, currentGame, winner_seats=winner_seats)
-        new_state["standings"] = standings
     else:
         standings = {"rows": [], "winners": []}
     next_seats = [] if finished else [state_actor(new_state)]
@@ -706,8 +705,7 @@ def apply_departure(request, currentGame, presenter, target_gp, action, final_po
             steps += 1
         finished = bool(state.get("gameOver"))
         if finished:
-            standings = gameplay.final_standings(state, currentGame)
-            state["standings"] = standings
+            standings = gameplay.finished_standings(state, currentGame)
             winner_seats = standings.get("winners", [])
             winner_names = presenter.namesForSeats(winner_seats)
             final_positions = [row["seat"] for row in standings.get("rows", [])]
@@ -747,7 +745,13 @@ def apply_departure(request, currentGame, presenter, target_gp, action, final_po
         start_index = len(history) - 2
         final_position = stamp_new_history_entries(final_position, start_index, currentGame.created)
         game_data = rules_engine.dump(final_position)
-        winner_seats = final_position["standings"]["winners"]
+        live_humans = list(
+            currentGame.players.filter(
+                player__isnull=False, is_ai=False, is_missing=False, is_kicked=False,
+            ).values_list("seat_order", flat=True)
+        )
+        standings = gameplay.final_standings(final_position, currentGame, winner_seats=live_humans or None)
+        winner_seats = standings["winners"]
         actor_name = (
             voter_gp.player.username if voter_gp and voter_gp.player
             else target_gp.player.username if target_gp.player
@@ -766,7 +770,7 @@ def apply_departure(request, currentGame, presenter, target_gp, action, final_po
             status="FINISHED",
             winner=[],
             winner_seats=winner_seats,
-            final_positions=[row["seat"] for row in final_position["standings"]["rows"]],
+            final_positions=[row["seat"] for row in standings["rows"]],
             save_rewind=False,
             request=request,
         )
@@ -783,15 +787,8 @@ def prepare_departure_finish(game, departing_player):
 
     # The server derives the end position instead of trusting client scores.
     state = gameplay.ensure_state(game)
-    finished = rules_engine.finish(state, "lastPlayer")
-    finished["standings"] = gameplay.final_standings(
-        finished,
-        game,
-        extra_departed={departing_player.seat_order},
-        # A surviving human wins outright; with only AI seats live, rank by score.
-        winner_seats=remaining or None,
-    )
-    return finished
+    # Standings are recomputed after the departing seat is marked missing.
+    return rules_engine.finish(state, "lastPlayer")
 
 
 def save_lbr_state(

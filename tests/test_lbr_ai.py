@@ -109,7 +109,7 @@ class LBRAISeatCreationTests(TestCase):
         game.refresh_from_db()
         self.assertEqual(game.gameStatus, "FINISHED")
         finished = rules_engine.load(game.gameData)
-        standings = finished["standings"]
+        standings = gameplay.final_standings(finished, game)
         self.assertEqual(standings["winners"], [2])
         self.assertEqual(standings["rows"][0]["seat"], 2)
         self.assertEqual(standings["rows"][0]["score"], 4)
@@ -167,7 +167,8 @@ class LBRAISeatCreationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         game.refresh_from_db()
         self.assertEqual(game.gameStatus, "FINISHED")
-        standings = rules_engine.load(game.gameData)["standings"]
+        finished = rules_engine.load(game.gameData)
+        standings = gameplay.final_standings(finished, game)
         self.assertEqual(standings["winners"], [seats[1]])
         row = next(row for row in standings["rows"] if row["seat"] == creator.seat_order)
         self.assertEqual(row["score"], 5)
@@ -222,7 +223,8 @@ class LBRAISeatCreationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         game.refresh_from_db()
         self.assertEqual(game.gameStatus, "FINISHED")
-        standings = rules_engine.load(game.gameData)["standings"]
+        finished = rules_engine.load(game.gameData)
+        standings = gameplay.final_standings(finished, game)
         self.assertEqual(standings["winners"], [0, 1])
         self.assertEqual(
             set(game.players.filter(winner=True).values_list("seat_order", flat=True)),
@@ -254,7 +256,7 @@ class LBRAISeatCreationTests(TestCase):
         game.refresh_from_db()
         self.assertEqual(game.gameStatus, "FINISHED")
         finished = rules_engine.load(game.gameData)
-        self.assertEqual(finished["standings"]["winners"], [creator.seat_order])
+        self.assertEqual(gameplay.finished_standings(finished, game)["winners"], [creator.seat_order])
         self.assertEqual(
             list(game.players.filter(winner=True).values_list("seat_order", flat=True)),
             [creator.seat_order],
@@ -340,7 +342,10 @@ class LBRAITakeoverTests(TestCase):
         self.assertEqual(response.json()["missingPlayers"], [self.other.username])
         state = rules_engine.load(self.game.gameData)
         self.assertEqual(len(state["history"]), len(old_history) + 2)
-        self.assertEqual([entry[0] for entry in state["history"]][-2:], [rfLBR.HIST_LEAVE, rfLBR.HIST_OVER])
+        self.assertEqual(
+            [entry[0] for entry in state["history"]][-2:],
+            [rfLBR.HIST_LEAVE, rfLBR.HIST_OVER_LAST_PLAYER],
+        )
         self.assertNotEqual(str(self.game.latestUpdate), str(old_latest_update))
 
     def test_resigned_player_becomes_a_spectator_and_cannot_move(self):

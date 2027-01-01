@@ -1,8 +1,12 @@
 // Compact LBR history codec. Mirrors LBR/history.py: stored rows are
-// [event, playerIndex, deltaSeconds, params?]; the Rust Wasm adapter speaks
-// keyed objects internally, so the rules facade encodes/decodes at that boundary.
+// [event, playerIndex, deltaSeconds, params?]; single-value params are packed
+// into one integer. The Rust Wasm adapter speaks keyed objects internally, so
+// the rules facade encodes/decodes at that boundary.
 import {
 	COLOURS,
+	HIST_OVER_BAG,
+	HIST_OVER_CODES,
+	HIST_OVER_REASONS,
 	HISTORY_ACTION_CODES,
 	HISTORY_EVENT_NAMES,
 	HISTORY_SYSTEM_CODES,
@@ -11,6 +15,9 @@ import {
 } from "./LBRreference.js";
 
 const number = (value) => typeof value === "number" && Number.isFinite(value);
+const NORMAL_EVENTS = new Set(["tile", "leader", "withdraw", "cat", "swap", "pass", "endTurn"]);
+const PENDING_EVENTS = new Set(["treasure", "monument", "declineMonument", "warOrder", "support", "war", "revolt", "evict"]);
+const SYSTEM_EVENTS = new Set(["start", "kick", "leave", "rewind"]);
 
 function bag(value) {
 	if (Array.isArray(value)) return COLOURS.map((_, index) => (number(value[index]) ? value[index] : 0));
@@ -32,7 +39,36 @@ function colourName(value) {
 }
 
 function monumentIndex(value) {
-	return MONUMENT_TYPES.indexOf(value);
+	const index = MONUMENT_TYPES.indexOf(value);
+	return index >= 0 ? index : 0;
+}
+
+function monumentName(value) {
+	return Number.isInteger(value) && value >= 0 && value < MONUMENT_TYPES.length ? MONUMENT_TYPES[value] : "";
+}
+
+function packTile(colour, pos, conflict = 0) {
+	return (pos << 4) | (colourIndex(colour) << 2) | conflict;
+}
+
+function packSwap(values) {
+	return values[0] | (values[1] << 8) | (values[2] << 16) | (values[3] << 24);
+}
+
+function unpackSwap(packed) {
+	return [0, 1, 2, 3].map((index) => (packed >> (8 * index)) & 255);
+}
+
+function packConflict(colour, loser, pos) {
+	return (pos << 5) | ((loser + 1) << 2) | colourIndex(colour);
+}
+
+function unpackConflict(packed) {
+	return {
+		colour: colourName(packed & 3),
+		loser: ((packed >> 2) & 7) - 1,
+		pos: packed >> 5,
+	};
 }
 
 export function historyEvent(entry) {
@@ -44,7 +80,7 @@ export function historyEvent(entry) {
 
 export function historySeat(entry) {
 	if (Array.isArray(entry)) return Number.isInteger(entry[1]) ? entry[1] : -1;
-	return entry && typeof entry === "object" ? entry.s ?? -1 : -1;
+	return entry && typeof entry === "object" && Number.isInteger(entry.s) ? entry.s : -1;
 }
 
 export function historyDelta(entry) {
@@ -59,11 +95,13 @@ export function historyDelta(entry) {
 
 export function overReason(entry) {
 	if (Array.isArray(entry)) {
+		if (HIST_OVER_REASONS[entry[0]] !== undefined) return HIST_OVER_REASONS[entry[0]];
 		const params = entry[3];
 		if (Array.isArray(params) && params.length) {
 			if (Number.isInteger(params[0]) && OVER_REASONS[params[0]] !== undefined) return OVER_REASONS[params[0]];
 			if (typeof params[0] === "string") return params[0];
 		}
+		if (Number.isInteger(params) && OVER_REASONS[params] !== undefined) return OVER_REASONS[params];
 		return "";
 	}
 	return entry && typeof entry === "object" ? entry.r ?? "" : "";
@@ -71,44 +109,42 @@ export function overReason(entry) {
 
 export function encodeEntry(entry, delta = 0) {
 	if (Array.isArray(entry)) {
+		if (historyEvent(entry) === "refresh") return null;
 		const row = [entry[0] ?? HISTORY_SYSTEM_CODES.start, entry[1] ?? -1, Math.max(0, Number(delta) || 0)];
 		if (entry.length > 3 && entry[3] != null) row.push(entry[3]);
 		return row;
 	}
 	if (!entry || typeof entry !== "object") return null;
 	const action = entry.a ?? "";
+	if (action === "refresh") return null;
 	const seat = Number.isInteger(entry.s) ? entry.s : -1;
+	if (action === "over") {
+		return [HIST_OVER_CODES[entry.r] ?? HIST_OVER_BAG, seat, Math.max(0, Number(delta) || 0)];
+	}
 	let params = null;
 	switch (action) {
 		case "start": {
-			const hands = Array.isArray(entry.h) ? entry.h : null;
-			if (hands && hands.length) {
-				params = [Number.isInteger(entry.n) ? entry.n : hands.length];
-				for (const hand of hands) params.push(...bag(hand));
-			} else if (Number.isInteger(entry.n)) params = [entry.n];
+			if (Number.isInteger(entry.n)) params = entry.n;
+			else if (Array.isArray(entry.h) && entry.h.length) params = entry.h.length;
 			break;
 		}
-		case "refresh":
-			// Hidden draws come from the seeded replay; keep only the row.
-			params = null;
-			break;
 		case "tile":
-		case "leader":
-			params = [colourIndex(entry.c), Number.isInteger(entry.p) ? entry.p : -1];
-			if (entry.x === "war") params.push(1);
-			else if (entry.x === "revolt") params.push(2);
+		case "leader": {
+			const conflict = entry.x === "war" ? 1 : entry.x === "revolt" ? 2 : 0;
+			params = packTile(entry.c, Number.isInteger(entry.p) ? entry.p : -1, conflict);
 			break;
+		}
 		case "withdraw":
-			params = [colourIndex(entry.c)];
+			params = colourIndex(entry.c);
 			break;
 		case "cat":
-			params = [Number.isInteger(entry.p) ? entry.p : -1];
+			params = Number.isInteger(entry.p) ? entry.p : -1;
 			break;
 		case "swap":
-			params = bag(entry.t);
+			params = packSwap(bag(entry.t));
 			break;
 		case "warOrder":
-			params = [colourIndex(entry.c ?? "R")];
+			params = colourIndex(entry.c ?? "R");
 			break;
 		case "pass":
 		case "endTurn":
@@ -120,40 +156,36 @@ export function encodeEntry(entry, delta = 0) {
 		case "treasure": {
 			const keep = Number.isInteger(entry.keep) ? entry.keep : -1;
 			const cells = Array.isArray(entry.cells) ? entry.cells.map(Number) : [];
-			params = cells.length ? [keep, cells] : [keep];
+			params = cells.length ? [keep, cells] : keep;
 			break;
 		}
 		case "support":
-			params = [Number(entry.n) || 0, colourIndex(entry.c ?? "R")];
+			params = ((Number(entry.n) || 0) << 2) | colourIndex(entry.c ?? "R");
 			break;
 		case "monument":
-			params = [Number.isInteger(entry.p) ? entry.p : -1, monumentIndex(entry.t)];
+			params = ((Number.isInteger(entry.p) ? entry.p : -1) << 3) | monumentIndex(entry.t);
 			break;
 		case "war":
 		case "revolt": {
-			params = [colourIndex(entry.c ?? "R"), Number.isInteger(entry.l) ? entry.l : -1, Number.isInteger(entry.p) ? entry.p : -1];
+			const packed = packConflict(entry.c ?? "R", Number.isInteger(entry.l) ? entry.l : -1, Number.isInteger(entry.p) ? entry.p : -1);
 			const cells = Array.isArray(entry.cells) ? entry.cells.map(Number) : [];
-			if (cells.length) params.push(cells);
+			params = cells.length ? [packed, cells] : packed;
 			break;
 		}
 		case "evict":
 			if (entry.o != null && entry.c != null) {
-				params = [Number(entry.o), colourIndex(entry.c), Number.isInteger(entry.p) ? entry.p : -1];
+				params = ((Number.isInteger(entry.p) ? entry.p : -1) << 4) | (colourIndex(entry.c) << 2) | Number(entry.o);
 			}
 			break;
 		case "kick":
-			if (Number.isInteger(entry.b) && entry.b >= 0) params = [entry.b];
-			break;
-		case "over":
-			if (OVER_REASONS.includes(entry.r)) params = [OVER_REASONS.indexOf(entry.r)];
-			else if (entry.r != null) params = [entry.r];
+			if (Number.isInteger(entry.b) && entry.b >= 0) params = entry.b;
 			break;
 		default:
 			break;
 	}
 	const code = HISTORY_ACTION_CODES[action] ?? HISTORY_SYSTEM_CODES[action] ?? action;
 	const row = [code, seat, Math.max(0, Number(delta) || 0)];
-	if (params && params.length) row.push(params);
+	if (params !== null && !(Array.isArray(params) && !params.length)) row.push(params);
 	return row;
 }
 
@@ -162,10 +194,13 @@ export function encodeHistory(history = []) {
 	let cumulative = 0;
 	for (const entry of history || []) {
 		if (Array.isArray(entry)) {
+			if (historyEvent(entry) === "refresh") continue;
 			const delta = historyDelta(entry);
 			cumulative += delta;
-			rows.push(encodeEntry(entry, delta));
+			const row = encodeEntry(entry, delta);
+			if (row) rows.push(row);
 		} else if (entry && typeof entry === "object") {
+			if (entry.a === "refresh") continue;
 			let delta = 0;
 			if (number(entry._dt)) {
 				delta = Math.max(0, entry._dt);
@@ -194,106 +229,95 @@ export function decodeEntry(entry) {
 	switch (action) {
 		case "start":
 			row.s = -1;
-			if (Array.isArray(params) && params.length) {
-				row.n = params[0];
-				const remaining = params.slice(1);
-				const hands = [];
-				for (let index = 0; index + 3 < remaining.length; index += 4) {
-					hands.push(bagDict(remaining.slice(index, index + 4)));
-				}
-				if (hands.length) row.h = hands;
-			}
+			if (Number.isInteger(params)) row.n = params;
 			break;
-		case "refresh":
+		case "over": {
 			row.s = -1;
+			const reason = overReason(entry);
+			if (reason) row.r = reason;
 			break;
+		}
 		case "tile":
 		case "leader": {
-			const values = Array.isArray(params) ? params : [];
-			row.c = colourName(values[0] ?? 0);
-			row.p = values[1] ?? -1;
-			if (values.length > 2) {
-				if (values[2] === 1) row.x = "war";
-				else if (values[2] === 2) row.x = "revolt";
-			}
+			const packed = Number.isInteger(params) ? params : 0;
+			row.c = colourName((packed >> 2) & 3);
+			row.p = packed >> 4;
+			const conflict = packed & 3;
+			if (conflict === 1) row.x = "war";
+			else if (conflict === 2) row.x = "revolt";
 			break;
 		}
-		case "withdraw": {
-			const values = Array.isArray(params) ? params : [];
-			row.c = colourName(values[0] ?? 0);
+		case "withdraw":
+			row.c = colourName(Number.isInteger(params) ? params : 0);
 			break;
-		}
-		case "cat": {
-			const values = Array.isArray(params) ? params : [];
-			row.p = values[0] ?? -1;
+		case "cat":
+			row.p = Number.isInteger(params) ? params : -1;
 			break;
-		}
 		case "swap": {
-			const values = Array.isArray(params) ? params : [];
-			const counts = [0, 1, 2, 3].map((index) => values[index] ?? 0);
+			const counts = unpackSwap(Number.isInteger(params) ? params : 0);
 			row.t = bagDict(counts);
 			row.n = counts.reduce((sum, value) => sum + value, 0);
 			break;
 		}
-		case "warOrder": {
-			const values = Array.isArray(params) ? params : [];
-			if (values.length) row.c = colourName(values[0]);
+		case "warOrder":
+			if (Number.isInteger(params)) row.c = colourName(params & 3);
 			break;
-		}
 		case "pass":
 		case "endTurn":
 		case "declineMonument":
 		case "leave":
 		case "rewind":
 			break;
-		case "treasure": {
-			const values = Array.isArray(params) ? params : [];
-			row.keep = values[0] ?? -1;
-			row.cells = Array.isArray(values[1]) ? values[1] : [];
+		case "treasure":
+			if (Number.isInteger(params)) {
+				row.keep = params;
+				row.cells = [];
+			} else {
+				const values = Array.isArray(params) ? params : [];
+				row.keep = values[0] ?? -1;
+				row.cells = Array.isArray(values[1]) ? values[1] : [];
+			}
 			row.n = row.cells.length;
 			break;
-		}
 		case "support": {
-			const values = Array.isArray(params) ? params : [];
-			row.n = values[0] ?? 0;
-			row.c = colourName(values[1] ?? 0);
+			const packed = Number.isInteger(params) ? params : 0;
+			row.n = packed >> 2;
+			row.c = colourName(packed & 3);
 			break;
 		}
 		case "monument": {
-			const values = Array.isArray(params) ? params : [];
-			row.p = values[0] ?? -1;
-			row.t = MONUMENT_TYPES[values[1]] ?? "";
+			const packed = Number.isInteger(params) ? params : 0;
+			row.p = packed >> 3;
+			row.t = monumentName(packed & 7);
 			break;
 		}
 		case "war":
 		case "revolt": {
-			const values = Array.isArray(params) ? params : [];
-			row.c = colourName(values[0] ?? 0);
-			row.l = values[1] ?? -1;
-			row.p = values[2] ?? -1;
-			row.cells = Array.isArray(values[3]) ? values[3] : [];
-			row.n = row.cells.length;
+			let packed = 0;
+			let cells = [];
+			if (Number.isInteger(params)) packed = params;
+			else if (Array.isArray(params)) {
+				packed = Number.isInteger(params[0]) ? params[0] : 0;
+				cells = Array.isArray(params[1]) ? params[1] : [];
+			}
+			const unpacked = unpackConflict(packed);
+			row.c = unpacked.colour;
+			row.l = unpacked.loser;
+			row.p = unpacked.pos;
+			row.cells = cells;
+			row.n = cells.length;
 			break;
 		}
-		case "evict": {
-			const values = Array.isArray(params) ? params : [];
-			if (values.length >= 2) {
-				row.o = values[0];
-				row.c = colourName(values[1]);
-				row.p = values[2] ?? -1;
+		case "evict":
+			if (Number.isInteger(params)) {
+				row.o = params & 3;
+				row.c = colourName((params >> 2) & 3);
+				row.p = params >> 4;
 			}
 			break;
-		}
-		case "kick": {
-			const values = Array.isArray(params) ? params : [];
-			if (values.length) row.b = values[0];
+		case "kick":
+			if (Number.isInteger(params)) row.b = params;
 			break;
-		}
-		case "over": {
-			const reason = overReason(entry);
-			if (reason) row.r = reason;
-			break;
-		}
 		default:
 			break;
 	}
@@ -307,12 +331,56 @@ export function decodeHistory(history = []) {
 
 export function deriveHistoryTurns(history = [], numSeats = 1) {
 	const seats = Math.max(1, Number(numSeats) || 1);
+	const rows = (history || []).map((entry) => [historyEvent(entry), historySeat(entry)]);
 	let completed = 0;
-	return (history || []).map((entry, index) => {
-		if (historyEvent(entry) === "refresh") {
-			const next = index + 1 < history.length ? historyEvent(history[index + 1]) : null;
-			if (next !== "over") completed += 1;
+	let actionsLeft = 2;
+	let turnSeat = null;
+	let pendingBoundary = false;
+	const turns = [];
+	for (let index = 0; index < rows.length; index++) {
+		const [name, seat] = rows[index];
+		if (SYSTEM_EVENTS.has(name)) {
+			if (pendingBoundary) {
+				let following = index + 1;
+				while (following < rows.length && SYSTEM_EVENTS.has(rows[following][0])) following++;
+				const nextName = following < rows.length ? rows[following][0] : null;
+				if (!PENDING_EVENTS.has(nextName)) {
+					completed += 1;
+					pendingBoundary = false;
+					actionsLeft = 2;
+				}
+			}
+			turns.push(Math.floor(completed / seats) + 1);
+			continue;
 		}
-		return Math.floor(completed / seats) + 1;
-	});
+		if (PENDING_EVENTS.has(name)) {
+			turns.push(Math.floor(completed / seats) + 1);
+			continue;
+		}
+		if (name === "over") {
+			pendingBoundary = false;
+			turns.push(Math.floor(completed / seats) + 1);
+			continue;
+		}
+		if (NORMAL_EVENTS.has(name)) {
+			if (pendingBoundary) {
+				completed += 1;
+				pendingBoundary = false;
+				actionsLeft = 2;
+			} else if (turnSeat === null) {
+				turnSeat = seat;
+				actionsLeft = 2;
+			} else if (seat !== turnSeat) {
+				completed += 1;
+				actionsLeft = 2;
+			}
+			turnSeat = seat;
+			actionsLeft = name === "endTurn" ? 0 : Math.max(0, actionsLeft - 1);
+			if (actionsLeft === 0) pendingBoundary = true;
+			turns.push(Math.floor(completed / seats) + 1);
+			continue;
+		}
+		turns.push(Math.floor(completed / seats) + 1);
+	}
+	return turns;
 }
