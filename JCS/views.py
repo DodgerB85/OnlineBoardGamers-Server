@@ -565,10 +565,10 @@ def perform_move(request, currentGame, jsonData, presenter, selected_seat, accep
     return commit_state(request, currentGame, presenter, state, new_state, result, selected_seat, revealed)
 
 
-def finish_order(winner, present_seats):
-    """Winner first, then the other present seats in seat order."""
-    others = [seat for seat in sorted(present_seats) if seat != winner]
-    return ([winner] if winner in present_seats else []) + others
+def finish_order(result, present_seats):
+    """Winner first, then the other present seats by victory points."""
+    players = result["view"]["players"]
+    return sorted(present_seats, key=lambda seat: (seat != result["winner"], -players[seat]["vp"], seat))
 
 
 @transaction.atomic
@@ -597,7 +597,7 @@ def commit_state(request, currentGame, presenter, old_state, new_state, result, 
         acting_username=acting_username,
         finished=finished,
         winner_seats=[result["winner"]] if finished and result["winner"] is not None else [],
-        final_positions=finish_order(result["winner"], present) if finished else [],
+        final_positions=finish_order(result, present) if finished else [],
         rewind_point=None if finished or revealed else json.dumps({"to": len(old_state["log"])}),
         request=request,
     )
@@ -622,8 +622,9 @@ def apply_departure(request, currentGame, presenter, target_gp, action, selected
     new_state = dict(state)
     new_state.pop("receipts", None)
     if len(remaining) <= 1:
-        winner = remaining[0] if remaining else rules_engine.run(state, -1)["view"]["crown"]
-        result = {"over": True, "winner": winner}
+        result = rules_engine.run(state, -1)
+        winner = remaining[0] if remaining else result["view"]["crown"]
+        result.update(over=True, winner=winner)
         event.update(finished=True, winner=winner)
     else:
         try:

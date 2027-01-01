@@ -7,6 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from JCS import gameplay, rules_engine
+from JCS.views import finish_order
 from Lobby.models import DirectMessage, Game, User
 
 
@@ -365,6 +366,14 @@ class JCSTurnTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "John Company")
         self.assertContains(response, "Crown Handbook")
+
+    def test_copy_to_practice_is_rejected_with_a_clear_message(self):
+        self.login_seat(0)
+        response = self.client.post(
+            reverse("createGameCopy"), {"action": "copyGame", "gameID": self.game.id}, content_type="application/json"
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("JCS game copies are not available yet.", response.json()["error"])
 
     def test_spoiler_free_replay_stops_at_the_requested_step(self):
         result = self.view()
@@ -775,6 +784,12 @@ class JCSFinalScoreTests(TestCase):
         self.assertEqual(sorted(s for s, kind, _ in view["score_log"] if kind == "play"), [0, 1, 2])
         self.assertTrue({kind for _, kind, _ in view["score_log"]} <= {
             "play", "firms", "prison", "power", "shares", "workshops", "failure"})
+
+    def test_finish_order_ranks_the_other_players_by_points(self):
+        players = [{"vp": points} for points in (4, 9, 2, 9)]
+        result = {"winner": 3, "view": {"players": players}}
+        self.assertEqual(finish_order(result, [0, 1, 2, 3]), [3, 1, 0, 2])
+        self.assertEqual(finish_order(result, [0, 2]), [0, 2])  # the others left
 
 
 class JCSCrownSetupTests(TestCase):
