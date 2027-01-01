@@ -64,25 +64,15 @@ impl State {
                     self.ctx.j = 1;
                 }
                 1 => {
-                    // No Dead Actions: drop positions that could do nothing right now
-                    let live: Vec<u32> = (self.ctx.pos.iter().copied())
-                        .filter(|&x| match x {
-                            TRADE => self.trade_feasible(p),
-                            COMMANDER => {
-                                self.legal_ally_buy().len() > 1 || self.legal_deploy_target().len() > 1
-                            }
-                            _ => true,
-                        })
-                        .collect();
-                    self.ctx.pos = live;
-                    if self.ctx.pos.is_empty() {
-                        self.ctx.j = 60;
-                        continue;
+                    let live = self.live_positions(p);
+                    if !self.rules_v21() {
+                        self.ctx.pos = live.clone(); // older games dropped the others for good
                     }
                     let decider = self.president_seat(p).or(self.chairman());
-                    match (self.ctx.pos.len(), decider) {
-                        (1, _) | (_, None) => {
-                            let pos = self.ctx.pos.remove(0);
+                    match (&live[..], decider) {
+                        ([], _) => self.ctx.j = 60,
+                        (&[pos], _) | (&[pos, ..], None) => {
+                            self.ctx.pos.retain(|&x| x != pos);
                             self.start_pos(pos, p);
                         }
                         // v15: a Crown Chairman covering a vacant Presidency has no handbook
@@ -291,11 +281,24 @@ impl State {
         printed.unwrap_or(3) + self.law_on("zamindar_taxes") as u32
     }
 
+    /// No Dead Actions: the positions still to act that could do something right now. Another
+    /// position's money or victory may give the rest something to do later in the turn.
+    fn live_positions(&self, p: u8) -> Vec<u32> {
+        let mut live = self.ctx.pos.clone();
+        live.retain(|&pos| match pos {
+            TRADE => self.trade_feasible(p),
+            COMMANDER => {
+                self.legal_ally_buy().len() > 1 || self.legal_deploy_target().len() > 1
+            }
+            _ => true,
+        });
+        live
+    }
+
     pub(crate) fn legal_pres_order(&self) -> Vec<Action> {
-        self.ctx
-            .pos
-            .iter()
-            .map(|&p| match p {
+        self.live_positions(self.pres_in_progress())
+            .into_iter()
+            .map(|p| match p {
                 TRADE => Action::Act(PresPos::Trade),
                 COMMANDER => Action::Act(PresPos::Commander),
                 r => Action::Act(PresPos::Governor(r as u8)),
@@ -767,13 +770,18 @@ impl State {
         let p = self.pres_in_progress();
         let mut v = vec![Action::Done];
         let home = PRES_REGION[p as usize];
-        let mut assoc: Vec<u8> = vec![home];
+        let mut targets: Vec<u8> = vec![home];
         for r in 0..REGIONS as u8 {
-            if self.regions[r as usize].ctrl == Some(p) && !assoc.contains(&r) {
-                assoc.push(r);
+            if self.regions[r as usize].ctrl == Some(p) && !targets.contains(&r) {
+                targets.push(r);
             }
         }
-        let mut targets: Vec<u8> = assoc.clone();
+        // only a region the Company controls opens its neighbours, the home region included
+        // (older games opened them around any home region)
+        let mut assoc = targets.clone();
+        if self.rules_v21() {
+            assoc.retain(|&r| self.regions[r as usize].ctrl == Some(p));
+        }
         for &a in &assoc {
             for &n in &data().regions[a as usize].adj {
                 if !targets.contains(&n) {
@@ -856,6 +864,12 @@ impl State {
 
     pub(crate) fn do_deploy_exhaust(&mut self, a: Action) {
         let p = self.pres_in_progress();
+        if a == Action::Done && self.rules_v21() {
+            // no roll: the pieces are ready again and the Commander may pick another region
+            self.exchange_units(self.ctx.units.clone(), vec![]);
+            self.ctx.j = 22;
+            return;
+        }
         // the pieces of this attempt, which players may pay the Crown to exchange
         match a {
             Action::Exhaust(unit) => self.ctx.units.push(unit),
@@ -1220,6 +1234,21 @@ mod tests {
                 assert!([MADRAS, HYDERABAD, MYSORE].contains(&r), "region {r}");
             }
         }
+    }
+
+    #[test]
+    fn neighbours_are_targets_only_once_the_home_region_is_company_controlled() {
+        // Deploy step 1: "a region that shares a border with a region associated with your Presidency"
+        let targets = |s: &State| s.legal_deploy_target()[1..].to_vec();
+        let mut s = madras_turn();
+        s.armies[1].regiments = 20;
+        assert_eq!(targets(&s), vec![Action::Region(MADRAS)]);
+        s.regions[MADRAS as usize].ctrl = Some(1);
+        s.regions[MADRAS as usize].unrest = 1;
+        assert_eq!(targets(&s), [HYDERABAD, MYSORE, MADRAS].map(Action::Region));
+        s.regions[MADRAS as usize].ctrl = None;
+        s.config.version = Some(20);
+        assert_eq!(targets(&s).len(), 3, "older games keep their targets");
     }
 
     #[test]

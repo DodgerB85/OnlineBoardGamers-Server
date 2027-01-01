@@ -238,7 +238,7 @@ function contextTitle(kind, view, who) {
 		crownFavor: kind === "crownFavor" && favorTitle(view, who),
 		hire: hiring && (view.ctx.office === "military" ? t("Appoint to Military Affairs") : f("Hire the %s", hiring)), hireConsent: nep ? f("%s wants to hire their %s as %s", nep.hirer, nep.piece, nep.as) : hiring && f("Agree to the hire of the %s?", hiring),
 		hirePromise: nep ? f("Use a promise to hire your %s as %s?", nep.piece, nep.as) : hiring && f("Use a promise to hire the %s?", hiring), hirePreference: hiring && f("Hiring Preference: force your piece in as the %s?", hiring),
-		defenceChoice: view?.defence_ask && (view.defence_ask.order ? t("Choose which region the Company defends first") : view.defence_ask.army != null ? f("%s defence: choose what to exhaust", PRESIDENCIES[view.defence_ask.army]) : t("Choose which allies the Commander exhausts")),
+		defenceChoice: view?.defence_ask && (view.defence_ask.order ? t("Choose which region the Company defends first") : view.defence_ask.army != null ? f("%s defence: choose what to exhaust", PRESIDENCIES[view.defence_ask.army]) : view.defence_ask.region != null ? f("%s is attacked with strength %s: choose which allies the Commander exhausts", REGIONS[view.defence_ask.region], view.defence_ask.need) : t("Choose which allies the Commander exhausts")),
 		familyBuy: { share: t("Buy a Company share: choose a space on the Stock Exchange"), writer: t("Take a writer: choose a Presidency") }[view?.ctx?.a?.family],
 		presOrder: pres && f("%s Presidency: choose what to do", pres),
 		deployTarget: pres && f("Commander of the %s Army: choose a region to deploy into", pres),
@@ -278,7 +278,7 @@ const PLAIN = { administer: "Administer", buildShip: "Build a ship", regiment: "
 	drawLaw: "Draw a law", skipFavors: "Buy no favors for the rest of this phase", takeDeckTop: "Take the top card of the deck", takeDebt: "Take one more Company debt step", payOne: "Pay one prize now" };
 
 const DONE = { envoy: "Spend nothing", envoyMove: "Finish transfers", governSpend: "Spend nothing", firmsAct: "Finish firm actions", hirePreference: "Do not play it", chairmanSupport: "Done supporting", mergeDrop: "Cancel merger", firmMerge: "Let the firm be dissolved", firmEmergency: "Do not invest",
-	firmDividend: "Pay no dividend", crownFavor: "Buy nothing more" };
+	firmDividend: "Pay no dividend", crownFavor: "Buy nothing more", deployExhaust: "Do not roll", shipping: "Keep the last £2" };
 
 // A power-marker swap (edge) or an elephant spot (region * 10 + head region + 1, 0 = centre); both arrive as a bare Amount.
 // shortcut: edges 0..2 and elephant spots 0..2 collide, tell them apart by the card if that ever shows.

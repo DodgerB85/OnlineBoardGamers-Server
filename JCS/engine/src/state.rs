@@ -3,7 +3,7 @@ use crate::crown::Offer;
 use crate::data::*;
 use serde::{Deserialize, Serialize};
 
-pub const RULES_VERSION: u32 = 20;
+pub const RULES_VERSION: u32 = 21;
 pub const FAMILY: u32 = 18;
 /// The Crown has the family members of two players.
 pub const CROWN_FAMILY: u32 = 36;
@@ -253,8 +253,12 @@ pub struct DefQ {
     /// Pieces selected so far in this Crisis, while the tile's board snapshot is restored.
     #[serde(default)]
     pub selected: Vec<Unit>,
+    /// Strength still to exhaust.
     #[serde(default)]
     pub need: u32,
+    /// The attacked region, when allies are chosen.
+    #[serde(default)]
+    pub region: Option<u8>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -714,6 +718,11 @@ impl State {
     /// Rules changes from RULES_VERSION 20, kept off for replaying older saved games.
     pub(crate) fn rules_v20(&self) -> bool {
         self.config.version.is_some_and(|v| v >= 20)
+    }
+
+    /// Rules fixes from RULES_VERSION 21, kept off for replaying older saved games.
+    pub(crate) fn rules_v21(&self) -> bool {
+        self.config.version.is_some_and(|v| v >= 21)
     }
 
     /// Solo game: one human against the Crown (Crown seat 1).

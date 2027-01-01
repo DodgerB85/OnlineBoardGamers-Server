@@ -201,6 +201,10 @@ impl State {
         loop {
             guard += 1;
             assert!(guard < 100_000, "engine loop at {:?}", self.phase);
+            // before the phase goes on: its next step may ask something else and be lost
+            if self.rules_v21() && self.take_piece_pending() {
+                return;
+            }
             if self.rules_v16() && self.pending_take.is_empty() {
                 if let Some(w) = self.v16_phase_window() {
                     if self.bm_gate(w) {
@@ -229,9 +233,7 @@ impl State {
                 Phase::FinalScoring => self.ph_final(),
                 Phase::Over => true,
             };
-            if !self.pending_take.is_empty() && self.ending.is_none() {
-                let s = self.pending_take[0].0;
-                self.decide(s, Kind::TakePiece);
+            if self.take_piece_pending() {
                 return;
             }
             // Standing on the leftmost space ends the game at once, even with a decision
@@ -253,6 +255,18 @@ impl State {
                 return;
             }
         }
+    }
+
+    /// True while a player must choose the prize box a piece comes from (the decision is set).
+    fn take_piece_pending(&mut self) -> bool {
+        let Some(&(seat, _)) = self.pending_take.first() else {
+            return false;
+        };
+        if self.ending.is_some() {
+            return false;
+        }
+        self.decide(seat, Kind::TakePiece);
+        true
     }
 
     pub(crate) fn go(&mut self, p: Phase) -> bool {

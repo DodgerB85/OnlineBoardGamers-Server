@@ -34,6 +34,17 @@ merger dividend timing and DebtConsent share polling. Older saves keep their pre
 Version 19 makes Crown order placement follow its highest-value complete route and gives the
 Player Button holder the Crown Commander's Crisis exhaustion choices on the army's pieces.
 Older saves keep their previous placement and defence behavior.
+Version 21 gates these fixes; older saves keep their previous rules:
+- Deploy: a region's neighbours are targets only while the Company controls that region, the home region
+  included. At the start of 1710 each Commander can therefore reach only the home region.
+- A Presidency position that can do nothing yet keeps its turn: a Governor's Tax may pay for a Trade.
+- A Deploy given up before the roll readies its pieces, and the Commander may pick another region.
+- Chairman elections, Debt votes and takeovers end as soon as a majority agrees.
+- A player's refused firm proposal is no pass, and a prize box named in a sealed firm plan is used.
+- Two firm plans that block each other are ruled on once per pair of steps.
+- The Manager of Shipping may spend or keep the last £2.
+- A defence without a choice exhausts no more than it needs, and the Elephant marches on when a secondary
+  Rebellion frees the region it stands in.
 `batch` also passes for every seat asked about blackmail without an armed pause (its `pauses` argument)
 and returns those answers in `entries`; `history`/`replay` fold them into the row before
 (`docs/JCS_ASYNC_REQUESTS.md`). `src/python.rs` tests need `cargo test --features python --lib`.
