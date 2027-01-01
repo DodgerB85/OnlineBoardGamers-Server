@@ -50,11 +50,11 @@ class CreatePageStageTests(TestCase):
 
         host = User.objects.create_user(username="host", password="pw")
         now = int(time.time() * 1000)
-        for code in ("PPF", "NTR"):
+        for code in ("PPF", "DDL"):
             Game.objects.create(gameCode=code, gameName=f"open {code} game", creator=host, host=host, gameStatus="AVAILABLE", maxPlayers=2, created=now, latestUpdate=now)
         lobby = self.client.get(reverse("index"))
         self.assertContains(lobby, "open PPF game")
-        self.assertNotContains(lobby, "open NTR game")
+        self.assertNotContains(lobby, "open DDL game")
         self.assertContains(lobby, 'class="beta-ribbon"', count=1)
         self.assertContains(lobby, 'betaGame"', count=2)  # hidden square view and list row
         self.assertContains(lobby, "betaGameConfirmDiv")
@@ -62,7 +62,7 @@ class CreatePageStageTests(TestCase):
         self.assertJSONEqual(self.client.post("/dataCheck/", counts, content_type="application/json").content, {"latest": True})
 
     def test_testers_see_alpha_games(self):
-        self.assertContains(self.page("tester"), reverse("createNTRpage"))
+        self.assertContains(self.page("tester"), reverse("createDDLpage"))
 
     def test_beta_create_pages_warn_games_are_deleted_before_launch(self):
         User.objects.create_user(username="SHADOW", password="pw")

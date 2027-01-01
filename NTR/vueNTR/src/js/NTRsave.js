@@ -56,11 +56,20 @@ export async function rebuildPositionsWithProgress(opening, actions, onProgress)
 
 /** Pieces, locales and approaches changed between two consecutive replay positions, all of it public: `face` is left out, since the end-of-turn shuffle swaps hidden faces and a loss turns its unit face-up. */
 export function diffPositions(before, after) {
-  const out = { unitIds: [], commanderIds: [], locales: [], approaches: [] }
+  const out = { unitIds: [], commanderIds: [], locales: [], approaches: [], moves: [] }
   if (!before || !after) return out
   const add = (list, value) => {
     if (value === undefined || value === null) return
     if (!list.includes(value)) list.push(value)
+  }
+  const addMove = (from, to, playerId) => {
+    if (!from || !to) return
+    const same = JSON.stringify(from) === JSON.stringify(to)
+    if (same) return
+    const key = JSON.stringify([playerId, from, to])
+    if (!out.moves.some((move) => JSON.stringify([move.playerId, move.from, move.to]) === key)) {
+      out.moves.push({ from: { ...from }, to: { ...to }, ...(playerId === undefined ? {} : { playerId }) })
+    }
   }
   const addPosition = (position) => {
     if (!position) return
@@ -83,7 +92,10 @@ export function diffPositions(before, after) {
     if (moved || revealed) {
       add(out.unitIds, id)
       addPosition(unit.position)
-      if (moved) addPosition(previous.position)
+      if (moved) {
+        addPosition(previous.position)
+        addMove(previous.position, unit.position, unit.playerId ?? previous.playerId)
+      }
     }
   }
   for (const [id, previous] of beforeUnits) {
@@ -99,13 +111,39 @@ export function diffPositions(before, after) {
     if (!onMap(previous) || JSON.stringify(previous.position) !== JSON.stringify(commander.position)) {
       add(out.commanderIds, id)
       addPosition(commander.position)
-      if (previous?.position) addPosition(previous.position)
+      if (previous?.position) {
+        addPosition(previous.position)
+        addMove(previous.position, commander.position, commander.playerId ?? previous.playerId)
+      }
     }
   }
   for (const [id, previous] of beforeCommanders) {
     if (onMap(previous) && !onMap(afterCommanders.get(id))) addPosition(previous.position)
   }
   return out
+}
+
+/** Movement arrows for the current player turn: moves made since the last EndTurn, one per side and path. */
+export function turnMoves(positions, actions) {
+  let start = 0
+  for (let index = actions.length - 1; index >= 0; index--) {
+    if (actions[index]?.type === 'EndTurn') {
+      start = index + 1
+      break
+    }
+  }
+  const moves = []
+  const seen = new Set()
+  for (let index = start; index < actions.length; index++) {
+    if (!positions[index] || !positions[index + 1]) continue
+    for (const move of diffPositions(positions[index], positions[index + 1]).moves) {
+      const key = JSON.stringify([move.playerId, move.from, move.to])
+      if (seen.has(key)) continue
+      seen.add(key)
+      moves.push(move)
+    }
+  }
+  return moves
 }
 
 export const handoffSeats = (state) => activePlayers(state).map(Number)

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { SANTON_LOCALE } from './austerlitz.js'
 import { MAX_CORPS_UNITS, Side, UnitType, commanderDefinition } from './pieces.js'
 import { Scenario } from './timeTrack.js'
 import { TestGame } from './harness.js'
@@ -307,5 +308,19 @@ describe('rule 6: the French fixed battery', () => {
     assertExists(battery, 'The suggested French set-up names a fixed battery')
     delete battery.approach
     expect(problemWith(french)).toBe('The fixed battery blocks an approach')
+  })
+
+  it('sets up in reserve on the Santon with the optional rule, and on an approach elsewhere', () => {
+    const withRule = setUp(Side.French, { santon: true })
+    expect(problemWith(withRule)).toBeUndefined()
+    expect(withRule.deployment.fixedBattery?.approach).toBeUndefined()
+    expect(withRule.deployment.detachments).toEqual([{ unitId: withRule.deployment.fixedBattery.unitId, position: { locale: SANTON_LOCALE } }])
+
+    const batteryId = withRule.deployment.fixedBattery.unitId
+    const corps = withRule.deployment.corps.find((entry) => entry.unitIds.includes(batteryId))
+    const home = homeOf(withRule.state, corps.commanderId)
+    withRule.deployment.detachments = []
+    withRule.deployment.fixedBattery = { unitId: batteryId, approach: withRule.state.map.passableApproachesOf(home)[0].id }
+    expect(problemWith(withRule)).toBeUndefined()
   })
 })

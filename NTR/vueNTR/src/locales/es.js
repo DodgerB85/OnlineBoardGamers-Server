@@ -2,6 +2,7 @@
 export const es = {
   common: { yes: 'Sí', cancel: 'Cancelar' },
   history: {
+    pregameHeader: 'Antes de la partida', setupHeader: 'Despliegue', turnHeader: 'Turno {number}',
     welcome: 'Bienvenido a Napoleon\'s Triumph',
     finalScore: 'Puntuación final', empty: 'Sin historial', actions: { ChooseSide: 'eligió un bando', PlaceBid: 'hizo una puja', PassBid: 'pasó la puja', DeployArmy: 'desplegó el ejército', Move: 'movió', Attach: 'asignó una unidad a un comandante', ThreatenAttack: 'amenazó con un ataque', DeclareDefense: 'decidió defender', DeclareFeint: 'declaró una finta', PressAttack: 'siguió con el ataque', LeadDefense: 'nombró a los defensores principales', DeclareAttack: 'declaró un ataque', CounterAttack: 'contraatacó', AssignLosses: 'asignó las pérdidas', Regroup: 'se reagrupó', Advance: 'avanzó', Retreat: 'se retiró', Occupy: 'ocupó la zona', EndTurn: 'terminó el turno', AcknowledgeReveal: 'tomó nota de la caballería revelada', StayInReserve: 'se quedó en reserva' } , report: {
     leadersLabel: 'Líderes',
@@ -12,10 +13,10 @@ export const es = {
     acting: 'Actuando', you: ' (Tú)', missing: ' (Ausente)', kicked: ' (Expulsado)', alliedMorale: 'Moral aliada', frenchMorale: 'Moral francesa', choosingSides: 'Eligiendo bando' },
   action: { undo: 'Deshacer', reset: 'Restablecer', endTurn: 'Terminar turno', suggestedDeployment: 'Usar el despliegue sugerido', confirmPass: '¿Pasar turno? Esto termina tu fase.', alliedTurn: 'Turno aliado', frenchTurn: 'Turno francés', waiting: 'Esperando al oponente...', gameOver: 'Fin del juego' },
   map: {
-    legendBlock: 'Bloquear el acceso', strength: 'Fuerza {n}', moveHere: 'Mover aquí', blockHere: 'Bloquear este acceso', threatHere: 'Amenazar con un ataque aquí', retreatHere: 'Retirarse aquí', moved: 'Movida este turno', seen: 'Vista por el enemigo', fixed: 'Fija', legendMove: 'Movimiento', legendRoad: 'Marcha por camino', legendThreat: 'Amenaza', locale: 'Zona', capacity: 'Capacidad', resetView: 'Restablecer vista', allied: 'Aliados', french: 'Franceses', objective: 'Objetivo', fogged: 'Niebla de guerra' },
+    legendBlock: 'Bloquear el acceso', strength: 'Fuerza {n}', moveHere: 'Mover aquí', blockHere: 'Bloquear este acceso', threatHere: 'Amenazar con un ataque aquí', retreatHere: 'Retirarse aquí', moved: 'Movida este turno', seen: 'Vista por el enemigo', fixed: 'Fija', legendMove: 'Movimiento', legendRoad: 'Marcha por camino', legendThreat: 'Amenaza', locale: 'Zona', capacity: 'Capacidad', orientation: 'Vista del mapa', north: 'Norte', viewAllies: 'Aliados', viewFrench: 'Franceses', turnMoves: 'Movimientos de este turno', tools: 'Mapa', localeNumbers: 'Números de zona', capacities: 'Capacidades', approachBars: 'Accesos', hideUnits: 'Ocultar unidades', resetView: 'Restablecer vista', allied: 'Aliados', french: 'Franceses', objective: 'Objetivo', fogged: 'Niebla de guerra' },
   units: { UNKNOWN: 'Bloque desconocido', COMMANDER: 'Comandante', INFANTRY: 'Infantería', GUARD_INFANTRY: 'Infantería de guardia', CAVALRY: 'Caballería', ARTILLERY: 'Artillería' },
   approach: { wide: 'Ancho', narrow: 'Estrecho' },
-  phases: { alliedTurn: 'Turno aliado', frenchTurn: 'Turno francés', gameOver: 'Fin del juego' },
+  phases: { pregame: 'Prepartida', alliedTurn: 'Turno aliado', frenchTurn: 'Turno francés', gameOver: 'Fin del juego' },
   victory: {
     winnerBadge: 'Ganador', winner: 'Gana {name}', Decisive: 'Victoria decisiva', Marginal: 'Victoria marginal', resignation: 'Abandono' },
   pregame: { bidHint: 'Puja un número entero de {min} a {max}.', highBid: 'Puja más alta', noBid: 'aún no hay puja', waitingBid: '{name} está pujando.', bid: 'Pujar', pass: 'Pasar', wonAuction: '{name} ganó la subasta con {bid} y ahora elige bando.', chooseHint: '{name} elige bando.', waitingChoose: 'Espera a que {name} elija bando.', commandSide: 'Manda el bando {side} — moral inicial {morale}', bidApplies: 'La puja ganadora de {bid} se resta del ejército elegido.' },

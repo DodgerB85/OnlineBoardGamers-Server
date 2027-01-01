@@ -5,6 +5,7 @@ export const en = {
     cancel: 'Cancel',
   },
   history: {
+    pregameHeader: 'Pre-game', setupHeader: 'Setup', turnHeader: 'Turn {number}',
     welcome: 'Welcome to Napoleon\'s Triumph',
     finalScore: 'Final score',
     empty: 'No history yet',
@@ -108,6 +109,12 @@ export const en = {
     legendThreat: 'Threat',
     locale: 'Locale',
     capacity: 'Capacity',
+    orientation: 'Board view', north: 'North', viewAllies: 'Allies', viewFrench: 'French', turnMoves: 'Moves this turn',
+    tools: 'Map',
+    localeNumbers: 'Locale numbers',
+    capacities: 'Capacities',
+    approachBars: 'Approach bars',
+    hideUnits: 'Hide units',
     resetView: 'Reset view',
     allied: 'Allied',
     french: 'French',
@@ -127,6 +134,7 @@ export const en = {
     narrow: 'Narrow',
   },
   phases: {
+    pregame: 'Pregame',
     alliedTurn: 'Allied Turn',
     frenchTurn: 'French Turn',
     gameOver: 'Game Over',

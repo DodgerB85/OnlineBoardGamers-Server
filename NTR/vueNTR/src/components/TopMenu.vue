@@ -150,7 +150,8 @@ function getKickoutTimerText() {
 		<div id="topInfos">
 			<span class="gameInfoSpan">
 				<span>{{ store.gameName }}</span>
-				| {{ view.turnLabel(store.turn) }} · {{ view.phaseLabel(store.phase) }}
+				<template v-if="store.isPregame">&nbsp;| {{ $t("phases.pregame") }}</template>
+				<template v-else>&nbsp;| {{ view.turnLabel(store.turn) }} · {{ view.phaseLabel(store.phase) }}</template>
 			</span>
 			<div class="playerLineDiv">
 				<span v-for="seat in turnOrder" :key="seat" class="turnOrderSpan"><span class="sideChip" :style="{ backgroundColor: sideColor(seat) }"></span><span class="turnOrderName">{{ store.players[seat].name }}</span></span>

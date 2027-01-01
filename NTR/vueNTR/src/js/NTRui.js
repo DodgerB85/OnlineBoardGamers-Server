@@ -50,6 +50,56 @@ export function stepKey(state) {
   return `step.${state.machineState}`
 }
 
+/** One-line detail for a history or replay row. */
+export function actionDetail(raw, translate) {
+  if (!raw) return ''
+  if (raw.type === 'Move' && raw.to?.locale !== undefined) return `→ ${localeName(Number(raw.to.locale))}`
+  if (raw.type === 'ThreatenAttack' && raw.approach !== undefined) return `→ ${approachName(Number(raw.approach))}`
+  if (raw.type === 'PlaceBid' && raw.amount !== undefined) return `→ ${raw.amount}`
+  if (raw.type === 'ChooseSide' && raw.side) return `→ ${translate('map.' + sideKey(raw.side))}`
+  return ''
+}
+
+/** Tag pre-game, setup and numbered player turns on oldest-first history rows. */
+export function phaseHistoryRows(rows) {
+  let setupSeen = false
+  let inTurns = false
+  let turn = 1
+  const pregameActions = ['PlaceBid', 'PassBid', 'ChooseSide']
+  return rows.map((row) => {
+    if (row.action === 'DeployArmy') {
+      setupSeen = true
+      return { ...row, phase: 'setup' }
+    }
+    if (!inTurns && !setupSeen && pregameActions.includes(row.action)) {
+      return { ...row, phase: 'pregame' }
+    }
+    inTurns = true
+    const tagged = { ...row, phase: 'turn', turnNumber: turn }
+    if (row.action === 'EndTurn') turn += 1
+    return tagged
+  })
+}
+
+/** Mark the first row of each phase/turn in whatever order the rows are shown. */
+export function markHistoryHeaders(entries) {
+  let previousKey
+  return entries.map((entry) => {
+    if (entry.phase === undefined) return entry
+    const key = entry.phase === 'turn' ? `turn-${entry.turnNumber}` : entry.phase
+    const showHeader = key !== previousKey
+    previousKey = key
+    return { ...entry, historyHeaderKey: key, showHeader }
+  })
+}
+
+export function historyPhaseLabel(entry, translate) {
+  if (entry?.phase === 'pregame') return translate('history.pregameHeader')
+  if (entry?.phase === 'setup') return translate('history.setupHeader')
+  if (entry?.phase === 'turn') return translate('history.turnHeader', { number: entry.turnNumber })
+  return ''
+}
+
 // ---------------------------------------------------------------------------------------------
 // Engine refusals, in the viewer's language. The engine words its reasons in English; the common ones are
 // matched here, the rest are shown after a translated prefix. shortcut: ~25 patterns of ~220 reasons; add patterns when players report English refusals.

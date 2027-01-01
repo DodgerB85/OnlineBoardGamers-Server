@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ActionType, Game, MachineState, Side, SideSelection, applyAction } from './engine/index.js'
 import { CommandKind } from './engine/attackTypes.js'
 import { suggestedDeployment } from './engine/suggestedDeployment.js'
-import { exportSave, finishPayload, handoffSeats, importSave, isSavePoint, openingState, rebuildPositions } from './NTRsave.js'
+import { exportSave, finishPayload, handoffSeats, importSave, isSavePoint, openingState, rebuildPositions, turnMoves } from './NTRsave.js'
 
 // A mid-game: both armies deployed, one Allied move made, the Allied turn ended.
 function midGame() {
@@ -46,6 +46,16 @@ describe('NTR save', () => {
   it('opens the same position for the same game and a different one for another', () => {
     expect(openingState('dec_02', 7)).toEqual(openingState('dec_02', 7))
     expect(openingState('dec_02', 8)).not.toEqual(openingState('dec_02', 7))
+  })
+
+  it('collects one movement arrow per side and path for the current turn only', () => {
+    const { opening, actions } = midGame()
+    expect(turnMoves(rebuildPositions(opening, actions), actions)).toEqual([])
+    const current = actions.slice(0, -1)
+    const moves = turnMoves(rebuildPositions(opening, current), current)
+    expect(moves).toHaveLength(1)
+    expect(moves[0].playerId).toBe('0')
+    expect(moves[0].from).not.toEqual(moves[0].to)
   })
 
   it('opens with the Santon and side-choice options the game was created with', () => {

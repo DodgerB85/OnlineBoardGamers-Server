@@ -5,6 +5,7 @@ export const de = {
     cancel: 'Abbrechen',
   },
   history: {
+    pregameHeader: 'Vor dem Spiel', setupHeader: 'Aufstellung', turnHeader: 'Zug {number}',
     welcome: 'Willkommen zu Napoleon\'s Triumph',
     finalScore: 'Endstand',
     empty: 'Noch kein Verlauf',
@@ -95,6 +96,12 @@ export const de = {
     legendThreat: 'Drohung',
     locale: 'Gebiet',
     capacity: 'Kapazität',
+    orientation: 'Kartenansicht', north: 'Norden', viewAllies: 'Verbündete', viewFrench: 'Franzosen', turnMoves: 'Bewegungen diesen Zug',
+    tools: 'Karte',
+    localeNumbers: 'Gebietsnummern',
+    capacities: 'Kapazitäten',
+    approachBars: 'Zugänge',
+    hideUnits: 'Einheiten ausblenden',
     resetView: 'Ansicht zurücksetzen',
     allied: 'Verbündete',
     french: 'Franzosen',
@@ -114,6 +121,7 @@ export const de = {
     narrow: 'Schmal',
   },
   phases: {
+    pregame: 'Vor dem Spiel',
     alliedTurn: 'Verbündeter Zug',
     frenchTurn: 'Französischer Zug',
     gameOver: 'Spielende',

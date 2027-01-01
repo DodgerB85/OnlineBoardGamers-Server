@@ -3,7 +3,7 @@
 import { watch } from 'vue'
 import { useModelStore } from '../stores/NTRstore'
 import { t } from '../i18n'
-import { diffPositions, openingState, rebuildPositions, rebuildPositionsWithProgress } from './NTRsave'
+import { diffPositions, openingState, rebuildPositions, rebuildPositionsWithProgress, turnMoves } from './NTRsave'
 
 let positions = [] // positions[i] is the position after the first i actions; positions[0] is the opening one
 let liveCache = null // lazy rebuilt positions for history clicks outside replay: { key, positions }
@@ -79,6 +79,7 @@ function applyHighlights(diff) {
   store.historyHighlights.commanderIds.push(...diff.commanderIds)
   store.historyHighlights.locales.push(...diff.locales)
   store.historyHighlights.approaches.push(...diff.approaches)
+  store.historyHighlights.moves.push(...(diff.moves ?? []))
 }
 
 export function jumpTo(index) {
@@ -93,10 +94,11 @@ export function jumpTo(index) {
 function positionsForHistory() {
   const store = useModelStore()
   if (positions.length) return positions
-  const key = `${store.gameID}|${store.scenario}|${store.actions.length}`
-  if (!liveCache || liveCache.key !== key) {
+  const key = `${store.gameID}|${store.scenario}|${store.santon}|${store.sideSelection}`
+  if (!liveCache || liveCache.key !== key || liveCache.actions !== store.actions) {
     liveCache = {
       key,
+      actions: store.actions,
       positions: rebuildPositions(
         openingState(store.scenario, store.gameID, { santon: store.santon, sideSelection: store.sideSelection }),
         store.actions
@@ -104,6 +106,12 @@ function positionsForHistory() {
     }
   }
   return liveCache.positions
+}
+
+/** Unique movement arrows made in the current player turn for the map's move-trail aid. */
+export function currentTurnMoves() {
+  const store = useModelStore()
+  return turnMoves(positionsForHistory(), store.actions)
 }
 
 /** Highlight one history entry out of replay without changing the live position. */

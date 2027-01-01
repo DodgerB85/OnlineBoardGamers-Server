@@ -4,14 +4,19 @@ import { useModelStore } from '../stores/NTRstore'
 import { t } from '../i18n'
 import * as replay from '../js/NTRreplay'
 import * as view from '../js/NTRview'
+import { actionDetail, historyPhaseLabel, phaseHistoryRows } from '../js/NTRui'
 
 const store = useModelStore()
 const copyMessage = ref('')
 const last = computed(() => store.actions.length)
 // replayIndex counts the actions applied: 0 is the opening position, `last` the live one.
 const shown = computed(() => (store.replayState ? store.replayIndex : last.value))
+const taggedHistory = computed(() => phaseHistoryRows(store.history))
 const shownEntry = computed(() => (shown.value > 0 ? store.history[shown.value - 1] : null))
+const shownMeta = computed(() => (shown.value > 0 ? taggedHistory.value[shown.value - 1] : null))
 const action = computed(() => (shownEntry.value ? t('history.actions.' + shownEntry.value.action) : t('replay.opening')))
+const detail = computed(() => actionDetail(shownEntry.value?.raw, t))
+const phaseLabel = computed(() => historyPhaseLabel(shownMeta.value, t))
 const myLastMove = computed(() => replay.previousOwnMoveIndex())
 
 function backToMyLastMove() {
@@ -72,8 +77,10 @@ function copyToClipboard() {
     <div id="popup" class="popup">{{ copyMessage }}</div>
     <div class="replayActionLine">
       <div class="replaySummary">
+        <span v-if="phaseLabel" class="replayPhase">{{ phaseLabel }}</span>
         <span v-if="shownEntry" class="historyPlayerName" :style="{ backgroundColor: shownEntry.side ? view.getMoraleColor(shownEntry.side) : '#777' }">{{ shownEntry.player }}</span>
         <span>{{ action }}</span>
+        <span v-if="detail" class="replayDetail">{{ detail }}</span>
       </div>
     </div>
   </div>
@@ -90,6 +97,8 @@ function copyToClipboard() {
 .replayActionLine { flex: 1 1 100%; width: 100%; max-width: 100%; display: flex; justify-content: center; min-width: 0; margin: 0; box-sizing: border-box; }
 .replaySummary { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; width: fit-content; max-width: 100%; min-width: 0; padding: 2px 10px; border: 1px solid #9cc3dd; border-radius: 3px; background: #edf6fd; font-size: 14px; line-height: 22px; white-space: normal; overflow-wrap: anywhere; text-align: center; box-sizing: border-box; }
 .historyPlayerName { display: inline-block; flex-shrink: 0; white-space: nowrap; color: white; border: 1px solid black; padding: 1px 6px; font-size: 0.9em; line-height: 1.4; }
+.replayPhase { display: inline-block; flex-shrink: 0; padding: 1px 6px; border: 1px solid #6f9fc2; border-radius: 3px; background: #dbeafa; color: #1a2f42; font-size: 0.85em; font-weight: bold; line-height: 1.4; white-space: nowrap; }
+.replayDetail { flex-shrink: 0; color: #355; font-size: 0.9em; }
 .replaySummary > span:last-child { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; }
 .actionsLineButton { margin: 0; width: fit-content; border: 2px solid green; border-radius: 5px; font-weight: bolder; cursor: pointer; }
 .actionsLineButton:hover:enabled { background-color: lightgrey; }

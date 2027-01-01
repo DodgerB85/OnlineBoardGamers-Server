@@ -49,9 +49,10 @@ replay.initReplay()
 const statusBanner = computed(() => {
 	const names = store.activeSeats.map((seat) => store.players[seat].name).join(", ")
 	const isGameOver = store.isGameOver
+	const baseLabels = getStatusBannerLabels(window.initData.locale, { turn: store.turn })
 	return {
-		labels: getStatusBannerLabels(window.initData.locale, { turn: store.turn }),
-		phase: view.phaseLabel(store.phase),
+		labels: store.isPregame ? { ...baseLabels, turn: "" } : baseLabels,
+		phase: store.isPregame ? i18n.global.t("phases.pregame") : view.phaseLabel(store.phase),
 		action: store.engineState ? i18n.global.t(stepKey(store.engineState)) : "",
 		isMyTurn: store.myMove,
 		isGameOver,

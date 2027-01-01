@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest'
+import { ALL_APPROACHES, BOARD_SIZE, LOCALES, ORIENTATIONS, orientationView } from './NTRmap.js'
+
+describe('map aid data', () => {
+  it('carries every printed locale capacity', () => {
+    expect(Object.keys(LOCALES)).toHaveLength(168)
+    expect(Object.values(LOCALES).every((locale) => Number.isInteger(locale.capacity) && locale.capacity > 0)).toBe(true)
+    expect(LOCALES['54'].capacity).toBe(2)
+  })
+
+  it('draws all border bars and marks the impassable ones', () => {
+    expect(ALL_APPROACHES).toHaveLength(293)
+    expect(ALL_APPROACHES.filter((approach) => approach.impassable)).toHaveLength(12)
+    expect(ALL_APPROACHES.every((approach) => approach.line.length === 2)).toBe(true)
+  })
+
+  it('swaps width and height for the two turned board views', () => {
+    expect(ORIENTATIONS).toEqual(['north', 'allies', 'french'])
+    expect(orientationView('north')).toEqual({ width: BOARD_SIZE.width, height: BOARD_SIZE.height, transform: 'translate(0 0)' })
+    expect(orientationView('allies')).toEqual({
+      width: BOARD_SIZE.height,
+      height: BOARD_SIZE.width,
+      transform: `translate(${BOARD_SIZE.height} 0) rotate(90)`,
+    })
+    expect(orientationView('french')).toEqual({
+      width: BOARD_SIZE.height,
+      height: BOARD_SIZE.width,
+      transform: `translate(0 ${BOARD_SIZE.width}) rotate(-90)`,
+    })
+  })
+})

@@ -1,6 +1,7 @@
 // NTRcontroller.js - Player input: one act() applies an engine action, keeps the undo stack and decides when to save.
 
 import { useModelStore } from '../stores/NTRstore'
+import { ORIENTATIONS } from './NTRmap'
 import { ActionType, applyActionDetailed, MachineState } from './engine/index.js'
 import { attackerGroups, combatReport, CommandKind, counterCandidates, defenseChoices, defenseLeaderCandidates, emptySelection, errorText, retreatFacts, sideKey, sideOfSeat, withRetreatDestination } from './NTRui'
 import { t } from '../i18n'
@@ -59,9 +60,13 @@ const mapViewStorageKey = () => {
 export function saveMapView() {
   mapViewSaveTimer = null
   if (typeof localStorage === 'undefined') return
-  const view = useModelStore().viewSettings.mapView
+  const store = useModelStore()
+  const view = store.viewSettings.mapView
   try {
-    localStorage.setItem(mapViewStorageKey(), JSON.stringify({ x: view.x, y: view.y, scale: view.scale }))
+    localStorage.setItem(
+      mapViewStorageKey(),
+      JSON.stringify({ x: view.x, y: view.y, scale: view.scale, orientation: store.viewSettings.mapAids.orientation })
+    )
   } catch {
     // Storage blocked or full: the map still works, it just is not remembered.
   }
@@ -90,7 +95,11 @@ export function restoreMapView() {
   if (!saved || typeof saved !== 'object') return
   const view = { x: Number(saved.x), y: Number(saved.y), scale: Number(saved.scale) }
   if (!Object.values(view).every(Number.isFinite)) return
-  const target = useModelStore().viewSettings.mapView
+  const store = useModelStore()
+  if (ORIENTATIONS.includes(saved.orientation)) {
+    store.viewSettings.mapAids.orientation = saved.orientation
+  }
+  const target = store.viewSettings.mapView
   Object.assign(target, view)
   clampMapView(target)
 }
