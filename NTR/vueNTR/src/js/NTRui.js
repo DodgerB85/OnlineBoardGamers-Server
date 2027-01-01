@@ -16,6 +16,7 @@ import { validateDetachedPosition, MAX_FRENCH_DETACHMENTS } from './engine/setup
 import { suggestedDeployment } from './engine/suggestedDeployment.js'
 import { inReserve } from './engine/units.js'
 import { Scenario, ROUNDS, roundLabel, frenchArrivalRound } from './engine/timeTrack.js'
+import { canSeatCommandCommander, canSeatCommandUnit, isFullTeam } from './engine/teamRules.js'
 
 export { CommandKind }
 
@@ -344,9 +345,10 @@ export function threatTargets(state, playerId, selection) {
 }
 
 /** Own Guard infantry that could make a Guard Attack across the approach. */
-export function guardCandidates(state, playerId, approachId) {
+export function guardCandidates(state, playerId, approachId, seat) {
   return state.units
     .filter((unit) => unit.playerId === playerId && unit.face?.guard)
+    .filter((unit) => seatCommandable(state, seat, unit))
     .filter((unit) => ok(() => threatenAttack(new Game(state), playerId, approachId, unit.id)))
     .map((unit) => unit.id)
 }
@@ -354,16 +356,23 @@ export function guardCandidates(state, playerId, approachId) {
 // ---------------------------------------------------------------------------------------------
 // The attack: who can be picked, under which commands (ported from the donor's attackCommands).
 // ---------------------------------------------------------------------------------------------
-export function attackerGroups(state, mayRide) {
+export function attackerGroups(state, mayRide, seat) {
   const game = new Game(state)
   const attack = game.attack
   const locale = game.map.approach(attack.attackApproach).locale
   const riders = game.riders()
-  const ridersListed = mayRide && rideOnAttackOrder(game, attack, riders) ? riders : []
-  const commandable = (units) => units.filter((unit) => hasUsableCommand(game, unit) && !ridersListed.includes(unit))
+  const ridersListed = (mayRide && rideOnAttackOrder(game, attack, riders) ? riders : []).filter((unit) => seatCommandable(state, seat, unit))
+  const commandable = (units) =>
+    units.filter((unit) => seatCommandable(state, seat, unit) && hasUsableCommand(game, unit) && !ridersListed.includes(unit))
   const byRoad = game
     .unitsOf(attack.attackerId)
-    .filter((unit) => unit.position?.locale !== locale && unit.face?.type === UnitType.Cavalry && roadAttackOrder(game, attack, [unit]) !== undefined)
+    .filter(
+      (unit) =>
+        seatCommandable(state, seat, unit) &&
+        unit.position?.locale !== locale &&
+        unit.face?.type === UnitType.Cavalry &&
+        roadAttackOrder(game, attack, [unit]) !== undefined
+    )
   return [
     { label: 'approach', unitIds: commandable(game.blockers(attack.attackApproach, attack.attackerId)).map((unit) => unit.id) },
     { label: 'reserve', unitIds: commandable(game.reserveUnits(locale, attack.attackerId)).map((unit) => unit.id) },
@@ -557,11 +566,19 @@ export function commandsLeftOf(state, playerId) {
 }
 
 /** Every Attach the engine would accept now. */
-export function attachOptions(state, playerId) {
+export function attachOptions(state, playerId, seat) {
   const game = new Game(state)
-  return game.commandersOf(playerId).flatMap((commander) =>
+  return game.commandersOf(playerId).filter((commander) => canSeatCommandCommander(state, seat, commander.id)).flatMap((commander) =>
     game.unitsOf(playerId).filter((unit) => ok(() => validateAttach(game, playerId, commander.id, unit.id))).map((unit) => ({ commanderId: commander.id, unitId: unit.id })),
   )
+}
+
+/** A unit can be named by this seat when its own corps commander belongs to the seat, or a detached unit's nearest commander does. */
+function seatCommandable(state, seat, unit) {
+  if (!isFullTeam(state) || seat === undefined) return true
+  return unit.commanderId !== undefined
+    ? canSeatCommandCommander(state, seat, unit.commanderId)
+    : canSeatCommandUnit(state, seat, unit)
 }
 
 /** {number (1-based), total, label} of the round on the time track; null before the first round. */

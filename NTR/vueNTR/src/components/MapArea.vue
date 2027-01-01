@@ -11,9 +11,10 @@ import printed from '../js/NTRprinted.json'
 import { commanderDefinition } from '../js/engine/pieces.js'
 import { AUSTERLITZ } from '../js/engine/austerlitz.js'
 import { MachineState } from '../js/engine/index.js'
+import { canSeatCommandCommander, canSeatCommandUnit, isFullTeam } from '../js/engine/teamRules.js'
 import {
   moveTargets, threatTargets, setupFacts, commandersOf, sideOfSetup, localeName, approachName, draftPieces,
-  attackerGroups, defenseChoices, defenseLeaderCandidates, counterCandidates, retreatFacts as retreatFactsOf, sideKey, sideOfPlayer,
+  attackerGroups, defenseChoices, defenseLeaderCandidates, counterCandidates, retreatFacts as retreatFactsOf, sideKey, sideOfPlayer, sideOfSeat,
 } from '../js/NTRui'
 
 const store = useModelStore()
@@ -92,7 +93,7 @@ const attackEligible = computed(() => {
   if (!live.value) return new Set()
   const state = store.engineState
   if ([MachineState.FeintDecision, MachineState.AttackDeclaration, MachineState.Occupying].includes(machine.value)) {
-    return new Set(attackerGroups(state, machine.value !== MachineState.AttackDeclaration).flatMap((group) => group.unitIds))
+    return new Set(attackerGroups(state, machine.value !== MachineState.AttackDeclaration, store.viewerSeat).flatMap((group) => group.unitIds))
   }
   if (machine.value === MachineState.DefenseResponse) {
     const choices = defenseChoices(state)
@@ -164,6 +165,27 @@ const isPicked = (piece) => pickedIds.value.has(piece.id)
 const isEligible = (piece) => attackEligible.value.has(piece.id)
 const leaderIds = computed(() => new Set([...(store.draft.leaders ?? []), ...(store.draft.lead ?? [])]))
 const counterIds = computed(() => new Set(store.draft.counter ?? []))
+const restrictTeamSelection = computed(
+  () =>
+    live.value &&
+    isFullTeam(store.engineState) &&
+    (commanding.value || [MachineState.FeintDecision, MachineState.AttackDeclaration, MachineState.Occupying].includes(machine.value))
+)
+const ownTeamSide = computed(() => (restrictTeamSelection.value ? sideKey(sideOfSeat(store.engineState, store.viewerSeat)) : undefined))
+function pieceAvailable(piece) {
+  if (!restrictTeamSelection.value || piece.side !== ownTeamSide.value) return true
+  const state = store.engineState
+  if (piece.kind === 'commander') return canSeatCommandCommander(state, store.viewerSeat, piece.id)
+  if (piece.commanderId !== undefined) return canSeatCommandCommander(state, store.viewerSeat, piece.commanderId)
+  const unit = state.units.find((candidate) => candidate.id === piece.id)
+  return unit ? canSeatCommandUnit(state, store.viewerSeat, unit) : false
+}
+function groupAvailable(group) {
+  if (!restrictTeamSelection.value || group.pieces[0]?.side !== ownTeamSide.value) return true
+  const commander = group.pieces.find((piece) => piece.kind === 'commander')
+  if (commander) return canSeatCommandCommander(store.engineState, store.viewerSeat, commander.id)
+  return group.pieces.some(pieceAvailable)
+}
 const isLeader = (piece) => leaderIds.value.has(piece.id)
 const isCounter = (piece) => counterIds.value.has(piece.id)
 const targetId = computed(() => {
@@ -306,7 +328,7 @@ const localeAria = (id) => {
 
 // Clicking a group (rather than one bar) selects its commander's corps, or the first unit of a detached group.
 function pickGroup(group) {
-  const lead = group.pieces.find((piece) => piece.kind === 'commander') ?? group.pieces[0]
+  const lead = group.pieces.find((piece) => piece.kind === 'commander') ?? group.pieces.find((piece) => pieceAvailable(piece)) ?? group.pieces[0]
   if (inSetup.value) {
     const commanderId = group.pieces.find((piece) => piece.kind === 'commander')?.id ?? lead.commanderId
     if (commanderId) store.viewSettings.setupFocus = commanderId
@@ -617,20 +639,20 @@ async function saveBoardImage() {
       <!-- Blocks and commanders: own faces open, the enemy's hidden (the plain back of the block) unless shown -->
       <g v-if="!hideUnits" class="pieces">
         <g
-          v-for="group in groups" :key="group.key" class="group" :class="{ selected: groupSelected(group), detached: group.detached }" :transform="group.transform"
-          tabindex="0" role="button" :aria-label="group.name + ' · ' + localeName(Number(group.locale))"
-          @click.stop="pickGroup(group)" @keydown.enter.prevent="pickGroup(group)" @keydown.space.prevent="pickGroup(group)" @focus="store.inspected = group.ids"
+          v-for="group in groups" :key="group.key" class="group" :class="{ selected: groupSelected(group), detached: group.detached, unavailable: !groupAvailable(group) }" :transform="group.transform"
+          :tabindex="groupAvailable(group) ? 0 : undefined" :role="groupAvailable(group) ? 'button' : undefined" :aria-disabled="groupAvailable(group) ? undefined : 'true'" :aria-label="group.name + ' · ' + localeName(Number(group.locale))"
+          @click.stop="groupAvailable(group) && pickGroup(group)" @keydown.enter.prevent="groupAvailable(group) && pickGroup(group)" @keydown.space.prevent="groupAvailable(group) && pickGroup(group)" @focus="groupAvailable(group) && (store.inspected = group.ids)"
         >
           <title>{{ group.name }} · {{ localeName(Number(group.locale)) }}</title>
           <g :transform="scaleTransform(group)">
             <rect class="groupHit" :x="group.hit.x" :y="group.hit.y" :width="group.hit.w" :height="group.hit.h" rx="4" />
-            <g v-for="bar in group.bars" :key="bar.piece.id" class="unit" @click.stop="pick(group, bar.piece)">
-              <rect class="bar" :class="{ selected: isSelected(bar.piece), picked: isPicked(bar.piece), attackPick: isEligible(bar.piece), attackPicked: isEligible(bar.piece) && isPicked(bar.piece), attackLeader: isLeader(bar.piece), attackCounter: isCounter(bar.piece), attackTarget: isTarget(bar.piece), historyGlow: store.historyHighlights.unitIds.includes(bar.piece.id) }" :x="bar.x - FILL_W / 2" :y="bar.y - BAR_H / 2" :width="FILL_W" :height="BAR_H" rx="1.5" :fill="colourOf(bar.piece)" />
+            <g v-for="bar in group.bars" :key="bar.piece.id" class="unit" :class="{ unavailable: !pieceAvailable(bar.piece) }" @click.stop="pieceAvailable(bar.piece) && pick(group, bar.piece)">
+              <rect class="bar" :class="{ selected: isSelected(bar.piece), picked: isPicked(bar.piece), attackPick: isEligible(bar.piece), attackPicked: isEligible(bar.piece) && isPicked(bar.piece), attackLeader: isLeader(bar.piece), attackCounter: isCounter(bar.piece), attackTarget: isTarget(bar.piece), unavailable: !pieceAvailable(bar.piece), historyGlow: store.historyHighlights.unitIds.includes(bar.piece.id) }" :x="bar.x - FILL_W / 2" :y="bar.y - BAR_H / 2" :width="FILL_W" :height="BAR_H" rx="1.5" :fill="colourOf(bar.piece)" />
               <circle v-if="bar.piece.moved" class="markMoved" :cx="bar.x" :cy="bar.y - 22" r="4.5" />
               <circle v-if="isRevealed(bar.piece)" class="markRevealed" :cx="bar.x" :cy="bar.y" r="4.5" />
               <rect v-if="bar.piece.fixed" class="markFixed" :x="bar.x - FILL_W / 2" :y="bar.y + BAR_H / 2 - 11" :width="FILL_W" height="10" rx="2" />
             </g>
-            <circle v-for="commander in group.commanders" :key="commander.piece.id" class="commander" :class="{ selected: isSelected(commander.piece), attackPick: isEligible(commander.piece), attackPicked: isEligible(commander.piece) && isPicked(commander.piece), attackLeader: isLeader(commander.piece), attackCounter: isCounter(commander.piece), attackTarget: isTarget(commander.piece), historyGlow: store.historyHighlights.commanderIds.includes(commander.piece.id) }" :cx="commander.x" :cy="commander.y" r="11" :fill="colourOf(commander.piece)" @click.stop="pick(group, commander.piece)"><title>{{ nameOf({ commander: commander.piece }) }}</title></circle>
+            <circle v-for="commander in group.commanders" :key="commander.piece.id" class="commander" :class="{ selected: isSelected(commander.piece), attackPick: isEligible(commander.piece), attackPicked: isEligible(commander.piece) && isPicked(commander.piece), attackLeader: isLeader(commander.piece), attackCounter: isCounter(commander.piece), attackTarget: isTarget(commander.piece), unavailable: !pieceAvailable(commander.piece), historyGlow: store.historyHighlights.commanderIds.includes(commander.piece.id) }" :cx="commander.x" :cy="commander.y" r="11" :fill="colourOf(commander.piece)" @click.stop="pieceAvailable(commander.piece) && pick(group, commander.piece)"><title>{{ nameOf({ commander: commander.piece }) }}</title></circle>
             <text v-for="label in group.labels" :key="label.text + label.y" class="groupName" :class="{ detachedName: label.detached }" :transform="`translate(${label.x} ${label.y}) rotate(${-90 - orientation.angle})`" text-anchor="middle" :fill="view.getMoraleColor(label.side.toLowerCase())">{{ label.text }}</text>
           </g>
         </g>
@@ -796,6 +818,9 @@ async function saveBoardImage() {
 .attackLine { stroke: #c0392b; stroke-width: calc(4 * var(--px)); stroke-linecap: round; pointer-events: none; }
 .approachTarget:focus .approachLine { stroke: #000; stroke-width: calc(3.5 * var(--px)); }
 .group { cursor: pointer; }
+.group.unavailable { opacity: .5; cursor: default; }
+.group.unavailable .groupHit, .group.unavailable .unit, .group.unavailable .commander { pointer-events: none; }
+.unit.unavailable, .commander.unavailable { opacity: .5; pointer-events: none; }
 .group:focus { outline: none; }
 .groupHit { fill: transparent; stroke: transparent; stroke-width: calc(2.5 * var(--gpx)); }
 .group.detached .groupHit { fill: rgba(255, 255, 255, 0.35); stroke: #222; stroke-width: calc(2.5 * var(--gpx)); stroke-dasharray: calc(7 * var(--gpx)) calc(5 * var(--gpx)); }

@@ -127,6 +127,22 @@ function closestCommanderOwner(state, side, locale) {
   return best?.owner
 }
 
+/** Whether this seat may give a commander's corps orders in full rule 19. */
+export function canSeatCommandCommander(state, seat, commanderId) {
+  if (!isFullTeam(state) || seat === undefined) return true
+  return state.teamPlay.assignments[commanderId] === Number(seat)
+}
+
+/** Whether this seat may give a detached unit its independent order in full rule 19. */
+export function canSeatCommandUnit(state, seat, unit) {
+  if (!isFullTeam(state) || seat === undefined) return true
+  if (!unit?.position) return true
+  const side = sideOfCanonical(state, unit.playerId)
+  if (!side) return false
+  const owner = closestCommanderOwner(state, side, unit.position.locale)
+  return owner === undefined || owner === Number(seat)
+}
+
 export function assertTeamOrder(state, seat, order) {
   if (!isFullTeam(state) || order === undefined || seat === undefined) return
   if (order.commanderId !== undefined) {

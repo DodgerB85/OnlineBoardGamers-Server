@@ -11,6 +11,7 @@ import {
   errorText, guardCandidates, localeName, orderOf, previewAction, routeLabel, sideKey, sideOfSeat,
 } from '../js/NTRui'
 import { validActionTypes } from '../js/engine/index.js'
+import { canSeatCommandCommander, canSeatCommandUnit } from '../js/engine/teamRules.js'
 
 const store = useModelStore()
 const state = computed(() => store.engineState)
@@ -38,8 +39,14 @@ const kindDisabled = (kind) => sel.value.units.length === 0 || riding.value || (
 
 // Reinforcements and anything else not yet on the map
 const offMap = computed(() => {
-  const commanders = state.value.commanders.filter((commander) => commander.playerId === me.value && !commander.position && !commander.eliminated)
-  const units = state.value.units.filter((unit) => unit.playerId === me.value && !unit.position && !unit.commanderId)
+  const current = state.value
+  const seat = store.viewerSeat
+  const commanders = current.commanders.filter(
+    (commander) => commander.playerId === me.value && !commander.position && !commander.eliminated && canSeatCommandCommander(current, seat, commander.id)
+  )
+  const units = current.units.filter(
+    (unit) => unit.playerId === me.value && !unit.position && !unit.commanderId && canSeatCommandUnit(current, seat, unit)
+  )
   return { commanders, units }
 })
 const corpsUnits = (commanderId) => state.value.units.filter((unit) => unit.commanderId === commanderId)
@@ -54,7 +61,7 @@ const arrives = (commanderId) => {
 
 // Threaten an attack across the approach chosen on the map
 const threat = computed(() => store.selection.threat)
-const guards = computed(() => (threat.value === null ? [] : guardCandidates(state.value, me.value, threat.value)))
+const guards = computed(() => (threat.value === null ? [] : guardCandidates(state.value, me.value, threat.value, store.viewerSeat)))
 const guardUnit = ref('')
 const threatAction = computed(() => {
   if (threat.value === null) return null
@@ -67,7 +74,7 @@ function threaten() {
   guardUnit.value = ''
 }
 
-const attaches = computed(() => (valid.value.includes(ActionType.Attach) ? attachOptions(state.value, me.value) : []))
+const attaches = computed(() => (valid.value.includes(ActionType.Attach) ? attachOptions(state.value, me.value, store.viewerSeat) : []))
 function endTurn() {
   confirmingEnd.value = false
   controller.act({ type: ActionType.EndTurn })

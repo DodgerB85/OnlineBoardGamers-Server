@@ -74,7 +74,7 @@ const prev = (type, payload) => (mine.value ? previewAction(state.value, run(typ
 // ------------------------------------------------------------------ attackers (feint / declare / occupy)
 const picks = computed(() => [MachineState.FeintDecision, MachineState.AttackDeclaration, MachineState.Occupying].includes(machine.value))
 const mayRide = computed(() => machine.value !== MachineState.AttackDeclaration)
-const groups = computed(() => (mine.value && picks.value ? attackerGroups(state.value, mayRide.value) : []))
+const groups = computed(() => (mine.value && picks.value ? attackerGroups(state.value, mayRide.value, store.viewerSeat) : []))
 const attackers = computed(() => draft.value.attackers ?? [])
 const command = computed(() => (picks.value ? attackCommand(state.value, attackers.value, draft.value.command, mayRide.value) : { options: [] }))
 const orders = computed(() => command.value.orders)
@@ -91,7 +91,7 @@ watch(
   () => {
     if (!mine.value || !picks.value) return
     const planned = attack.value.attackPlan?.order?.unitIds ?? []
-    const ids = attackerGroups(state.value, mayRide.value).flatMap((group) => group.unitIds)
+    const ids = attackerGroups(state.value, mayRide.value, store.viewerSeat).flatMap((group) => group.unitIds)
     set({ attackers: planned.filter((id) => ids.includes(id)), command: undefined, leaders: [], end: 'Reserve' })
   },
   { immediate: true },
