@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ActionType } from './actions.js'
 import { MachineState } from './states.js'
 import { Side } from './pieces.js'
-import { TeamRules, activeTeamSeat, assertTeamOrder } from './teamRules.js'
+import { TeamRules, activeTeamSeat, assertTeamOrder, canSeatCommandCommander, canSeatCommandUnit } from './teamRules.js'
 import { TestGame, arrangeBattlefield, infantry } from './harness.js'
 import { suggestedDeployment } from './suggestedDeployment.js'
 import { AUSTERLITZ } from './austerlitz.js'
@@ -153,6 +153,70 @@ describe('full rule 19 team command', () => {
     game.act(ActionType.DeclareDefense, allied, { seat: 0, unitIds: ['A-one', 'A-two'] })
     game.act(ActionType.PressAttack, french, { seat: 2 })
     expect(activeTeamSeat(game.state)).toBe(0)
+  })
+
+  it('assigns 3- and 4-player teams to the right seats', () => {
+    for (const size of [3, 4]) {
+      const game = new TestGame({ teamSize: size, teamRules: TeamRules.Full })
+      expect(game.state.teamPlay.members[Side.Allied]).toEqual(Array.from({ length: size }, (_, index) => index))
+      expect(game.state.teamPlay.members[Side.French]).toEqual(Array.from({ length: size }, (_, index) => size + index))
+      expect(Object.keys(game.state.teamPlay.assignments)).toHaveLength(17)
+      for (const commander of game.state.commanders) {
+        const owner = game.state.teamPlay.assignments[commander.id]
+        const side = commander.playerId === game.playerOf(Side.French) ? Side.French : Side.Allied
+        expect(game.state.teamPlay.members[side]).toContain(owner)
+      }
+    }
+  })
+
+  it('resets seniority at the start of each side turn across rounds', () => {
+    const game = teamGame()
+    const allied = game.playerOf(Side.Allied)
+    const french = game.playerOf(Side.French)
+    game.act(ActionType.DeployArmy, allied, { seat: 0, deployment: suggestedDeployment(game.hydrated, Side.Allied) })
+    game.act(ActionType.DeployArmy, french, { seat: 2, deployment: suggestedDeployment(game.hydrated, Side.French) })
+    const end = (seat) => game.act(ActionType.EndTurn, game.state.turnPlayerId, { seat })
+    for (const round of [1, 2]) {
+      expect(game.state.rounds.count).toBe(round)
+      expect(activeTeamSeat(game.state)).toBe(0)
+      end(0)
+      expect(activeTeamSeat(game.state)).toBe(1)
+      end(1)
+      expect(activeTeamSeat(game.state)).toBe(2)
+      end(2)
+      expect(activeTeamSeat(game.state)).toBe(3)
+      end(3)
+    }
+    expect(game.state.rounds.count).toBe(3)
+    expect(activeTeamSeat(game.state)).toBe(0)
+  })
+
+  it('tells the UI which commanders and detached units each seat may command', () => {
+    const game = teamGame()
+    const allied = game.playerOf(Side.Allied)
+    const french = game.playerOf(Side.French)
+    game.act(ActionType.DeployArmy, allied, { seat: 0, deployment: suggestedDeployment(game.hydrated, Side.Allied) })
+    game.act(ActionType.DeployArmy, french, { seat: 2, deployment: suggestedDeployment(game.hydrated, Side.French) })
+    expect(canSeatCommandCommander(game.state, 2, 'davout')).toBe(true)
+    expect(canSeatCommandCommander(game.state, 3, 'davout')).toBe(false)
+    expect(canSeatCommandCommander(game.state, 0, 'bagration')).toBe(true)
+    expect(canSeatCommandCommander(game.state, 1, 'bagration')).toBe(false)
+    const detachedId = game.state.units.find((unit) => unit.playerId === french && unit.commanderId === 'davout').id
+    game.arrange((state) => {
+      const unit = state.unit(detachedId)
+      state.detach(unit)
+      unit.position = { locale: 72 }
+      state.commander('davout').position = { locale: 72 }
+      state.commander('lannes').position = { locale: 73 }
+    })
+    expect(canSeatCommandUnit(game.state, 2, game.state.units.find((unit) => unit.id === detachedId))).toBe(true)
+    expect(canSeatCommandUnit(game.state, 3, game.state.units.find((unit) => unit.id === detachedId))).toBe(false)
+    game.arrange((state) => {
+      state.commander('davout').position = { locale: 75 }
+      state.commander('lannes').position = { locale: 72 }
+    })
+    expect(canSeatCommandUnit(game.state, 3, game.state.units.find((unit) => unit.id === detachedId))).toBe(true)
+    expect(canSeatCommandUnit(game.state, 2, game.state.units.find((unit) => unit.id === detachedId))).toBe(false)
   })
 
   it('allows an attack plan only from a commander the acting teammate owns', () => {

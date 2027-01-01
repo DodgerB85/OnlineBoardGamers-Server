@@ -6,10 +6,11 @@ import { ActionType } from './actions.js'
 import { MachineState } from './states.js'
 import { CommandKind } from './attackTypes.js'
 import { FeintEnd } from './attackDeclaration.js'
-import { alliedTurn, artillery, frenchTurn, infantry, TestGame } from './harness.js'
+import { alliedTurn, artillery, assault, frenchTurn, infantry, TestGame } from './harness.js'
 import { viewFor, visibleFace } from './units.js'
 import { suggestedDeployment } from './suggestedDeployment.js'
 import { applyActionDetailed } from './index.js'
+import { attackerLossPoints, defenderLossPoints } from './combat.js'
 
 const SANTON = SANTON_LOCALE
 const BELOW = 64
@@ -98,6 +99,66 @@ describe('rule 18 checklist: deep ties at the Santon', () => {
     expect(state.unit('A-horse').position).toEqual({ locale: SANTON })
     expect(state.playerOf(Side.French).morale).toBe(22)
   })
+
+  it('gives French infantry in the Santon reserve the slope only while the battery stands there', () => {
+    const attackFromBelow = (withBattery) => {
+      const game = alliedTurn(
+        [
+          ...(withBattery ? [{ id: 'F-battery', side: Side.French, face: artillery(), locale: SANTON }] : []),
+          { id: 'F-inf', side: Side.French, face: infantry(2), locale: SANTON },
+          { id: 'A-lead', side: Side.Allied, face: infantry(3), locale: BELOW },
+        ],
+        { santon: true }
+      )
+      if (withBattery) {
+        game.arrange((state) => {
+          const battery = state.unit('F-battery')
+          battery.fixed = true
+          battery.shown = { ...battery.face }
+        })
+      }
+      return assault(game, {
+        attacker: Side.Allied,
+        from: BELOW,
+        into: SANTON,
+        defenders: ['F-inf'],
+        defenseLeaders: ['F-inf'],
+        orders: [{ kind: CommandKind.Unit, unitIds: ['A-lead'] }],
+        leaders: ['A-lead'],
+      })
+    }
+    const sheltered = attackFromBelow(true)
+    expect(sheltered).toMatchObject({ initialResult: 0, attackerWon: false })
+    const exposed = attackFromBelow(false)
+    expect(exposed).toMatchObject({ initialResult: 1, attackerWon: true })
+  })
+
+  it('lets no other artillery on the Santon hold its ground after a retreat before combat', () => {
+    const game = frenchTurn(
+      [
+        { id: 'F-gun', side: Side.French, face: artillery(), locale: SANTON, facing: BELOW },
+        { id: 'A-inf', side: Side.Allied, face: infantry(3), locale: BELOW },
+      ],
+      { santon: true }
+    )
+    const french = game.playerOf(Side.French)
+    const allied = game.playerOf(Side.Allied)
+    game.act(ActionType.ThreatenAttack, french, { approach: approach(SANTON, BELOW) })
+    const loss = AUSTERLITZ.approachBetween(BELOW, SANTON).wide ? 2 : 1
+    const refuge = AUSTERLITZ.passableApproachesOf(BELOW)
+      .map((edge) => edge.neighbour)
+      .find((locale) => locale !== SANTON)
+    game.act(ActionType.Retreat, allied, {
+      losses: { 'A-inf': loss },
+      destinations: { 'A-inf': refuge },
+      kept: {},
+    })
+    expect(() =>
+      game.act(ActionType.Occupy, french, { orders: [{ kind: CommandKind.Unit, unitIds: ['F-gun'] }], artilleryStays: true })
+    ).toThrow(/could have led/)
+    game.act(ActionType.Occupy, french, { orders: [{ kind: CommandKind.Unit, unitIds: ['F-gun'] }] })
+    expect(game.hydrated.unit('F-gun').position).toEqual({ locale: BELOW })
+  })
 })
 
 describe('rule 11 checklist: attack control and counter-attacks', () => {
@@ -148,6 +209,15 @@ describe('rule 11 checklist: attack control and counter-attacks', () => {
   })
 })
 
+describe('rule 11 checklist: combat loss points with artillery', () => {
+  it('spares an artillery-led attacker and counts only the surplus against defenders', () => {
+    expect(attackerLossPoints([artillery()], 2, -1)).toBe(0)
+    expect(defenderLossPoints([artillery()], [infantry(2), artillery()], 2)).toBe(2)
+    expect(defenderLossPoints([infantry(3)], [artillery()], 2)).toBe(2)
+    expect(defenderLossPoints([infantry(3)], [infantry(2)], 2)).toBe(3)
+  })
+})
+
 describe('rule 12 checklist: artillery and retreats', () => {
   it('destroys retreating artillery even when no loss is assigned to it', () => {
     const game = alliedTurn([
@@ -187,6 +257,37 @@ describe('rule 7 checklist: shown faces and the fixed battery', () => {
     expect(viewFor(game.state, french).attack.attackPlan).toEqual({ playerId: french, order: plan })
     expect(viewFor(game.state, allied).attack).not.toHaveProperty('attackPlan')
     expect(viewFor(game.state, undefined).attack).not.toHaveProperty('attackPlan')
+  })
+
+  it('shelters French infantry in the Santon reserve from guns firing up the slope while the battery stands', () => {
+    const climbExposedToGuns = (withBattery) => {
+      const game = alliedTurn(
+        [
+          ...(withBattery ? [{ id: 'F-battery', side: Side.French, face: artillery(), locale: SANTON }] : []),
+          { id: 'F-inf', side: Side.French, face: infantry(2), locale: SANTON },
+          { id: 'A-gun', side: Side.Allied, face: artillery(), locale: BELOW, facing: SANTON },
+        ],
+        { santon: true }
+      )
+      if (withBattery) {
+        game.arrange((state) => {
+          const battery = state.unit('F-battery')
+          battery.fixed = true
+          battery.shown = { ...battery.face }
+        })
+      }
+      return assault(game, {
+        attacker: Side.Allied,
+        from: BELOW,
+        into: SANTON,
+        defenders: ['F-inf'],
+        defenseLeaders: [],
+        orders: [{ kind: CommandKind.Unit, unitIds: ['A-gun'] }],
+        leaders: ['A-gun'],
+      })
+    }
+    const sheltered = climbExposedToGuns(true)
+    expect(sheltered.initialResult).toBeLessThan(climbExposedToGuns(false).initialResult)
   })
 
   it('shows the fixed battery face-up to both players from deployment', () => {

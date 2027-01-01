@@ -663,16 +663,17 @@ class NTRTeamStartTests(TestCase):
         self.schedule_patcher = patch("django_q.tasks.schedule")
         self.schedule_patcher.start()
         self.addCleanup(self.schedule_patcher.stop)
-        self.users = [User.objects.create_user(username=f"team{i}", password="pw") for i in range(4)]
+        self.users = [User.objects.create_user(username=f"team{i}", password="pw") for i in range(8)]
 
-    def start_team_game(self, team_rules):
+    def start_team_game(self, team_rules, size=4):
         self.client.force_login(self.users[0])
+        invites = {f"player{index}": f"team{index - 1}" for index in range(2, size + 1)}
         self.client.post(
             reverse("NTR:createNTRgame"),
-            base_post(playerNumber="4", player2="team1", player3="team2", player4="team3", teamRules=team_rules),
+            base_post(playerNumber=str(size), teamRules=team_rules, **invites),
         )
-        game = Game.objects.get(gameCode="NTR")
-        for user in self.users[1:]:
+        game = Game.objects.filter(gameCode="NTR").latest("id")
+        for user in self.users[1:size]:
             self.client.force_login(user)
             self.client.post(
                 reverse("joinGame", kwargs={"gameType": "NTR"}),
@@ -683,12 +684,21 @@ class NTRTeamStartTests(TestCase):
         return game
 
     def test_full_rule_19_opens_with_the_senior_seat_only(self):
-        game = self.start_team_game("full")
-        self.assertEqual(game.gameStatus, "ACTIVE")
-        self.assertEqual(list(game.players.filter(is_current=True).values_list("seat_order", flat=True)), [0])
-        self.assertEqual(len(game.presenter().getArrayOfIsCurrentPlayers()), 1)
+        for size in (4, 6, 8):
+            with self.subTest(size=size):
+                game = self.start_team_game("full", size)
+                self.assertEqual(game.gameStatus, "ACTIVE")
+                self.assertEqual(game.maxPlayers, size)
+                self.assertEqual(list(game.players.filter(is_current=True).values_list("seat_order", flat=True)), [0])
+                self.assertEqual(len(game.presenter().getArrayOfIsCurrentPlayers()), 1)
 
     def test_shared_command_opens_with_the_whole_first_team(self):
-        game = self.start_team_game("shared")
-        self.assertEqual(game.gameStatus, "ACTIVE")
-        self.assertEqual(sorted(game.players.filter(is_current=True).values_list("seat_order", flat=True)), [0, 1])
+        for size in (4, 6, 8):
+            with self.subTest(size=size):
+                game = self.start_team_game("shared", size)
+                self.assertEqual(game.gameStatus, "ACTIVE")
+                self.assertEqual(game.maxPlayers, size)
+                self.assertEqual(
+                    sorted(game.players.filter(is_current=True).values_list("seat_order", flat=True)),
+                    list(range(size // 2)),
+                )

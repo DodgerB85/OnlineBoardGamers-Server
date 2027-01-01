@@ -3,6 +3,7 @@
 import { useModelStore } from '../stores/NTRstore'
 import { ORIENTATIONS, orientationPoint, orientationView } from './NTRmap'
 import { ActionType, applyActionDetailed, MachineState } from './engine/index.js'
+import { canSeatCommandCommander, canSeatCommandUnit, isFullTeam } from './engine/teamRules.js'
 import { attackerGroups, combatReport, CommandKind, counterCandidates, defenseChoices, defenseLeaderCandidates, emptySelection, errorText, retreatFacts, sideKey, sideOfSeat, withRetreatDestination } from './NTRui'
 import { t } from '../i18n'
 import * as IO from '../backend/NTR_IO'
@@ -151,18 +152,27 @@ function corpsUnitIds(state, commanderId) {
 const ATTACK_PICK_STATES = [MachineState.FeintDecision, MachineState.AttackDeclaration, MachineState.Occupying]
 
 /** A piece was clicked on the map or in the panel: pick it to attack with, or select it to command. */
+function canSelectForSeat(state, seat, piece, kind) {
+  if (!isFullTeam(state) || seat === undefined) return true
+  if (kind === 'commander') return canSeatCommandCommander(state, seat, piece.id)
+  return piece.commanderId !== undefined
+    ? canSeatCommandCommander(state, seat, piece.commanderId)
+    : canSeatCommandUnit(state, seat, piece)
+}
+
 export function clickPiece(id, kind) {
   const store = useModelStore()
   const state = store.engineState
   if (!store.myMove) return
   const piece = kind === 'commander' ? state.commanders.find((candidate) => candidate.id === id) : state.units.find((candidate) => candidate.id === id)
   if (!piece || piece.playerId !== store.viewerId) return
+  if ([MachineState.Commanding, MachineState.EndingRide].includes(state.machineState) && !canSelectForSeat(state, store.viewerSeat, piece, kind)) return
   if (isRetreatPlanning(state, store.draft)) {
     if (kind === 'unit') selectRetreatUnit(id)
     return
   }
   if (ATTACK_PICK_STATES.includes(state.machineState)) {
-    if (kind === 'unit' && attackerGroups(state, true).some((group) => group.unitIds.includes(id))) {
+    if (kind === 'unit' && attackerGroups(state, true, store.viewerSeat).some((group) => group.unitIds.includes(id))) {
       const picked = store.draft.attackers ?? []
       store.draft = { ...store.draft, attackers: picked.includes(id) ? picked.filter((other) => other !== id) : [...picked, id] }
     }

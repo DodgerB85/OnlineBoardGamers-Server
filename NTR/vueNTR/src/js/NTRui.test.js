@@ -117,6 +117,34 @@ it('breaks a retreat down by piece, including artillery destroyed and units left
   expect(summary.steps).toBe((plan.losses['A-inf'] ?? 0) + 3)
 })
 
+it('offers only attack units the acting teammate may command', () => {
+  const game = frenchTurn([
+    { id: 'F-one', side: Side.French, face: infantry(3), locale: 95, commanderId: 'davout' },
+    { id: 'F-two', side: Side.French, face: infantry(2), locale: 95, commanderId: 'lannes' },
+    { id: 'A-one', side: Side.Allied, face: infantry(2), locale: 108, commanderId: 'langeron' },
+  ])
+  const frenchId = game.playerOf(Side.French)
+  game.arrange((state) => {
+    state.teamSize = 2
+    state.teamRules = 'full'
+    state.teamPlay = {
+      rules: 'full',
+      members: { [Side.Allied]: [0, 1], [Side.French]: [2, 3] },
+      assignments: Object.fromEntries(
+        state.commanders.map((commander) => [commander.id, commander.playerId === frenchId ? (commander.id === 'davout' ? 2 : 3) : 0])
+      ),
+      activeSeat: 2,
+    }
+  })
+  game.act(ActionType.ThreatenAttack, game.playerOf(Side.French), {
+    seat: 2,
+    approach: AUSTERLITZ.approachBetween(95, 108).id,
+    plan: { kind: CommandKind.Unit, unitIds: ['F-one'] },
+  })
+  expect(attackerGroups(game.state, false, 2).flatMap((group) => group.unitIds)).toEqual(['F-one'])
+  expect(attackerGroups(game.state, false, 3).flatMap((group) => group.unitIds)).toEqual(['F-two'])
+})
+
 it('sets a retreat destination only to a locale that has room', () => {
   const plan = { losses: {}, destinations: { 'u1': 5 }, kept: {} }
   const room = [{ locale: 5, free: 0 }, { locale: 6, free: 1 }]

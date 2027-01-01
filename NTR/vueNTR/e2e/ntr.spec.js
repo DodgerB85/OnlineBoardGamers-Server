@@ -282,7 +282,7 @@ test.describe('Napoleon’s Triumph E2E', () => {
     await expect(page.locator('.bar.attackCounter')).toHaveCount(1)
   })
 
-  test('full rule 19 refuses another teammate’s corps in an attack', async ({ page }) => {
+  test('full rule 19 dims another teammate’s corps before selection and allows the owned corps', async ({ page }) => {
     const gameData = await buildBattleGameData(page, 'full', { otherTeammate: true })
     await openGame(page, {
       gameData,
@@ -290,12 +290,10 @@ test.describe('Napoleon’s Triumph E2E', () => {
       startingMap: JSON.stringify(startingMap({ teamSize: 2, teamRules: 'full' })),
     })
     await expect(page.getByRole('heading', { name: 'Commanding' })).toBeVisible()
-    await page.locator('.group[aria-label^="Lannes"]').click()
-    await page.locator('.approachTarget.threat').first().click()
-    await page.getByRole('button', { name: 'Threaten attack', exact: true }).click()
-    await expect(page.locator('.gameError')).toBeVisible()
-    await expect(page.locator('.gameError')).toContainText('another teammate')
-
+    const lannes = page.locator('.group[aria-label^="Lannes"]')
+    await expect(lannes).toHaveClass(/unavailable/)
+    await expect(lannes).toHaveAttribute('aria-disabled', 'true')
+    await expect(page.locator('.group[aria-label^="Davout"]')).not.toHaveClass(/unavailable/)
     await page.locator('.group[aria-label^="Davout"]').dispatchEvent('click')
     await page.locator('.approachTarget.threat').first().click()
     await page.getByRole('button', { name: 'Threaten attack', exact: true }).click()
