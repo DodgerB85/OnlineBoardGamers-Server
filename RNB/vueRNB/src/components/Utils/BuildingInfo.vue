@@ -150,7 +150,7 @@ function clickedNewBuilding(bldgNum) {
 		// CITY: from a neighbouring city, or from the city itself out to a neighbour.
 		// Restrict river-side options to the bank the transporter stands on.
 		const onCity = model.getHexByID(hexID).hexTerrainID === rf.CITY
-		const builderBuckets = [...new Set([model.hexCurrentBucketToInitial(hexID, loc.getBucketIDfromAnyHexIDandVertex(hexID, transporterObj.location[2]))])]
+		const builderBuckets = [...new Set(model.hexCurrentBucketToInitial(hexID, loc.getBucketIDfromAnyHexIDandVertex(hexID, transporterObj.location[2])))]
 		const cityBridges = onCity ? map.getEligibleCityExitBridges(hexID) : map.getEligibleCityNeighbourBridges(hexID, builderBuckets)
 		if (cityBridges.length === 0) {
 			rf.doAdminAlrt("No city moat bridge available")

@@ -19,6 +19,8 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { register } from "node:module"
+import { readFileSync } from "node:fs"
+import { compileScript, parse } from "@vue/compiler-sfc"
 
 // The source uses vite-style extensionless imports, so teach node how to resolve them.
 const loaderSource = `
@@ -510,6 +512,49 @@ test("power line to/from a city requires the moat bridge", { skip: skip }, () =>
 	build.setEligibleItemsToBuild(0, 0)
 	assert.ok(store.context.eligibleBuildingsToBuild.includes(rf.BLDG_PSEUDO_POWER_LINE), "power line offered once the bridge exists")
 	assert.equal(stack.verifySingleStackAction(plActionNoBridge), 0, "power line verify passes after the bridge")
+})
+
+test("combined bridge+road from a river bank into a city highlights the city bridge", { skip: skip }, async () => {
+	const { store } = setupCityRiverMap()
+
+	store.ALL_TRANSPORTERS.push({
+		id: 1,
+		type: rf.DONKEY,
+		uniqueID: "00031000001",
+		location: [rf.LOCATION_LAND_VERTEX, 1, 0],
+		remainingMoves: 2,
+		ownerIndex: 0,
+		movedThisTurn: false,
+		justPickedUpFromLocation: [],
+	})
+	for (let i = 0; i < 2; i++) model.addResourceToGame_core(rf.RES_STONE, [rf.LOCATION_BUCKET, 1, 0], 0)
+	store.context.selectedTransporterIDforTM = 1
+
+	let script = compileScript(
+		parse(readFileSync(new URL("../src/components/Utils/BuildingInfo.vue", import.meta.url), "utf8")).descriptor,
+		{ id: "building-info-test" }
+	).content
+	script = script
+		.replace(/from "(\.[^"]+)"/g, (_, spec) => {
+			const url = new URL(spec.endsWith(".js") ? spec : spec + ".js", new URL("../src/components/Utils/", import.meta.url))
+			return `from ${JSON.stringify(url.href)}`
+		})
+		.replace('from "vue"', `from ${JSON.stringify(import.meta.resolve("vue"))}`)
+	const BuildingInfo = (await import("data:text/javascript;base64," + Buffer.from(script).toString("base64"))).default
+	const { reactive } = await import("vue")
+	const state = BuildingInfo.setup(reactive({ bldgNum: rf.BLDG_PSEUDO_ROAD_BRIDGE, highlightWholeBuilding: true }), { expose() {}, emit() {} })
+
+	const alerts = []
+	const originalAlert = globalThis.alert
+	globalThis.alert = (message) => alerts.push(message)
+	try {
+		state.clickedNewBuilding(rf.BLDG_PSEUDO_ROAD_BRIDGE)
+	} finally {
+		globalThis.alert = originalAlert
+	}
+	assert.deepEqual(alerts, [], "no 'No city moat bridge available' alert")
+	assert.equal(store.context.action, rf.ACT_BUILD_ROAD_BRIDGE_SELECT, "bridge+road selection starts")
+	assert.equal(store.context.eligibleBridgesToBuild.length, 1, "the aligned river-bank moat bridge is highlighted")
 })
 
 test("bridge-only to a city can be built from a neighbouring hex", { skip: skip }, () => {

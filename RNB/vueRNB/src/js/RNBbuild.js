@@ -67,7 +67,9 @@ export function setEligibleItemsToBuild(playerIndex, transporterID) {
 
 	// CITY: Road & Bridge (costs 2 stone - a bridge over the moat + the road).
 	// From a neighbouring city, or from the city itself out to a neighbouring hex.
-	const cityRoadBridges = hexObj.hexTerrainID === rf.CITY ? map.getEligibleCityExitBridges(hexID) : map.getEligibleCityNeighbourBridges(hexID, bucketIds)
+	let initialBucketIDs = []
+	for (const bucketID of bucketIds) initialBucketIDs = initialBucketIDs.concat(model.hexCurrentBucketToInitial(hexID, bucketID))
+	const cityRoadBridges = hexObj.hexTerrainID === rf.CITY ? map.getEligibleCityExitBridges(hexID) : map.getEligibleCityNeighbourBridges(hexID, initialBucketIDs)
 	if (stoneOnHex >= 2 && cityRoadBridges.length > 0) {
 		if (!store.context.eligibleBuildingsToBuild.includes(rf.BLDG_PSEUDO_ROAD_BRIDGE)) store.context.eligibleBuildingsToBuild.push(rf.BLDG_PSEUDO_ROAD_BRIDGE)
 	}
