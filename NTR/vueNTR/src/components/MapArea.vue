@@ -37,7 +37,12 @@ const retreatChosen = computed(() => (retreatUnit.value !== null ? String(store.
 const mapAids = computed(() => store.viewSettings.mapAids)
 const showLocaleNumbers = computed(() => mapAids.value.localeNumbers)
 const showCapacities = computed(() => mapAids.value.capacities)
+const showObjectives = computed(() => mapAids.value.objectives)
+const objectiveLocales = computed(() => locales.filter((locale) => locale.stars.length > 0))
 const showApproachBars = computed(() => mapAids.value.approachBars)
+const savingImage = ref(false)
+const starColours = { blue: '#1f5fa8', green: '#1e8449', red: '#b03a2e', black: '#222222' }
+const starColour = (star) => starColours[String(star).toLowerCase()] ?? '#555555'
 const showTurnMoves = computed(() => mapAids.value.turnMoves)
 const hideUnits = computed(() => mapAids.value.hideUnits && !inSetup.value)
 const orientation = computed(() => orientationView(mapAids.value.orientation))
@@ -405,6 +410,68 @@ function localeTooltip(locale) {
   if (info.stars.length) parts.push(`★ ${t('map.objective')}`)
   return parts.join(' · ')
 }
+
+function panToLocale(locale) {
+  controller.panMapToPoint(locale.position, Math.max(2, panZoom.value.scale))
+}
+
+async function saveBoardImage() {
+  const svg = containerRef.value?.querySelector('svg')
+  if (!svg || savingImage.value) return
+  savingImage.value = true
+  let objectUrl
+  try {
+    const outputScale = Math.min(1, 2400 / orientation.value.width)
+    const clone = svg.cloneNode(true)
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+    clone.setAttribute('width', String(orientation.value.width))
+    clone.setAttribute('height', String(orientation.value.height))
+    clone.style.width = `${orientation.value.width}px`
+    clone.style.height = `${orientation.value.height}px`
+    clone.style.transform = 'none'
+    clone.style.setProperty('--px', String(1 / outputScale))
+    clone.style.setProperty('--gpx', String(1 / outputScale))
+    clone.querySelectorAll('image').forEach((image) => {
+      const href = image.getAttribute('href') || image.getAttribute('xlink:href')
+      if (href) image.setAttribute('href', new URL(href, document.baseURI).href)
+    })
+    const style = document.createElementNS('http://www.w3.org/2000/svg', 'style')
+    style.textContent = [...document.styleSheets]
+      .flatMap((sheet) => {
+        try {
+          return [...sheet.cssRules].map((rule) => rule.cssText)
+        } catch {
+          return []
+        }
+      })
+      .join('\n')
+    clone.insertBefore(style, clone.firstChild)
+    const svgBlob = new Blob([new XMLSerializer().serializeToString(clone)], { type: 'image/svg+xml;charset=utf-8' })
+    objectUrl = URL.createObjectURL(svgBlob)
+    const image = new Image()
+    await new Promise((resolve, reject) => {
+      image.onload = resolve
+      image.onerror = reject
+      image.src = objectUrl
+    })
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(orientation.value.width * outputScale)
+    canvas.height = Math.round(orientation.value.height * outputScale)
+    const context = canvas.getContext('2d')
+    context.fillStyle = '#d4eafd'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.drawImage(image, 0, 0, canvas.width, canvas.height)
+    const link = document.createElement('a')
+    link.href = canvas.toDataURL('image/png')
+    link.download = `ntr-board-${store.gameID || 'game'}.png`
+    link.click()
+  } catch (error) {
+    console.error('Could not save board image', error)
+  } finally {
+    if (objectUrl) URL.revokeObjectURL(objectUrl)
+    savingImage.value = false
+  }
+}
 </script>
 
 <template>
@@ -450,7 +517,39 @@ function localeTooltip(locale) {
         >
           <title>{{ localeTooltip(locale) }}</title>
         </polygon>
-        <text v-for="locale in locales" v-show="labelledLocales.has(Number(locale.id))" :key="'label-' + locale.id" class="localeLabel" :x="locale.position.x" :y="locale.position.y - 75" :transform="`rotate(${-orientation.angle} ${locale.position.x} ${locale.position.y - 75})`" text-anchor="middle">{{ localeName(Number(locale.id)) }}</text>
+        <text
+          v-for="locale in locales"
+          v-show="labelledLocales.has(Number(locale.id))"
+          :key="'label-' + locale.id"
+          class="localeLabel"
+          :x="locale.position.x"
+          :y="locale.position.y - 75"
+          :transform="`rotate(${-orientation.angle} ${locale.position.x} ${locale.position.y - 75})`"
+          text-anchor="middle"
+          tabindex="0"
+          role="button"
+          :aria-label="localeName(Number(locale.id))"
+          @click.stop="panToLocale(locale)"
+          @keydown.enter.prevent="panToLocale(locale)"
+          @keydown.space.prevent="panToLocale(locale)"
+        >{{ localeName(Number(locale.id)) }}</text>
+      </g>
+
+      <g v-if="showObjectives" class="objectiveStars" aria-hidden="true">
+        <g
+          v-for="locale in objectiveLocales"
+          :key="'objective-' + locale.id"
+          :transform="`translate(${locale.position.x} ${locale.position.y - 30 * unitsPerPixel}) rotate(${-orientation.angle})`"
+        >
+          <text
+            v-for="(star, index) in locale.stars"
+            :key="star + index"
+            class="objectiveStar"
+            :x="(index - (locale.stars.length - 1) / 2) * 18 * unitsPerPixel"
+            :fill="starColour(star)"
+            text-anchor="middle"
+          >★</text>
+        </g>
       </g>
 
       <g v-if="showLocaleNumbers || showCapacities" class="localeAids" aria-hidden="true">
@@ -577,9 +676,11 @@ function localeTooltip(locale) {
       </div>
       <label><input v-model="store.viewSettings.mapAids.localeNumbers" type="checkbox" /> {{ t('map.localeNumbers') }}</label>
       <label><input v-model="store.viewSettings.mapAids.capacities" type="checkbox" /> {{ t('map.capacities') }}</label>
+      <label><input v-model="store.viewSettings.mapAids.objectives" type="checkbox" /> {{ t('map.objectives') }}</label>
       <label><input v-model="store.viewSettings.mapAids.approachBars" type="checkbox" /> {{ t('map.approachBars') }}</label>
       <label><input v-model="store.viewSettings.mapAids.turnMoves" type="checkbox" /> {{ t('map.turnMoves') }}</label>
       <label :class="{ disabled: inSetup }"><input v-model="store.viewSettings.mapAids.hideUnits" type="checkbox" :disabled="inSetup" /> {{ t('map.hideUnits') }}</label>
+      <button type="button" class="saveImageButton" :disabled="savingImage" @click="saveBoardImage">{{ savingImage ? t('map.savingImage') : t('map.saveImage') }}</button>
     </details>
     <div v-if="!inSetup" class="mapLegend" aria-hidden="true">
       <span><i class="swatch move"></i>{{ t('map.legendMove') }}</span>
@@ -640,6 +741,10 @@ function localeTooltip(locale) {
 .orientationButton { flex: 1; padding: 2px 4px; border: 0; border-radius: 3px; background: transparent; color: #302f27; font: inherit; font-size: 11px; cursor: pointer; }
 .orientationButton:hover { background: #e3d8be; }
 .orientationButton.on { background: #fff9e9; font-weight: bold; box-shadow: inset 0 0 0 1px #8a7b5c; }
+.saveImageButton { width: 100%; margin-top: 5px; padding: 3px 4px; border: 1px solid #8a7b5c; border-radius: 3px; background: #fff9e9; color: #302f27; font: inherit; font-size: 11px; cursor: pointer; }
+.saveImageButton:hover:not(:disabled) { background: #e3d8be; }
+.saveImageButton:disabled { opacity: .6; cursor: default; }
+.saveImageButton:focus-visible { outline: 2px solid #177daf; outline-offset: 2px; }
 
 .locale {
   fill: transparent;
@@ -664,7 +769,9 @@ function localeTooltip(locale) {
 .locale.roadTarget:hover, .locale.roadTarget:focus { fill: rgba(31, 111, 165, 0.18); }
 .locale.retreatTarget:hover, .locale.retreatTarget:focus { fill: rgba(142, 68, 173, 0.18); }
 .locale:focus { outline: none; stroke: #000; stroke-width: calc(3 * var(--px)); }
-.localeLabel { font-family: Arial, sans-serif; font-size: calc(11 * var(--px) * 1px); font-weight: bold; fill: #1c1c1c; paint-order: stroke; stroke: rgba(255, 255, 255, 0.92); stroke-width: calc(3.5 * var(--px)); stroke-linejoin: round; pointer-events: none; }
+.localeLabel { font-family: Arial, sans-serif; font-size: calc(11 * var(--px) * 1px); font-weight: bold; fill: #1c1c1c; paint-order: stroke; stroke: rgba(255, 255, 255, 0.92); stroke-width: calc(3.5 * var(--px)); stroke-linejoin: round; pointer-events: all; cursor: pointer; }
+.localeLabel:hover, .localeLabel:focus { fill: #8e5400; outline: none; }
+.objectiveStar { font-family: Arial, sans-serif; font-size: calc(15 * var(--px) * 1px); paint-order: stroke; stroke: rgba(255, 255, 255, 0.92); stroke-width: calc(3.5 * var(--px)); stroke-linejoin: round; pointer-events: none; }
 
 .approachTarget { cursor: pointer; }
 .approachTarget:focus { outline: none; }

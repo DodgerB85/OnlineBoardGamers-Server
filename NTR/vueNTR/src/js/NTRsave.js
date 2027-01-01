@@ -2,6 +2,7 @@
 // No Vue, no store. A seat's engine player id is the seat number as a string.
 
 import { createGame, applyAction, activePlayers, MachineState, Side, SideSelection } from './engine/index.js'
+import { activeTeamSeat, isFullTeam } from './engine/teamRules.js'
 import { SCENARIO_ENGINE, SAVE_VERSION } from './NTRreference'
 
 export const playerIdOfSeat = (seat) => String(seat)
@@ -17,6 +18,7 @@ export function openingState(scenario, gameID, options = {}) {
     sideSelection: options.sideSelection ?? SideSelection.Random,
     handicap: { Allied: Number(handicap.allied) || 0, French: Number(handicap.french) || 0 },
     teamSize: Number(options.teamSize) || 1,
+    teamRules: options.teamRules === 'full' ? 'full' : 'shared',
   })
 }
 
@@ -157,6 +159,7 @@ const teamSeats = (state, side) => {
 
 /** All seats that may act now: one per side normally, the active team's seats in team play. */
 export const handoffSeats = (state) => {
+  if (isFullTeam(state)) return [activeTeamSeat(state)]
   const active = activePlayers(state)
   if ((state.teamSize ?? 1) <= 1) return active.map(Number)
   return active.flatMap((playerId) => {

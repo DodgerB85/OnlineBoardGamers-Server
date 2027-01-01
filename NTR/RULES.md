@@ -403,7 +403,10 @@ Losses = (# attacker lead cav/inf) + (FR if FR > 0) - (1 per defender lead artil
 
 ## Team Play (2-4 per side)
 
-*Optional rule 19, site variant: 4, 6 or 8 players split into two teams by random seat order (first half Allied, second half French) and share command of their side. Every member of the active team can issue any command for that army; there is no private conference, order passing, seniority sub-turn, own-corps command restriction, nearest-commander independent-command rule, or team detachment limit. If any player leaves, the opposing team wins.*
+*Optional rule 19: 4, 6 or 8 players split into two teams by random seat order (first half Allied, second half French). The create page offers two rulesets:*
+- *Shared command (site variant): every member of the active team can issue any command for that army; there is no private conference, order passing, seniority sub-turn, own-corps command restriction, nearest-commander independent-command rule, or team detachment limit.*
+- *Full rule 19: teammates take sub-turns in seniority order (seat order within each team); corps commands only for the owner's corps, and independent commands only for the teammate with the closest corps commander to the unit. Shared command limits, nearest-commander defense response and senior defender control apply; corps of different teammates cannot combine an attack. Conferences and written order passing are not enforced online (use team chat); no separate team detachment limit is set because the rulebook has no per-game detachment limit.*
+- *If any player leaves, the opposing team wins.*
 
 ### Setup
 1. **Conference** (private): Agree on rank order (CinC = most senior), plans, corps assignments
@@ -436,7 +439,7 @@ Losses = (# attacker lead cav/inf) + (FR if FR > 0) - (1 per defender lead artil
 | Independent Commands | 3 | 4 |
 | Detachments | no limit | up to 6 at set-up |
 
-*The rulebook has no per-game detachment limit; only the French set-up allowance of six. Team Play (not implemented): shared team limit.
+*The rulebook has no per-game detachment limit; only the French set-up allowance of six. Team play: command limits are shared by the side (senior uses first in full rule 19).
 
 ### Approach Capacity
 No per-approach or reserve limit: only the locale capacity applies (rulebook section 4).
@@ -526,7 +529,7 @@ Page numbers are PDF pages of NT_Annotated_Rules_v1.4. Owner decisions are marke
 - Revealed units stay visible until the end-of-turn shuffle instead of turning face-down after the attack/retreat: deviation, p18 (step 11), p23; shuffle itself is allowed, p6.
 - End-of-turn shuffle skips a lone unit and identical faces; fixed battery always face-up: interpretation, p6, p5 (step 9).
 - Undo barrier: an action that reveals an enemy block cannot be taken back (owner): interpretation, rulebook silent (no undo in a physical game).
-- Scenarios Dec 2 and Dec 1 only. Team play is the shared-command site variant described above (no conference, order passing, own-corps restriction or team detachment limit); agreed morale handicaps reduce each army's starting morale independently before any auction bid.
+- Scenarios Dec 2 and Dec 1 only. Team play is selectable as shared command (site variant) or full rule 19 (seniority sub-turns, own-corps commands, closest-commander independent commands, nearest-commander defense response, no combined attack by corps of different teammates); conference and written order passing are not enforced online (use team chat), and no separate team detachment limit is applied. Agreed morale handicaps reduce each army's starting morale independently before any auction bid.
 - Sides are a create-page option: Random (the server shuffles seats), the creator plays Allies or French, first player chooses, or morale auction. Seat 0 acts first in a choice or auction; the chosen side decides which player commands each army. In tournaments the seat decides the army, never a choice or auction. A winning bid lowers that army's starting morale only, not its battle losses for night recovery. The suggested French deployment places the fixed battery on the Santon when rule 18 is in use.
 - Santon rule 18 is optional and off by default. The fixed battery on the Santon sets up in reserve as one of the six detachments; other French artillery on the Santon cannot lead; the battery can lead from reserve across any Santon approach, and the printed approach penalties apply when the battery is present. (p25)
 - Cavalry is shown only when its road move ends (designer ruling), not as it takes the first locale: interpretation, p13 vs Attack Example 1.

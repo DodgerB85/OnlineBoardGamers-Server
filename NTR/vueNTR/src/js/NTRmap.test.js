@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ALL_APPROACHES, BOARD_SIZE, LOCALES, ORIENTATIONS, orientationView } from './NTRmap.js'
+import { ALL_APPROACHES, BOARD_SIZE, LOCALES, ORIENTATIONS, orientationPoint, orientationView } from './NTRmap.js'
 
 describe('map aid data', () => {
   it('carries every printed locale capacity', () => {
@@ -29,5 +29,12 @@ describe('map aid data', () => {
       angle: -90,
       transform: `translate(0 ${BOARD_SIZE.width}) rotate(-90)`,
     })
+  })
+
+  it('maps a board point into each turned view box', () => {
+    const point = { x: 400, y: 1100 }
+    expect(orientationPoint('north', point)).toEqual({ x: 400, y: 1100 })
+    expect(orientationPoint('allies', point)).toEqual({ x: BOARD_SIZE.height - 1100, y: 400 })
+    expect(orientationPoint('french', point)).toEqual({ x: 1100, y: BOARD_SIZE.width - 400 })
   })
 })

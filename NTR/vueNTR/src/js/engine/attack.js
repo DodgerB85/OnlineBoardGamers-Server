@@ -37,9 +37,9 @@ const keepingEndedAttack = (perform) => (game, action) => {
 }
 
 const performAttackAction = {
-  [ActionType.ThreatenAttack](game, { playerId, approach, guardUnitId, plan }) {
+  [ActionType.ThreatenAttack](game, { playerId, approach, guardUnitId, plan, seat }) {
     legal(guardUnitId === undefined || typeof guardUnitId === 'string', 'A Guard Attack names a unit')
-    threatenAttack(game, playerId, approach, guardUnitId, plan)
+    threatenAttack(game, playerId, approach, guardUnitId, plan, seat)
   },
 
   [ActionType.DeclareDefense](game, { unitIds, commanderIds }) {

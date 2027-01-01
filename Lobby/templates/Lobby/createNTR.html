@@ -109,7 +109,15 @@
                             <option value="6">{% translate "6 (3 per side, team play)" %}</option>
                             <option value="8">{% translate "8 (4 per side, team play)" %}</option>
                         </select>
-                        <div class="form-help" style="padding-left:0">{% translate "Team play shares command of each side; sides are assigned randomly." %}</div>
+                        <div class="form-help" style="padding-left:0">{% translate "4, 6 or 8 players form two teams; sides are assigned randomly." %}</div>
+                    </div>
+                    <div class="form-row" id="teamRulesRow" style="display:none">
+                        <label class="form-label" for="teamRules">{% translate "Team command" %}</label>
+                        <select name="teamRules" id="teamRules">
+                            <option value="shared" selected="selected">{% translate "Shared command (every teammate may command any friendly piece)" %}</option>
+                            <option value="full">{% translate "Full rule 19 (seniority sub-turns, own corps, closest commander)" %}</option>
+                        </select>
+                        <div class="form-help" style="padding-left:0">{% translate "Conference and written order passing are not enforced online; use team chat for plans." %}</div>
                     </div>
                     <div class="form-row">
                         <label class="form-label" for="player2">{% translate "Player 2" %}</label>

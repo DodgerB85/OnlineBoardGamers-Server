@@ -21,7 +21,9 @@ export class TestGame {
       seed: masterSeed,
       santon: config.santon,
       sideSelection: config.sideSelection,
-      handicap: config.handicap
+      handicap: config.handicap,
+      teamSize: config.teamSize,
+      teamRules: config.teamRules
     })
     this.actionNumber = 0
   }

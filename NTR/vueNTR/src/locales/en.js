@@ -119,6 +119,9 @@ export const en = {
     allied: 'Allied',
     french: 'French',
     objective: 'Objective',
+    objectives: 'Objectives',
+    saveImage: 'Save board image',
+    savingImage: 'Saving image...',
     fogged: 'Fog of War',
   },
   units: {
@@ -258,7 +261,22 @@ export const en = {
     total: 'Cost',
     initial: 'Initial result',
   },
+  account: {
+    AttackLeaders: 'Attack leaders',
+    InfantryAgainstBlockers: 'Infantry against blockers',
+    ApproachPenalty: 'Approach penalty',
+    DefenseLeaders: 'Defense leaders',
+    GuardAttack: 'Guard Attack',
+    ArtilleryLeads: 'Artillery leads',
+    CounterAttack: 'Counter-attack',
+  },
+
   attack: {
+    initialAccount: 'Initial result breakdown',
+    finalResult: 'Final result {result}',
+    attackerWins: 'Attacker wins',
+    defenderWins: 'Defender wins',
+    stepOf: 'Step {current} of {total}',
     across: '{side} attacks across {approach}',
     guardAttack: 'Guard Attack: it cannot be a feint, and each leading defender of strength one or two counts one less.',
     defenders: 'Defending units',

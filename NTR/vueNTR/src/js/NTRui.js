@@ -180,6 +180,9 @@ export function previewAction(state, action) {
       moraleDelta: next.players.map((player, seat) => (player.playerId === action.playerId ? player.morale - state.players[seat].morale : 0)),
       penalties: (metadata.penalties ?? []).filter((penalty) => penalty.playerId === action.playerId),
       initialResult: metadata.initialResult,
+      account: metadata.account,
+      finalResult: metadata.finalResult,
+      attackerWon: metadata.attackerWon,
     }
   } catch (error) {
     return { ok: false, error: error.message }
@@ -201,6 +204,7 @@ export function combatReport(before, { state: after, actions }) {
     initialResult: metadata.initialResult,
     finalResult: metadata.finalResult,
     attackerWon: metadata.attackerWon,
+    account: metadata.account,
     losses: metadata.losses.map(({ unitId, face, steps }) => ({ seat: seatOf(before.units.find((unit) => unit.id === unitId).playerId), face, steps })),
     morale: after.players.map((player, seat) => player.morale - before.players[seat].morale),
   }

@@ -1,7 +1,7 @@
 // NTRcontroller.js - Player input: one act() applies an engine action, keeps the undo stack and decides when to save.
 
 import { useModelStore } from '../stores/NTRstore'
-import { ORIENTATIONS } from './NTRmap'
+import { ORIENTATIONS, orientationPoint, orientationView } from './NTRmap'
 import { ActionType, applyActionDetailed, MachineState } from './engine/index.js'
 import { attackerGroups, combatReport, CommandKind, counterCandidates, defenseChoices, defenseLeaderCandidates, emptySelection, errorText, retreatFacts, sideKey, sideOfSeat, withRetreatDestination } from './NTRui'
 import { t } from '../i18n'
@@ -48,6 +48,26 @@ export function fitMap() {
   view.scale = 1
 }
 
+/** Centre a board point in the map frame at the given zoom, in the current board view. */
+export function panMapToPoint(point, scale = 2) {
+  const store = useModelStore()
+  const rect = typeof document !== 'undefined' ? document.getElementById('mapArea')?.getBoundingClientRect?.() : null
+  const w = rect?.width ?? 0
+  const h = rect?.height ?? 0
+  if (!w || !h) return false
+  const orientation = orientationView(store.viewSettings.mapAids.orientation)
+  const turned = orientationPoint(store.viewSettings.mapAids.orientation, point)
+  const fit = Math.min(w / orientation.width, h / orientation.height)
+  const px = (w - orientation.width * fit) / 2 + turned.x * fit
+  const py = (h - orientation.height * fit) / 2 + turned.y * fit
+  const view = store.viewSettings.mapView
+  view.scale = Math.max(1, Math.min(8, Number(scale) || 2))
+  view.x = w / 2 - px * view.scale
+  view.y = h / 2 - py * view.scale
+  clampMapView(view)
+  return true
+}
+
 // The server's zoom endpoint stores one integer zoom per seat, with no pan or fractional scale,
 // so the viewer's own map view is kept in localStorage per game and viewer instead.
 let mapViewSaveTimer = null
@@ -57,7 +77,7 @@ const mapViewStorageKey = () => {
   return `NTR.mapView:${store.gameID}:${store.pov}:${name}`
 }
 
-const MAP_AID_KEYS = ['localeNumbers', 'capacities', 'approachBars', 'hideUnits', 'turnMoves']
+const MAP_AID_KEYS = ['localeNumbers', 'capacities', 'objectives', 'approachBars', 'hideUnits', 'turnMoves']
 
 export function saveMapView() {
   mapViewSaveTimer = null

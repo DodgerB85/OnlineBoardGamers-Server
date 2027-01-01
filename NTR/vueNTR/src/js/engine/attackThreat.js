@@ -9,7 +9,7 @@ import { hasUsableCommand } from './orders.js'
 import { corpsCommanderIds, faceOf, samePosition } from './units.js'
 
 /** Rule 11, step 1. plan: the ThreatOrder {kind, unitIds, continues?} the attacker has in mind, kept to the attacker by the browser. */
-export function threatenAttack(state, attackerId, attackApproach, guardUnitId, plan) {
+export function threatenAttack(state, attackerId, attackApproach, guardUnitId, plan, attackerSeat) {
   legal(state.attack === undefined, 'An attack is already in progress')
   legal(!state.currentRound.night, 'There are no attacks at night')
   legal(Number.isInteger(attackApproach), 'An attack crosses an approach')
@@ -43,6 +43,7 @@ export function threatenAttack(state, attackerId, attackApproach, guardUnitId, p
   state.attack = {
     attackerId,
     defenderId,
+    ...(attackerSeat === undefined ? {} : { attackerSeat: Number(attackerSeat) }),
     attackPlan: plan ? { playerId: attackerId, order: plan } : undefined,
     attackApproach,
     defenseApproach: approach.opposite,

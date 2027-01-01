@@ -37,6 +37,7 @@ async function startReplay() {
       sideSelection: store.sideSelection,
       handicap: store.handicap,
       teamSize: store.teamSize,
+      teamRules: store.teamRules,
     })
     const built = await rebuildPositionsWithProgress(opened, store.actions, (progress) => {
       if (token === generation) store.viewSettings.replayProgress = progress
@@ -98,7 +99,7 @@ export function jumpTo(index) {
 function positionsForHistory() {
   const store = useModelStore()
   if (positions.length) return positions
-  const key = `${store.gameID}|${store.scenario}|${store.santon}|${store.sideSelection}|${store.handicap.allied}|${store.handicap.french}|${store.teamSize}`
+  const key = `${store.gameID}|${store.scenario}|${store.santon}|${store.sideSelection}|${store.handicap.allied}|${store.handicap.french}|${store.teamSize}|${store.teamRules}`
   if (!liveCache || liveCache.key !== key || liveCache.actions !== store.actions) {
     liveCache = {
       key,
@@ -109,6 +110,7 @@ function positionsForHistory() {
           sideSelection: store.sideSelection,
           handicap: store.handicap,
           teamSize: store.teamSize,
+          teamRules: store.teamRules,
         }),
         store.actions
       ),

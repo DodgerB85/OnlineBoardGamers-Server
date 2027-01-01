@@ -39,6 +39,7 @@ export function initGame() {
     }
     const teamSize = Number(startingMap?.teamSize) || 1
     store.teamSize = teamSize >= 1 && teamSize <= 4 ? teamSize : 1
+    store.teamRules = startingMap?.teamRules === 'full' ? 'full' : 'shared'
   } catch (e) {
     console.warn('Failed to parse startingMap:', e)
   }
@@ -75,6 +76,7 @@ export function loadPosition(gameData) {
           sideSelection: store.sideSelection,
           handicap: store.handicap,
           teamSize: store.teamSize,
+          teamRules: store.teamRules,
         }),
         actions: [],
       }

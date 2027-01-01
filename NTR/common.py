@@ -58,6 +58,7 @@ def create_ntr_game(
     french_handicap = 0
     team_play = False
     team_size = 1
+    team_rules = "shared"
     player_order_seed = random.randint(1000, 32767)
     all_players = []
 
@@ -102,6 +103,9 @@ def create_ntr_game(
                 team_size = requested_players // 2
                 max_players = requested_players
                 starting_options.append(rfNTR.SO_TEAM_PLAY)
+                if request.POST.get("teamRules") == "full":
+                    team_rules = "full"
+                    starting_options.append(rfNTR.SO_TEAM_FULL)
 
         scenario = int(request.POST.get("scenario", rfNTR.DEFAULT_SCENARIO))
         starting_options.append(scenario if scenario in rfNTR.SCENARIO_SLUGS else rfNTR.DEFAULT_SCENARIO)
@@ -127,6 +131,7 @@ def create_ntr_game(
         if is_training_game:
             team_play = False
             team_size = 1
+            team_rules = "shared"
             starting_options.append(rf.SO_TRAINING_GAME)
             game_status = "ACTIVE"
             stats_exclude = True
@@ -171,6 +176,7 @@ def create_ntr_game(
             "santon": rfNTR.SO_SANTON_FORT in starting_options,
             "sideSelection": side_selection,
             "teamSize": team_size,
+            "teamRules": team_rules if team_play else "shared",
             "handicap": {"allied": allied_handicap, "french": french_handicap},
             # Practice aliases: {SHADOW username: chosen name}
             "displayNames": display_names,

@@ -4,6 +4,7 @@ import { emptyTurnLimits } from './gameState.js'
 import { endRoadMarch } from './movement.js'
 import { shuffle } from './rng.js'
 import { standingGroupKey } from './units.js'
+import { setSeniorTeamSeat } from './teamRules.js'
 
 const NIGHT_RECOVERY_LIMIT = 4
 
@@ -117,6 +118,7 @@ function recoverAtNight(state) {
 
 function beginTurn(state, playerId) {
   state.turnPlayerId = playerId
+  setSeniorTeamSeat(state, playerId)
   state.activePlayerIds = [playerId]
 }
 
