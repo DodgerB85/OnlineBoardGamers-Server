@@ -1,6 +1,9 @@
+import { existsSync } from 'node:fs'
 import { defineConfig } from '@playwright/test'
 
+// Use CHROME_PATH or the local Chrome install when present; otherwise let Playwright pick its managed browser.
 const chrome = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+const executablePath = existsSync(chrome) ? chrome : undefined
 
 export default defineConfig({
   testDir: './e2e',
@@ -13,7 +16,7 @@ export default defineConfig({
     baseURL: 'http://127.0.0.1:3066/static/',
     browserName: 'chromium',
     headless: true,
-    launchOptions: { executablePath: chrome },
+    ...(executablePath ? { launchOptions: { executablePath } } : {}),
     viewport: { width: 1440, height: 1000 },
   },
   webServer: {

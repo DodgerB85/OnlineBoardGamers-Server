@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import {
   APP_URL,
+  buildBattleGameData,
   deployBoth,
   deploySide,
   endTurn,
@@ -154,6 +155,91 @@ test.describe('Napoleon’s Triumph E2E', () => {
     await endTurn(page)
     await expect(page.locator('#playerTable .playerRow.acting')).toHaveCount(1)
     await expect(page.locator('#playerTable .playerRow').nth(2)).toHaveClass(/acting/)
+  })
+
+  test('battle attack chain, map feedback, retreat breakdown and history report', async ({ page }) => {
+    const gameData = await buildBattleGameData(page)
+    await openGame(page, { gameData })
+    await expect(page.getByRole('heading', { name: 'Commanding' })).toBeVisible()
+
+    await page.locator('.group[aria-label^="Davout"]').click()
+    await expect(page.locator('.approachTarget.threat').first()).toBeVisible()
+    await page.locator('.approachTarget.threat').first().click()
+    await page.getByRole('button', { name: 'Threaten attack', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Defense response' })).toBeVisible()
+
+    await page.locator('.unitChip').first().click()
+    await page.getByRole('button', { name: 'Defend', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Feint or press the attack' })).toBeVisible()
+    await expect(page.locator('.bar.attackPicked').first()).toBeVisible()
+    await page.getByRole('button', { name: 'Press the attack', exact: true }).click()
+
+    await expect(page.getByRole('heading', { name: 'Lead the defense' })).toBeVisible()
+    await page.locator('.unitChip').first().click()
+    await page.getByRole('button', { name: 'Lead with these', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Declare the attack' })).toBeVisible()
+    await expect(page.locator('.bar.attackPicked').first()).toBeVisible()
+    await page.locator('.leadPill').first().click()
+    await expect(page.locator('.bar.attackLeader').first()).toBeVisible()
+    await page.getByRole('button', { name: 'Attack', exact: true }).click()
+
+    await expect(page.getByRole('heading', { name: 'Retreat' })).toBeVisible()
+    await expect(page.locator('.retreatSummary')).toContainText('Retreat summary')
+    await expect(page.locator('.retreatTotal')).toContainText('Steps lost: 1')
+    await expect(page.locator('.preview .losses')).toContainText('Own losses')
+    await page.getByRole('button', { name: 'Retreat', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Commanding' })).toBeVisible()
+
+    await page.getByRole('button', { name: 'History', exact: true }).click()
+    const attackRow = page.locator('.log').filter({ hasText: /declared an attack/ }).last()
+    await expect(attackRow).toBeVisible()
+    await expect(attackRow.locator('.accountTerm').first()).toBeVisible()
+    await expect(attackRow).toContainText('Attack leaders')
+    await expect(attackRow).toContainText('Defense leaders')
+    await expect(attackRow).toContainText('losses')
+    const retreatRow = page.locator('.log').filter({ hasText: /retreated/ }).last()
+    await expect(retreatRow).toContainText('losses')
+  })
+
+  test('full rule 19 attack and defense handoff follows the acting teammate', async ({ page }) => {
+    const gameData = await buildBattleGameData(page, 'full')
+    await openGame(page, {
+      gameData,
+      playerNames: ['Seat 0', 'Seat 1', 'Seat 2', 'Seat 3'],
+      startingMap: JSON.stringify(startingMap({ teamSize: 2, teamRules: 'full' })),
+    })
+    const row = (index) => page.locator('#playerTable .playerRow').nth(index)
+    await expect(page.getByRole('heading', { name: 'Commanding' })).toBeVisible()
+    await expect(row(2)).toHaveClass(/acting/)
+    await expect(row(2).locator('.youBadge')).toBeVisible()
+
+    await page.locator('.group[aria-label^="Davout"]').click()
+    await page.locator('.approachTarget.threat').first().click()
+    await page.getByRole('button', { name: 'Threaten attack', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Defense response' })).toBeVisible()
+    await expect(row(1)).toHaveClass(/acting/)
+    await expect(row(1).locator('.youBadge')).toBeVisible()
+
+    await page.locator('.unitChip').first().click()
+    await page.getByRole('button', { name: 'Defend', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Feint or press the attack' })).toBeVisible()
+    await expect(row(2)).toHaveClass(/acting/)
+    await page.getByRole('button', { name: 'Press the attack', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Lead the defense' })).toBeVisible()
+    await expect(row(1)).toHaveClass(/acting/)
+    await page.locator('.unitChip').first().click()
+    await page.getByRole('button', { name: 'Lead with these', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Declare the attack' })).toBeVisible()
+    await expect(row(2)).toHaveClass(/acting/)
+    await page.locator('.leadPill').first().click()
+    await page.getByRole('button', { name: 'Attack', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Retreat' })).toBeVisible()
+    await expect(row(1)).toHaveClass(/acting/)
+    await expect(page.locator('.retreatSummary')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Retreat', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Commanding' })).toBeVisible()
+    await expect(row(2)).toHaveClass(/acting/)
   })
 
   test('full pass playthrough reaches game over', async ({ page }) => {

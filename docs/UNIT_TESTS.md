@@ -88,7 +88,7 @@ panel-top offset and keyboard semantics. Backend ROW coverage is in
 
 ## NTR checks
 
-Run `npm test` from `NTR/vueNTR/` (Vitest: rules engine, save/replay and UI helpers, including the Santon rule, first-player side choice and the morale auction). Backend NTR coverage is in `manage.py test tests.test_ntr_setup` (including the optional-rule creation options and tournament seat precedence).
+Run `npm test` from `NTR/vueNTR/` (Vitest: rules engine, save/replay and UI helpers, including the Santon rule, first-player side choice, the morale auction, shared-command team play and full rule 19). Run `npm run test:e2e` from the same folder for the Playwright browser suite (it starts Vite and mocks the server; set `CHROME_PATH` or let Playwright use its installed browser); it covers auction, Santon setup, map tools/board image, moves/Undo, history/replay, battle/retreat breakdown, team handoff and a full pass playthrough. Backend NTR coverage is in `manage.py test tests.test_ntr_setup` (including the optional-rule creation options, team rules and tournament seat precedence).
 
 ## DDL checks
 

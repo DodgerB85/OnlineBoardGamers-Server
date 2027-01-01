@@ -272,6 +272,11 @@ export const en = {
   },
 
   attack: {
+    attackers: 'Attacking units',
+    retreatSummary: 'Retreat summary',
+    retreatTotal: 'Steps lost: {steps}',
+    artilleryLost: 'Destroyed in retreat',
+    lossBreakdown: 'Own losses',
     initialAccount: 'Initial result breakdown',
     finalResult: 'Final result {result}',
     attackerWins: 'Attacker wins',

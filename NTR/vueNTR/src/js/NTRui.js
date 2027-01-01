@@ -175,10 +175,14 @@ export function previewAction(state, action) {
   try {
     const { state: next, actions } = applyActionDetailed(state, action)
     const metadata = actions[0].metadata ?? {}
+    const losses = (metadata.losses ?? [])
+      .filter((loss) => state.units.find((unit) => unit.id === loss.unitId)?.playerId === action.playerId)
+      .map(({ face, steps }) => ({ face, steps }))
     return {
       ok: true,
       moraleDelta: next.players.map((player, seat) => (player.playerId === action.playerId ? player.morale - state.players[seat].morale : 0)),
       penalties: (metadata.penalties ?? []).filter((penalty) => penalty.playerId === action.playerId),
+      losses,
       initialResult: metadata.initialResult,
       account: metadata.account,
       finalResult: metadata.finalResult,
@@ -442,6 +446,19 @@ export function retreatFacts(state) {
     groups: retreatLossGroups(game),
     room: [...retreatRoom(game)].map(([locale, free]) => ({ locale, free })),
   }
+}
+
+/** What each retreating piece loses and where it goes; artillery cannot walk and is lost, and a piece with no destination is lost. */
+export function retreatSummary(state, plan) {
+  const facts = retreatFacts(state)
+  const rows = facts.unitIds.map((id) => {
+    const face = state.units.find((unit) => unit.id === id)?.face
+    if (face?.type === UnitType.Artillery) return { id, steps: face.strength, destination: undefined, destroyed: true }
+    const destination = plan.destinations?.[id]
+    if (destination === undefined) return { id, steps: face?.strength ?? 0, destination: undefined, destroyed: false }
+    return { id, steps: plan.losses?.[id] ?? 0, destination, destroyed: false }
+  })
+  return { rows, steps: rows.reduce((sum, row) => sum + row.steps, 0) }
 }
 
 /** A plan with one unit sent to a locale that has room; an empty choice loses it, others leave the plan alone. */

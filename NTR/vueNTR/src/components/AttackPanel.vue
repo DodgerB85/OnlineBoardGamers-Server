@@ -12,7 +12,7 @@ import { commanderDefinition } from '../js/engine/pieces.js'
 import { AUSTERLITZ } from '../js/engine/austerlitz.js'
 import {
   ActionType, MachineState, approachName, attackCommand, attackerGroups, counterCandidates, defaultRetreat, defenseChoices, defenseLeaderCandidates,
-  localeName, mayPress, previewAction, retreatFacts, sideKey, sideOfPlayer,
+  localeName, mayPress, previewAction, retreatFacts, retreatSummary as retreatSummaryOf, sideKey, sideOfPlayer,
 } from '../js/NTRui'
 
 const store = useModelStore()
@@ -48,6 +48,14 @@ const unitDescription = (id) => {
   return `${t('units.' + key)} ${unit.face.strength}`
 }
 const standing = (ids) => ids.filter(unitById) // a leader may have been eliminated in the combat
+const forceCounts = computed(() => {
+  const current = attack.value
+  if (!current) return { attacking: 0, defending: 0 }
+  return {
+    attacking: standing(current.attackingUnitIds).length,
+    defending: standing(current.defendingUnitIds).length,
+  }
+})
 const nameOf = (id) => commanderDefinition(id).name
 const sideName = (playerId) => {
   const side = sideKey(sideOfPlayer(state.value, playerId))
@@ -131,7 +139,14 @@ watch(retreating, (on) => {
   if (on) set({ plan: defaultRetreat(state.value), retreatUnit: null })
 }, { immediate: true })
 const retreatPreview = computed(() => (plan.value ? prev(ActionType.Retreat, { losses: plan.value.losses, destinations: plan.value.destinations, kept: plan.value.kept }) : null))
+const retreatSummary = computed(() => (facts.value && plan.value ? retreatSummaryOf(state.value, plan.value) : null))
 const walkers = computed(() => facts.value?.walkers ?? [])
+const retreatRowText = (row) => {
+  if (row.destroyed) return t('attack.artilleryLost')
+  if (row.destination === undefined) return t('attack.lost')
+  const loss = row.steps > 0 ? `${t('attack.loss')} ${row.steps} · ` : ''
+  return `${loss}${localeName(row.destination)}`
+}
 const owesLoss = (id) => facts.value.groups.some((group) => group.unitIds.includes(id))
 function selectUnit(id) {
   controller.selectRetreatUnit(id)
@@ -167,8 +182,11 @@ function doRetreat() {
     <div v-if="attack" class="summary">
       <div>{{ t('attack.across', { side: sideName(attack.attackerId), approach: approachName(attack.attackApproach) }) }}</div>
       <div v-if="attack.guardAttack"><strong>{{ t('attack.guardAttack') }}</strong></div>
-      <div v-if="attack.defendingUnitIds.length" class="summaryUnits">
-        <span>{{ t('attack.defenders') }}: {{ attack.defendingUnitIds.length }}</span>
+      <div v-if="forceCounts.attacking" class="summaryUnits">
+        <span>{{ t('attack.attackers') }}: {{ forceCounts.attacking }}</span>
+      </div>
+      <div v-if="forceCounts.defending" class="summaryUnits">
+        <span>{{ t('attack.defenders') }}: {{ forceCounts.defending }}</span>
         <template v-if="standing(attack.defenseLeaderIds).length">
           <span>· {{ t('attack.defenseLeaders') }}:</span>
           <UnitBlock v-for="id in standing(attack.defenseLeaderIds)" :key="'dl' + id" :face="faceOf(id)" :side="sideFor(unitById(id)?.playerId)" size="sm" />
@@ -286,6 +304,15 @@ function doRetreat() {
     <div v-if="retreating && plan" class="step">
       <p class="hint">{{ t('attack.retreatHint') }}</p>
       <p class="hint">{{ t('attack.retreatMapHint') }}</p>
+      <div v-if="retreatSummary" class="retreatSummary">
+        <div class="summaryTitle">{{ t('attack.retreatSummary') }}</div>
+        <div v-for="row in retreatSummary.rows" :key="'rs-' + row.id" class="retreatRow">
+          <UnitBlock :face="faceOf(row.id)" :side="mySide" size="sm" />
+          <span class="unitName">{{ unitDescription(row.id) }}</span>
+          <span class="retreatOutcome">{{ retreatRowText(row) }}</span>
+        </div>
+        <div class="retreatTotal">{{ t('attack.retreatTotal', { steps: retreatSummary.steps }) }}</div>
+      </div>
       <div v-for="(group, i) in facts.groups" :key="i" class="lossRow">
         <span class="unitName">{{ t('attack.owes') }}</span>
         <UnitBlock v-for="id in group.unitIds" :key="id" :face="faceOf(id)" :side="mySide" size="sm" />
@@ -393,6 +420,11 @@ function doRetreat() {
 .unitChip.on, .commanderChip.on, .leadPill.on, .checkChip.on { border-color: #177daf; background: #e1edf5; box-shadow: inset 0 0 0 1px #177daf; }
 .unitPick.on { border-color: #8e44ad; background: #f3e8f8; box-shadow: inset 0 0 0 2px #8e44ad; }
 .lossRow.selected { background: #faf3fc; border-radius: 4px; }
+.retreatSummary { margin: 4px 0 6px; padding: 4px 6px; border: 1px solid #d5c8a8; border-radius: 4px; background: rgba(255, 255, 255, .55); font-size: 12px; }
+.summaryTitle { margin-bottom: 2px; font-weight: bold; color: #4d442f; }
+.retreatRow { display: flex; align-items: center; gap: 5px; padding: 1px 0; }
+.retreatOutcome { margin-left: auto; color: #555; text-align: right; }
+.retreatTotal { margin-top: 3px; padding-top: 3px; border-top: 1px solid #e2d8bf; font-weight: bold; color: #7a2c22; }
 .leadPill { font-size: 12px; padding: 2px 5px; }
 .commanderChip { font-weight: bold; }
 .segmented { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }

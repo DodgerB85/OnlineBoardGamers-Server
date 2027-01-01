@@ -84,6 +84,77 @@ describe('full rule 19 team command', () => {
     expect(activeTeamSeat(game.state)).toBe(1)
   })
 
+  it('switches to the defender and back through the attack, refusal and retreat steps', () => {
+    const game = teamGame()
+    const allied = game.playerOf(Side.Allied)
+    const french = game.playerOf(Side.French)
+    game.act(ActionType.DeployArmy, allied, { seat: 0, deployment: suggestedDeployment(game.hydrated, Side.Allied) })
+    game.act(ActionType.DeployArmy, french, { seat: 2, deployment: suggestedDeployment(game.hydrated, Side.French) })
+    game.act(ActionType.EndTurn, allied, { seat: 0 })
+    game.act(ActionType.EndTurn, allied, { seat: 1 })
+    arrangeBattlefield(game, [
+      { id: 'F-unit', side: Side.French, face: infantry(3), locale: 95, commanderId: 'davout' },
+      { id: 'A-unit', side: Side.Allied, face: infantry(3), locale: 108, commanderId: 'langeron' },
+    ])
+    const approach = AUSTERLITZ.approachBetween(95, 108).id
+    game.act(ActionType.ThreatenAttack, french, { seat: 2, approach })
+    expect(activeTeamSeat(game.state)).toBe(1)
+    game.act(ActionType.DeclareDefense, allied, { seat: 1, unitIds: ['A-unit'] })
+    expect(activeTeamSeat(game.state)).toBe(2)
+    game.act(ActionType.PressAttack, french, { seat: 2 })
+    expect(activeTeamSeat(game.state)).toBe(1)
+    game.act(ActionType.LeadDefense, allied, { seat: 1, leaderIds: ['A-unit'] })
+    expect(activeTeamSeat(game.state)).toBe(2)
+    expect(() =>
+      game.act(ActionType.DeclareAttack, french, {
+        seat: 2,
+        orders: [
+          { kind: 'Corps', commanderId: 'davout', unitIds: ['F-unit'] },
+          { kind: 'Corps', commanderId: 'lannes', unitIds: [] },
+        ],
+        wide: false,
+        leaderIds: ['F-unit'],
+      })
+    ).toThrow(/another teammate/)
+    game.act(ActionType.DeclareAttack, french, {
+      seat: 2,
+      orders: [{ kind: 'Corps', commanderId: 'davout', unitIds: ['F-unit'] }],
+      wide: false,
+      leaderIds: ['F-unit'],
+    })
+    expect(game.state.machineState).toBe(MachineState.Retreating)
+    expect(activeTeamSeat(game.state)).toBe(1)
+    expect(() =>
+      game.act(ActionType.Retreat, allied, { seat: 0, losses: {}, destinations: {}, kept: {} })
+    ).toThrow(/teammate/)
+    const destination = AUSTERLITZ.passableApproachesOf(108).map((approach) => approach.neighbour).find((locale) => locale !== 95)
+    game.act(ActionType.Retreat, allied, { seat: 1, losses: {}, destinations: { 'A-unit': destination }, kept: {} })
+    expect(game.state.machineState).toBe(MachineState.Commanding)
+    expect(activeTeamSeat(game.state)).toBe(2)
+    expect(game.hydrated.unit('A-unit').position.locale).toBe(destination)
+  })
+
+  it('gives a defended position handled by two teammates to the senior defender', () => {
+    const game = teamGame()
+    const allied = game.playerOf(Side.Allied)
+    const french = game.playerOf(Side.French)
+    game.act(ActionType.DeployArmy, allied, { seat: 0, deployment: suggestedDeployment(game.hydrated, Side.Allied) })
+    game.act(ActionType.DeployArmy, french, { seat: 2, deployment: suggestedDeployment(game.hydrated, Side.French) })
+    game.act(ActionType.EndTurn, allied, { seat: 0 })
+    game.act(ActionType.EndTurn, allied, { seat: 1 })
+    arrangeBattlefield(game, [
+      { id: 'F-unit', side: Side.French, face: infantry(3), locale: 95, commanderId: 'davout' },
+      { id: 'A-one', side: Side.Allied, face: infantry(2), locale: 108, commanderId: 'bagration' },
+      { id: 'A-two', side: Side.Allied, face: infantry(2), locale: 108, commanderId: 'langeron' },
+    ])
+    const approach = AUSTERLITZ.approachBetween(95, 108).id
+    game.act(ActionType.ThreatenAttack, french, { seat: 2, approach })
+    expect(activeTeamSeat(game.state)).toBe(0)
+    game.act(ActionType.DeclareDefense, allied, { seat: 0, unitIds: ['A-one', 'A-two'] })
+    game.act(ActionType.PressAttack, french, { seat: 2 })
+    expect(activeTeamSeat(game.state)).toBe(0)
+  })
+
   it('allows an attack plan only from a commander the acting teammate owns', () => {
     const game = teamGame()
     const allied = game.playerOf(Side.Allied)

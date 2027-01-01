@@ -260,6 +260,11 @@ export const de = {
   },
 
   attack: {
+    attackers: 'Angreifende Einheiten',
+    retreatSummary: 'Rückzugsübersicht',
+    retreatTotal: 'Verlorene Schritte: {steps}',
+    artilleryLost: 'Im Rückzug vernichtet',
+    lossBreakdown: 'Eigene Verluste',
     initialAccount: 'Zusammensetzung des Anfangsergebnisses',
     finalResult: 'Endergebnis {result}',
     attackerWins: 'Angreifer gewinnt',
