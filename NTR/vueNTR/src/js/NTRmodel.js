@@ -33,6 +33,12 @@ export function initGame() {
     store.scenario = startingMap?.scenario || 'dec_01'
     store.santon = startingMap?.santon === true
     store.sideSelection = Object.values(SideSelection).includes(startingMap?.sideSelection) ? startingMap.sideSelection : SideSelection.Random
+    store.handicap = {
+      allied: Math.max(0, Number(startingMap?.handicap?.allied) || 0),
+      french: Math.max(0, Number(startingMap?.handicap?.french) || 0),
+    }
+    const teamSize = Number(startingMap?.teamSize) || 1
+    store.teamSize = teamSize >= 1 && teamSize <= 4 ? teamSize : 1
   } catch (e) {
     console.warn('Failed to parse startingMap:', e)
   }
@@ -63,7 +69,15 @@ export function loadPosition(gameData) {
   store.replayState = null
   const save = gameData
     ? importSave(gameData)
-    : { engineState: openingState(store.scenario, store.gameID, { santon: store.santon, sideSelection: store.sideSelection }), actions: [] }
+    : {
+        engineState: openingState(store.scenario, store.gameID, {
+          santon: store.santon,
+          sideSelection: store.sideSelection,
+          handicap: store.handicap,
+          teamSize: store.teamSize,
+        }),
+        actions: [],
+      }
   store.engineState = save.engineState
   store.actions = save.actions
   store.savedActions = store.actions.length

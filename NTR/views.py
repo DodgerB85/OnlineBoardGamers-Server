@@ -224,16 +224,25 @@ def passKickout(currentGame, presenter):
 def _finish_after_departure(request, currentGame, presenter, leaver):
     """The other side wins at once. endGame also drops the rewind points, so nobody can rewind past a kickout."""
     presenter.checkForHostChange(leaver.player)
-    winner = currentGame.players.exclude(pk=leaver.pk).select_related("player").get()
+    remaining = list(currentGame.players.exclude(pk=leaver.pk).select_related("player").order_by("seat_order"))
+    if len(remaining) > 1:
+        # Team play: the whole opposing team wins when a player leaves.
+        team_size = max(1, currentGame.maxPlayers // 2)
+        leaver_is_allied = leaver.seat_order < team_size
+        winners = [gp for gp in remaining if (gp.seat_order < team_size) != leaver_is_allied]
+    else:
+        winners = remaining
     currentGame.players.update(is_current=False)
     currentGame.phase = rfNTR.PHASE_GAME_OVER
     _bump_latest_update(currentGame)
+    winner_seats = [gp.seat_order for gp in winners]
+    loser_seats = [gp.seat_order for gp in currentGame.players.exclude(pk__in=[gp.pk for gp in winners]).order_by("seat_order")]
     presenter.endGame(
         request,
-        [winner.player.username],
-        [winner.seat_order, leaver.seat_order],
+        [gp.player.username for gp in winners],
+        winner_seats + loser_seats,
         currentGame.id,
-        winnerSeats=[winner.seat_order],
+        winnerSeats=winner_seats,
     )
     return JsonResponse(_turn_status(currentGame, presenter))
 

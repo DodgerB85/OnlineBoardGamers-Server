@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { actionDetail, historyPhaseLabel, markHistoryHeaders, phaseHistoryRows } from './NTRui.js'
+import { actionDetail, historyPhaseLabel, markHistoryHeaders, phaseHistoryRows, replayStartIndex } from './NTRui.js'
 
 const t = (key, params) => `${key}${params ? JSON.stringify(params) : ''}`
 
@@ -43,5 +43,12 @@ describe('history phases and headers', () => {
     expect(actionDetail({ type: 'PlaceBid', amount: 6 }, t)).toBe('→ 6')
     expect(actionDetail({ type: 'ChooseSide', side: 'Allied' }, t)).toBe('→ map.allied')
     expect(actionDetail({ type: 'PassBid' }, t)).toBe('')
+  })
+
+  it('turns the template replay step into a clamped replay index', () => {
+    expect(replayStartIndex({ spoilerFree: true, replayStep: 0 }, 5)).toBe(0)
+    expect(replayStartIndex({ spoilerFree: true, replayStep: 3 }, 5)).toBe(3)
+    expect(replayStartIndex({ spoilerFree: true, replayStep: 99 }, 5)).toBe(5)
+    expect(replayStartIndex({ spoilerFree: false, replayStep: 2 }, 5)).toBe(5)
   })
 })

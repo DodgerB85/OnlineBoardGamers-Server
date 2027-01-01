@@ -16,10 +16,11 @@ const otherPlayerId = (game, playerId) =>
 
 export const performers = {
   [ActionType.PlaceBid](game, { playerId, amount }) {
+    const maxBid = game.maxBid ?? MAX_BID
     legal(game.machineState === MachineState.Bidding && game.sideChoice?.mode === SideSelection.Auction, 'There is no morale auction')
     legal(Number.isInteger(amount), 'A bid is a whole number of morale points')
     legal(amount > game.sideChoice.highBid, `A bid must be higher than ${game.sideChoice.highBid}`)
-    legal(amount <= MAX_BID, `A bid can be at most ${MAX_BID}`)
+    legal(amount <= maxBid, `A bid can be at most ${maxBid}`)
     game.sideChoice.highBid = amount
     game.sideChoice.highBidderId = playerId
     return { amount }
@@ -35,7 +36,7 @@ export const performers = {
     legal(choice !== undefined, 'No side choice is pending')
     legal(Object.values(Side).includes(side), 'Choose the Allies or the French')
     const bid = choice.mode === SideSelection.Auction ? choice.highBid : 0
-    legal(canChooseSide(side, bid), `${side} cannot be chosen at a bid of ${bid}`)
+    legal(canChooseSide(side, bid, game.handicap), `${side} cannot be chosen at a bid of ${bid}`)
     const opponentId = otherPlayerId(game, playerId)
     assignSides(game, {
       alliedPlayerId: side === Side.Allied ? playerId : opponentId,

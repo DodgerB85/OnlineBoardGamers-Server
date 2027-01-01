@@ -17,7 +17,7 @@ let previousFocus = null
 
 const sideLabel = (side) => (side === "allied" ? t("map.allied") : side === "french" ? t("map.french") : "")
 const sideName = (seat) => sideKey(sideOfSeat(state.value, seat))
-const sideForSeat = (seat) => sideName(seat) ?? (Number(seat) === 0 ? "allied" : "french")
+const sideForSeat = (index) => sideKey(state.value?.players?.[index]?.side) ?? (Number(index) === 0 ? "allied" : "french")
 
 function formatWhen(at) {
   if (!Number.isFinite(Number(at))) return ""
@@ -38,14 +38,15 @@ const historyRows = computed(() =>
 const finalRows = computed(() => {
   if (!store.isGameOver) return []
   const current = state.value
-  return [0, 1].map((seat) => {
+  return store.players.map((_, seat) => {
     const side = sideName(seat)
+    const enginePlayer = current?.players?.find((player) => player.side === sideOfSeat(current, seat))
     return {
       seat,
       side,
       name: store.players[seat]?.name ?? store.playerNames[seat] ?? "",
-      morale: current?.players?.[seat]?.morale ?? (side ? store.board.morale[side] : 0) ?? 0,
-      winner: store.victory?.winner ? store.victory.winner === side : store.winnerSeats?.[0] === seat,
+      morale: enginePlayer?.morale ?? (side ? store.board.morale[side] : 0) ?? 0,
+      winner: store.victory?.winner ? store.victory.winner === side : store.winnerSeats?.includes(seat) === true,
     }
   })
 })

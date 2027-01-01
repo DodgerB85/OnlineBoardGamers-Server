@@ -4353,15 +4353,18 @@ class NTRpresenter(GamePresenter):
 
         # Seat 0 commands the Allies, so the creator's chosen side is a seat.
         startingOptions = get_starting_options(self.gameObj.startingOptions)
-        if rfNTR.SO_CREATOR_ALLIES in startingOptions:
+        team_play = rfNTR.SO_TEAM_PLAY in startingOptions
+        team_size = max(1, self.gameObj.maxPlayers // 2) if team_play else 1
+        if not team_play and rfNTR.SO_CREATOR_ALLIES in startingOptions:
             game_players.sort(key=lambda gp: gp.player_id != self.gameObj.creator_id)
-        elif rfNTR.SO_CREATOR_FRENCH in startingOptions:
+        elif not team_play and rfNTR.SO_CREATOR_FRENCH in startingOptions:
             game_players.sort(key=lambda gp: gp.player_id == self.gameObj.creator_id)
 
         for idx, gp in enumerate(game_players):
             gp.seat_order = idx
             gp.remainingTurnOrder = idx + 1
-            gp.is_current = idx == 0
+            # In team play every seat of the first team shares the opening turn.
+            gp.is_current = idx < team_size if team_play else idx == 0
 
         GamePlayer.objects.bulk_update(game_players, ["seat_order", "is_current", "remainingTurnOrder"])
 

@@ -110,3 +110,24 @@ describe('rule 17: the morale auction', () => {
     expect(choice.revealsInfo).toBe(true)
   })
 })
+
+describe('rule 17: agreed morale handicap', () => {
+  it('lowers each army before play', () => {
+    const game = new TestGame({ handicap: { Allied: 5, French: 2 } })
+    expect(game.state.players.find((player) => player.playerId === 'p0').startingMorale).toBe(STARTING_MORALE[Side.Allied] - 5)
+    expect(game.state.players.find((player) => player.playerId === 'p1').startingMorale).toBe(STARTING_MORALE[Side.French] - 2)
+    expect(game.state.players.find((player) => player.playerId === 'p0').morale).toBe(STARTING_MORALE[Side.Allied] - 5)
+  })
+
+  it('reduces the bid cap and is counted when choosing a side after an auction', () => {
+    const game = new TestGame({ sideSelection: 'auction', handicap: { Allied: 5, French: 2 } })
+    expect(game.state.maxBid).toBe(STARTING_MORALE[Side.Allied] - 5 - 1)
+    expect(() => game.act(ActionType.PlaceBid, 'p0', { amount: STARTING_MORALE[Side.Allied] - 5 })).toThrow()
+    game.act(ActionType.PlaceBid, 'p0', { amount: STARTING_MORALE[Side.Allied] - 5 - 1 })
+    game.act(ActionType.PassBid, 'p1')
+    expect(() => game.act(ActionType.ChooseSide, 'p0', { side: Side.French })).toThrow()
+    game.act(ActionType.ChooseSide, 'p0', { side: Side.Allied })
+    expect(game.state.players.find((player) => player.playerId === 'p0').morale).toBe(1)
+    expect(game.state.players.find((player) => player.playerId === 'p1').morale).toBe(STARTING_MORALE[Side.French] - 2)
+  })
+})

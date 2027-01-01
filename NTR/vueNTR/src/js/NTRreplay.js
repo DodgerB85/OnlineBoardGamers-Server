@@ -3,6 +3,7 @@
 import { watch } from 'vue'
 import { useModelStore } from '../stores/NTRstore'
 import { t } from '../i18n'
+import { replayStartIndex } from './NTRui'
 import { diffPositions, openingState, rebuildPositions, rebuildPositionsWithProgress, turnMoves } from './NTRsave'
 
 let positions = [] // positions[i] is the position after the first i actions; positions[0] is the opening one
@@ -31,16 +32,19 @@ async function startReplay() {
   store.clearHistoryHighlights()
   try {
     await yieldForPaint()
-    const opened = openingState(store.scenario, store.gameID, { santon: store.santon, sideSelection: store.sideSelection })
+    const opened = openingState(store.scenario, store.gameID, {
+      santon: store.santon,
+      sideSelection: store.sideSelection,
+      handicap: store.handicap,
+      teamSize: store.teamSize,
+    })
     const built = await rebuildPositionsWithProgress(opened, store.actions, (progress) => {
       if (token === generation) store.viewSettings.replayProgress = progress
     })
     if (token !== generation) return
     positions = built
     const last = positions.length - 1
-    const requested = window.initData?.spoilerFree ? Math.floor(Number(window.initData.replayStep)) : NaN
-    const index = Number.isFinite(requested) && requested > 0 ? Math.min(requested - 1, last) : last
-    jumpTo(index)
+    jumpTo(replayStartIndex(window.initData, last))
   } catch {
     // A record that does not replay from its opening position: stay on the live game.
     if (token !== generation) return
@@ -94,13 +98,18 @@ export function jumpTo(index) {
 function positionsForHistory() {
   const store = useModelStore()
   if (positions.length) return positions
-  const key = `${store.gameID}|${store.scenario}|${store.santon}|${store.sideSelection}`
+  const key = `${store.gameID}|${store.scenario}|${store.santon}|${store.sideSelection}|${store.handicap.allied}|${store.handicap.french}|${store.teamSize}`
   if (!liveCache || liveCache.key !== key || liveCache.actions !== store.actions) {
     liveCache = {
       key,
       actions: store.actions,
       positions: rebuildPositions(
-        openingState(store.scenario, store.gameID, { santon: store.santon, sideSelection: store.sideSelection }),
+        openingState(store.scenario, store.gameID, {
+          santon: store.santon,
+          sideSelection: store.sideSelection,
+          handicap: store.handicap,
+          teamSize: store.teamSize,
+        }),
         store.actions
       ),
     }

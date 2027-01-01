@@ -20,7 +20,8 @@ export class TestGame {
       playerIds: ['p0', 'p1'],
       seed: masterSeed,
       santon: config.santon,
-      sideSelection: config.sideSelection
+      sideSelection: config.sideSelection,
+      handicap: config.handicap
     })
     this.actionNumber = 0
   }

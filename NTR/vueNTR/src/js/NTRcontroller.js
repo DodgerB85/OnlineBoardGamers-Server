@@ -57,15 +57,18 @@ const mapViewStorageKey = () => {
   return `NTR.mapView:${store.gameID}:${store.pov}:${name}`
 }
 
+const MAP_AID_KEYS = ['localeNumbers', 'capacities', 'approachBars', 'hideUnits', 'turnMoves']
+
 export function saveMapView() {
   mapViewSaveTimer = null
   if (typeof localStorage === 'undefined') return
   const store = useModelStore()
   const view = store.viewSettings.mapView
+  const aids = Object.fromEntries(MAP_AID_KEYS.map((key) => [key, store.viewSettings.mapAids[key] === true]))
   try {
     localStorage.setItem(
       mapViewStorageKey(),
-      JSON.stringify({ x: view.x, y: view.y, scale: view.scale, orientation: store.viewSettings.mapAids.orientation })
+      JSON.stringify({ x: view.x, y: view.y, scale: view.scale, orientation: store.viewSettings.mapAids.orientation, aids })
     )
   } catch {
     // Storage blocked or full: the map still works, it just is not remembered.
@@ -98,6 +101,11 @@ export function restoreMapView() {
   const store = useModelStore()
   if (ORIENTATIONS.includes(saved.orientation)) {
     store.viewSettings.mapAids.orientation = saved.orientation
+  }
+  if (saved.aids && typeof saved.aids === 'object') {
+    for (const key of MAP_AID_KEYS) {
+      if (typeof saved.aids[key] === 'boolean') store.viewSettings.mapAids[key] = saved.aids[key]
+    }
   }
   const target = store.viewSettings.mapView
   Object.assign(target, view)
@@ -254,8 +262,9 @@ export function moveTo(target) {
 export function act(payload) {
   const store = useModelStore()
   if (!store.myMove || store.viewSettings.showLoader) return false
-  const action = { ...payload, playerId: store.viewerId, at: Date.now() }
   const before = store.engineState
+  const teamMode = (before?.teamSize ?? 1) > 1
+  const action = { ...payload, playerId: store.viewerId, at: Date.now(), ...(teamMode ? { seat: store.viewerSeat } : {}) }
   let result
   try {
     result = applyActionDetailed(before, action)

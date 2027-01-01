@@ -4,10 +4,32 @@ import { shuffle } from './rng.js'
 
 export const SideSelection = { Random: 'random', Choose: 'choose', Auction: 'auction' }
 export const MAX_BID = Math.max(...Object.values(STARTING_MORALE)) - 1
+export const HANDICAP_SIDES = [Side.Allied, Side.French]
+
+/** Rule 17: the players may agree to lower either or both armies' starting morale before play. */
+export function normalizeHandicap(handicap = {}) {
+  const result = { [Side.Allied]: 0, [Side.French]: 0 }
+  for (const side of HANDICAP_SIDES) {
+    const value = Number(handicap?.[side] ?? 0)
+    if (!Number.isInteger(value) || value < 0 || STARTING_MORALE[side] - value < 1) {
+      throw new Error(`Invalid morale handicap for ${side}: ${handicap?.[side]}`)
+    }
+    result[side] = value
+  }
+  return result
+}
+
+export function startingMoraleFor(side, handicap = {}, bid = 0, chosenSide) {
+  return STARTING_MORALE[side] - (handicap?.[side] ?? 0) - (side === chosenSide ? bid : 0)
+}
+
+export function maxBidFor(handicap = {}) {
+  return Math.max(...HANDICAP_SIDES.map((side) => STARTING_MORALE[side] - (handicap?.[side] ?? 0))) - 1
+}
 
 /** Rule 17: a bid may leave the chosen army at one morale point, never none. */
-export function canChooseSide(side, bid = 0) {
-  return STARTING_MORALE[side] - bid >= 1
+export function canChooseSide(side, bid = 0, handicap = {}) {
+  return startingMoraleFor(side, handicap, bid, side) >= 1
 }
 
 function raiseArmies(state) {
@@ -30,8 +52,9 @@ function raiseArmies(state) {
   }))
 }
 
-/** Seats are the engine player ids; chosenSide's army starts at its bid-adjusted morale. */
+/** Seats are the engine player ids; chosenSide's army starts at its handicap- and bid-adjusted morale. */
 export function assignSides(state, { alliedPlayerId, frenchPlayerId, chosenSide, bid = 0 }) {
+  const handicap = state.handicap ?? {}
   assert(alliedPlayerId !== frenchPlayerId, 'The two players command different armies')
   const bySide = { [Side.Allied]: alliedPlayerId, [Side.French]: frenchPlayerId }
   for (const side of [Side.Allied, Side.French]) {
@@ -42,8 +65,7 @@ export function assignSides(state, { alliedPlayerId, frenchPlayerId, chosenSide,
   }
   for (const player of state.players) {
     player.side = player.playerId === alliedPlayerId ? Side.Allied : Side.French
-    const bidLoss = player.side === chosenSide ? bid : 0
-    player.startingMorale = STARTING_MORALE[player.side] - bidLoss
+    player.startingMorale = startingMoraleFor(player.side, handicap, bid, chosenSide)
     player.morale = player.startingMorale
     player.moraleLost = 0
   }

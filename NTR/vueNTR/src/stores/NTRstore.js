@@ -3,7 +3,7 @@ import { reactive, ref, shallowRef, computed } from 'vue'
 import { MachineState, Side, SideSelection, visibleFace } from '../js/engine/index.js'
 import { handoffSeats, playerIdOfSeat } from '../js/NTRsave'
 import * as rf from '../js/NTRreference'
-import { emptySelection, sideKey, sideOfPlayer, sideOfSeat } from '../js/NTRui'
+import { emptySelection, enginePlayerIdForSeat, sideKey, sideOfPlayer, sideOfSeat } from '../js/NTRui'
 
 export const useModelStore = defineStore('model', () => {
   // Game metadata
@@ -21,6 +21,8 @@ export const useModelStore = defineStore('model', () => {
   const scenario = ref('dec_01')
   const santon = ref(false)
   const sideSelection = ref(SideSelection.Random)
+  const handicap = ref({ allied: 0, french: 0 })
+  const teamSize = ref(1)
   const practice = ref(false) // one user plays both seats
 
   // Engine position (plain JSON) and the actions applied from the opening state.
@@ -104,9 +106,9 @@ export const useModelStore = defineStore('model', () => {
     if (isGameOver.value) return rf.PHASE_GAME_OVER
     const state = engineState.value
     const setup = state && [MachineState.AlliedSetup, MachineState.FrenchSetup].includes(state.machineState)
-    const turnSeat = setup || state?.turnPlayerId === undefined ? activeSeats.value[0] : Number(state.turnPlayerId)
-    const side = sideOfSeat(state, turnSeat)
+    const side = !setup && state?.turnPlayerId !== undefined ? sideOfPlayer(state, state.turnPlayerId) : sideOfSeat(state, activeSeats.value[0])
     if (side) return side === Side.French ? rf.PHASE_FRENCH_TURN : rf.PHASE_ALLIED_TURN
+    const turnSeat = setup || state?.turnPlayerId === undefined ? activeSeats.value[0] : Number(state.turnPlayerId)
     return turnSeat === 1 ? rf.PHASE_FRENCH_TURN : rf.PHASE_ALLIED_TURN
   })
   const isAlliedTurn = computed(() => phase.value === rf.PHASE_ALLIED_TURN)
@@ -119,7 +121,7 @@ export const useModelStore = defineStore('model', () => {
   const viewerSeat = computed(() => (practice.value && pov.value >= 0 ? (activeSeats.value[0] ?? 0) : pov.value))
   // Whose blocks the browser may show: the acting seat in a practice game, the viewer's own seat, nobody's for a spectator.
   const viewerId = computed(() => {
-    return viewerSeat.value >= 0 ? playerIdOfSeat(viewerSeat.value) : undefined
+    return viewerSeat.value >= 0 ? enginePlayerIdForSeat(engineState.value, viewerSeat.value) : undefined
   })
 
   // Units and commanders on the map as the viewer sees them; a face the viewer may not know is shown as unknown.
@@ -144,14 +146,17 @@ export const useModelStore = defineStore('model', () => {
   })
 
   // One row per action applied, oldest first. `raw` keeps the action for replay details; `report` is the combat record.
-  const history = computed(() => actions.value.map((action) => ({
-    player: players.value[Number(action.playerId)]?.name ?? '',
-    action: action.type,
-    side: sideKey(sideOfPlayer(engineState.value, action.playerId)),
-    report: action.report,
-    at: action.at,
-    raw: action,
-  })))
+  const history = computed(() => actions.value.map((action) => {
+    const seat = action.seat ?? Number(action.playerId)
+    return {
+      player: players.value[seat]?.name ?? '',
+      action: action.type,
+      side: sideKey(sideOfPlayer(engineState.value, action.playerId)) ?? sideKey(sideOfSeat(engineState.value, seat)),
+      report: action.report,
+      at: action.at,
+      raw: action,
+    }
+  }))
 
   // Practice games name their shadow seats: {username: alias}
   const displayNames = ref({})
@@ -164,7 +169,7 @@ export const useModelStore = defineStore('model', () => {
     // State
     gameID, gameName, gameData, finishedGame,
     latestUpdate, pov, players, playerNames, currentPlayers,
-    scenario, santon, sideSelection, practice, engineState, actions, savedActions, undoStack, replayState,
+    scenario, santon, sideSelection, handicap, teamSize, practice, engineState, actions, savedActions, undoStack, replayState,
     viewSettings, secondsToNextKickout, kickoutRequired, kickoutFlexiData,
     deleteVotesData, statsExcludeVotesData, chatData, connected, notes, replayIndex,
     historyHighlights, clearHistoryHighlights,

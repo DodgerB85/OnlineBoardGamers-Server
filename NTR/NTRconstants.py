@@ -12,6 +12,10 @@ SO_SCENARIO_DEC_02 = 2
 SO_FRENCH_REINFORCEMENTS = 10
 SO_SANTON_FORT = 11
 SO_TEAM_PLAY = 12
+SO_MORALE_HANDICAP = 13
+# Rule 17 agreed starting morale limits (higher numbers would start an army at 0).
+MAX_ALLIED_HANDICAP = 26
+MAX_FRENCH_HANDICAP = 22
 # Rule 6.2: who plays which side; neither option means a random draw
 SO_CREATOR_ALLIES = 20
 SO_CREATOR_FRENCH = 21

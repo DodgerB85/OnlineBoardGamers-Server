@@ -95,6 +95,29 @@ class NTRCreationTests(TestCase):
         created = Game.objects.get(gameCode="NTR")
         self.assertEqual(json.loads(created.startingMap)["sideSelection"], "choose")
 
+    def test_morale_handicap_is_stored_for_both_armies(self):
+        self.client.post(reverse("NTR:createNTRgame"), base_post(alliedHandicap="4", frenchHandicap="2"))
+
+        created = Game.objects.get(gameCode="NTR")
+        self.assertIn(rfNTR.SO_MORALE_HANDICAP, json.loads(created.startingOptions))
+        self.assertEqual(json.loads(created.startingMap)["handicap"], {"allied": 4, "french": 2})
+
+    def test_team_play_uses_the_requested_even_seat_count(self):
+        self.client.post(
+            reverse("NTR:createNTRgame"),
+            base_post(playerNumber="4", player2="invited", player3="extra", player4="extra2", sides=str(rfNTR.SO_SIDE_MORALE_AUCTION)),
+        )
+
+        created = Game.objects.get(gameCode="NTR")
+        self.assertEqual(created.maxPlayers, 4)
+        self.assertEqual(len(json.loads(created.zoomLevels)), 4)
+        starting_options = json.loads(created.startingOptions)
+        self.assertIn(rfNTR.SO_TEAM_PLAY, starting_options)
+        self.assertNotIn(rfNTR.SO_SIDE_MORALE_AUCTION, starting_options)
+        starting_map = json.loads(created.startingMap)
+        self.assertEqual(starting_map["teamSize"], 2)
+        self.assertEqual(starting_map["sideSelection"], "random")
+
     def test_practice_game_is_two_seats(self):
         response = self.client.post(
             reverse("NTR:createNTRgame"),

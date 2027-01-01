@@ -103,9 +103,13 @@
                     </div>
                     <div class="form-row">
                         <label class="form-label" for="playerNumber">{% translate "Number of players" %}</label>
-                        <select name="playerNumber" id="playerNumber">
-                            <option value="2" selected="selected">2</option>
+                        <select name="playerNumber" id="playerNumber" onchange="selectPlayers()">
+                            <option value="2" selected="selected">{% translate "2 (one per side)" %}</option>
+                            <option value="4">{% translate "4 (2 per side, team play)" %}</option>
+                            <option value="6">{% translate "6 (3 per side, team play)" %}</option>
+                            <option value="8">{% translate "8 (4 per side, team play)" %}</option>
                         </select>
+                        <div class="form-help" style="padding-left:0">{% translate "Team play shares command of each side; sides are assigned randomly." %}</div>
                     </div>
                     <div class="form-row">
                         <label class="form-label" for="player2">{% translate "Player 2" %}</label>
@@ -242,6 +246,21 @@
                         </label>
                     </div>
                     <div class="form-help">{% translate "The French fixed battery may set up in reserve on the Santon." %}</div>
+                </div>
+
+                <div class="form-row">
+                    <label class="form-label">{% translate "Morale handicap" %}</label>
+                    <div class="field">
+                        <label class="radio-label">
+                            <span>{% translate "Allies" %}</span>
+                            <input type="number" name="alliedHandicap" id="alliedHandicap" min="0" max="26" value="0" style="width:5em">
+                        </label>
+                        <label class="radio-label">
+                            <span>{% translate "French" %}</span>
+                            <input type="number" name="frenchHandicap" id="frenchHandicap" min="0" max="22" value="0" style="width:5em">
+                        </label>
+                    </div>
+                    <div class="form-help">{% translate "Agreed starting morale reduction for each army (rule 17)." %}</div>
                 </div>
                 {% endif %}
 

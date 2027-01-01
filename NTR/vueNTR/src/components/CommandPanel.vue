@@ -22,8 +22,8 @@ const riding = computed(() => state.value.machineState === MachineState.EndingRi
 const confirmingEnd = ref(false)
 
 const mySide = computed(() => sideKey(sideOfSeat(state.value, store.viewerSeat)) ?? 'allied')
-const sideName = (seat) => {
-  const key = sideKey(sideOfSeat(state.value, seat))
+const sideName = (index) => {
+  const key = sideKey(state.value?.players?.[index]?.side)
   return key ? t('map.' + key) : ''
 }
 const nameOf = (id) => commanderDefinition(id).name

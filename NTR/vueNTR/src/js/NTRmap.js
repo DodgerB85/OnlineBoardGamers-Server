@@ -28,12 +28,12 @@ export const ORIENTATIONS = ['north', 'allies', 'french']
 /** The rotated board occupies the swapped width and height; the inner board group turns as one. */
 export function orientationView(orientation) {
   if (orientation === 'allies') {
-    return { width: BOARD_SIZE.height, height: BOARD_SIZE.width, transform: `translate(${BOARD_SIZE.height} 0) rotate(90)` }
+    return { width: BOARD_SIZE.height, height: BOARD_SIZE.width, angle: 90, transform: `translate(${BOARD_SIZE.height} 0) rotate(90)` }
   }
   if (orientation === 'french') {
-    return { width: BOARD_SIZE.height, height: BOARD_SIZE.width, transform: `translate(0 ${BOARD_SIZE.width}) rotate(-90)` }
+    return { width: BOARD_SIZE.height, height: BOARD_SIZE.width, angle: -90, transform: `translate(0 ${BOARD_SIZE.width}) rotate(-90)` }
   }
-  return { width: BOARD_SIZE.width, height: BOARD_SIZE.height, transform: 'translate(0 0)' }
+  return { width: BOARD_SIZE.width, height: BOARD_SIZE.height, angle: 0, transform: 'translate(0 0)' }
 }
 
 // The engine numbers each side of a border; the board draws one line per border (key "a-b", a < b).

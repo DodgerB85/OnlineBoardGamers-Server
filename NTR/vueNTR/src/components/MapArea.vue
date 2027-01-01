@@ -342,10 +342,17 @@ function handleWheel(event) {
 }
 
 let stopMapViewWatch = null
+let stopMapAidsWatch = null
+let containerObserver = null
 onMounted(() => {
   measure()
   controller.restoreMapView()
+  if (typeof ResizeObserver !== 'undefined' && containerRef.value) {
+    containerObserver = new ResizeObserver(measure)
+    containerObserver.observe(containerRef.value)
+  }
   stopMapViewWatch = watch(panZoom, () => controller.scheduleMapViewSave(), { deep: true })
+  stopMapAidsWatch = watch(mapAids, () => controller.scheduleMapViewSave(), { deep: true })
   window.addEventListener('resize', measure)
   window.addEventListener('beforeunload', controller.flushMapViewSave)
   window.addEventListener('pointermove', handlePointerMove)
@@ -355,6 +362,8 @@ onMounted(() => {
 
 onUnmounted(() => {
   stopMapViewWatch?.()
+  stopMapAidsWatch?.()
+  containerObserver?.disconnect()
   controller.flushMapViewSave()
   window.removeEventListener('resize', measure)
   window.removeEventListener('beforeunload', controller.flushMapViewSave)
@@ -399,7 +408,7 @@ function localeTooltip(locale) {
 </script>
 
 <template>
-  <div id="mapArea" ref="containerRef" class="mapContainer" :class="{ pannable: panZoom.scale > 1 }" @pointerdown="handlePointerDown" @wheel="handleWheel">
+  <div id="mapArea" ref="containerRef" class="mapContainer" :class="{ pannable: panZoom.scale > 1, rotated: mapAids.orientation !== 'north' }" @pointerdown="handlePointerDown" @wheel="handleWheel">
     <svg class="mapSvg" :style="{ transform, transformOrigin: '0 0', '--px': unitsPerPixel, '--gpx': groupPx, touchAction: panZoom.scale > 1 ? 'none' : 'auto' }" :viewBox="viewBox" preserveAspectRatio="xMidYMid meet">
       <defs>
         <marker id="historyArrowHead" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="3.5" markerHeight="3.5" orient="auto">
@@ -441,14 +450,14 @@ function localeTooltip(locale) {
         >
           <title>{{ localeTooltip(locale) }}</title>
         </polygon>
-        <text v-for="locale in locales" v-show="labelledLocales.has(Number(locale.id))" :key="'label-' + locale.id" class="localeLabel" :x="locale.position.x" :y="locale.position.y - 75" text-anchor="middle">{{ localeName(Number(locale.id)) }}</text>
+        <text v-for="locale in locales" v-show="labelledLocales.has(Number(locale.id))" :key="'label-' + locale.id" class="localeLabel" :x="locale.position.x" :y="locale.position.y - 75" :transform="`rotate(${-orientation.angle} ${locale.position.x} ${locale.position.y - 75})`" text-anchor="middle">{{ localeName(Number(locale.id)) }}</text>
       </g>
 
       <g v-if="showLocaleNumbers || showCapacities" class="localeAids" aria-hidden="true">
         <g
           v-for="locale in locales"
           :key="'aid-locale-' + locale.id"
-          :transform="`translate(${locale.position.x} ${locale.position.y + 26 * unitsPerPixel})`"
+          :transform="`translate(${locale.position.x} ${locale.position.y + 26 * unitsPerPixel}) rotate(${-orientation.angle})`"
         >
           <g v-if="showLocaleNumbers">
             <rect class="aidBox" :x="-17 * unitsPerPixel" :y="-12 * unitsPerPixel" :width="34 * unitsPerPixel" :height="24 * unitsPerPixel" :rx="5 * unitsPerPixel" />
@@ -510,7 +519,7 @@ function localeTooltip(locale) {
               <rect v-if="bar.piece.fixed" class="markFixed" :x="bar.x - FILL_W / 2" :y="bar.y + BAR_H / 2 - 11" :width="FILL_W" height="10" rx="2" />
             </g>
             <circle v-for="commander in group.commanders" :key="commander.piece.id" class="commander" :class="{ selected: isSelected(commander.piece), attackPick: isEligible(commander.piece), attackPicked: isEligible(commander.piece) && isPicked(commander.piece), historyGlow: store.historyHighlights.commanderIds.includes(commander.piece.id) }" :cx="commander.x" :cy="commander.y" r="11" :fill="colourOf(commander.piece)" @click.stop="pick(group, commander.piece)"><title>{{ nameOf({ commander: commander.piece }) }}</title></circle>
-            <text v-for="label in group.labels" :key="label.text + label.y" class="groupName" :class="{ detachedName: label.detached }" :transform="`translate(${label.x} ${label.y}) rotate(-90)`" text-anchor="middle" :fill="view.getMoraleColor(label.side.toLowerCase())">{{ label.text }}</text>
+            <text v-for="label in group.labels" :key="label.text + label.y" class="groupName" :class="{ detachedName: label.detached }" :transform="`translate(${label.x} ${label.y}) rotate(${-90 - orientation.angle})`" text-anchor="middle" :fill="view.getMoraleColor(label.side.toLowerCase())">{{ label.text }}</text>
           </g>
         </g>
       </g>
@@ -590,6 +599,7 @@ function localeTooltip(locale) {
   overflow: hidden;
   border: 1px solid #bdc3c7;
 }
+.mapContainer.rotated { height: auto; aspect-ratio: 6600 / 5100; }
 /* the printed board's grey edge, kept when zoomed in */
 .mapContainer::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 4px #a9a9ab; pointer-events: none; }
 .mapContainer.pannable { cursor: grab; }

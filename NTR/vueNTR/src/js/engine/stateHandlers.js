@@ -26,7 +26,7 @@ const setupHandler = (side, next) =>
 
 export const stateHandlers = {
   [MachineState.Bidding]: stepHandler({
-    actions: [{ type: ActionType.PlaceBid, allowed: (game) => game.sideChoice.highBid < MAX_BID }, { type: ActionType.PassBid }],
+    actions: [{ type: ActionType.PlaceBid, allowed: (game) => game.sideChoice.highBid < (game.maxBid ?? MAX_BID) }, { type: ActionType.PassBid }],
     actor: sideChooser,
     onAction(game, action) {
       game.sideChoice.actorId = otherPlayer(game, game.sideChoice.actorId)
@@ -35,7 +35,7 @@ export const stateHandlers = {
   }),
 
   [MachineState.ChoosingSide]: stepHandler({
-    actions: [{ type: ActionType.ChooseSide, allowed: (game) => game.sideChoice.mode !== SideSelection.Auction || game.sideChoice.highBid <= MAX_BID }],
+    actions: [{ type: ActionType.ChooseSide, allowed: (game) => game.sideChoice.mode !== SideSelection.Auction || game.sideChoice.highBid <= (game.maxBid ?? MAX_BID) }],
     actor: sideChooser,
     onAction: () => MachineState.AlliedSetup
   }),
