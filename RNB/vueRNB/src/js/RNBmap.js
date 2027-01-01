@@ -44,6 +44,7 @@ import * as atelier from "./RNBatelier"
 import * as train from "./RNBtrain"
 import * as productionSetup from "./RNBproductionSetup.js"
 import * as teams from "./RNBteams.js"
+import * as view from "./RNBview"
 import i18n from "../i18n"
 
 import { useModelStore } from "../stores/RNBstore.js"
@@ -690,6 +691,8 @@ export function dropResOrTransporterOnLocation(dropLocationInput, strictDrop = f
 		})
 
 		dropTransporterOnLocation_core(store.context.transporterIDbeingDropped, dropLocationInput)
+		// Art & The Atelier: unloading a caravan onto another player's home tile is an arrival
+		triggerExhibitionOnDrop(carriedTransObj)
 	}
 
 	const wasPlaneInFlight = store.context.planeInFlight
@@ -720,6 +723,14 @@ export function dropResOnLocation_core(resID, dropLocation) {
 export function dropTransporterOnLocation_core(transporterID, dropLocation) {
 	const transporter = model.getTransporterByID(transporterID)
 	transporter.location = dropLocation
+}
+
+// Art & The Atelier: a carried exhibition caravan unloaded onto another player's home
+// tile has arrived. It stages its exhibition (a no-show: while carried it holds no artwork)
+// and vanishes, so art cannot be loaded onto it afterwards.
+function triggerExhibitionOnDrop(transporterObj) {
+	const outcome = atelier.checkExhibitionOnMove(transporterObj)
+	if (outcome) view.showExhibitionPopup(outcome)
 }
 
 // Planes & Aeroports: visual position while in flight - centred on the top-middle
@@ -3077,6 +3088,7 @@ export function clickedTransporter(transporterID) {
 			})
 
 			dropTransporterOnLocation_core(transporterObj.id, finalDropLocationFull)
+			triggerExhibitionOnDrop(transporterObj)
 
 			highlight.updateAllHighlightsForTransporterMode()
 			return
