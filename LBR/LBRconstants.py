@@ -12,7 +12,16 @@ HIST_REFRESH = 1
 HIST_KICK = 2
 HIST_LEAVE = 3
 HIST_REWIND = 4
-HIST_OVER = 5
+HIST_OVER_BAG = 5
+HIST_OVER_TREASURES = 6
+HIST_OVER_LAST_PLAYER = 7
+HIST_OVER = HIST_OVER_BAG
+HIST_OVER_CODES = {
+    "bag": HIST_OVER_BAG,
+    "treasures": HIST_OVER_TREASURES,
+    "lastPlayer": HIST_OVER_LAST_PLAYER,
+}
+HIST_OVER_REASONS = {code: reason for reason, code in HIST_OVER_CODES.items()}
 HIST_ACTION_BASE = 16
 HISTORY_ACTION_NAMES = [
     "tile",
@@ -44,6 +53,7 @@ HISTORY_SYSTEM_CODES = {
 }
 HISTORY_EVENT_NAMES = {
     **{code: name for name, code in HISTORY_SYSTEM_CODES.items()},
+    **{code: "over" for code in HIST_OVER_REASONS},
     **{code: name for name, code in HISTORY_ACTION_CODES.items()},
 }
 

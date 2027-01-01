@@ -1,7 +1,8 @@
 """Compact LBR history rows.
 
 Stored rows are oldest-first arrays [event, playerIndex, deltaSeconds, params?].
-The Rust adapter speaks keyed-object rows internally, so the server and
+Single-value params are packed into one integer; variable cell lists stay small
+lists. The Rust adapter speaks keyed-object rows internally, so the server and
 browser encode/decode at that boundary. Keep this codec in step with
 LBR/vueLBR/src/js/LBRhistory.js.
 """
@@ -17,6 +18,12 @@ DECISION_EVENTS = {
     "tile", "leader", "withdraw", "cat", "swap", "treasure",
     "declineMonument", "monument", "warOrder", "support", "pass", "endTurn",
 }
+NORMAL_EVENTS = {"tile", "leader", "withdraw", "cat", "swap", "pass", "endTurn"}
+PENDING_EVENTS = {
+    "treasure", "monument", "declineMonument", "warOrder", "support",
+    "war", "revolt", "evict",
+}
+SYSTEM_EVENTS = {"start", "kick", "leave", "rewind"}
 
 
 def _number(value):
@@ -44,7 +51,41 @@ def _colour_name(value):
 
 
 def _monument_index(value):
-    return MONUMENT_TYPES.index(value) if value in MONUMENT_TYPES else -1
+    return MONUMENT_TYPES.index(value) if value in MONUMENT_TYPES else 0
+
+
+def _monument_name(value):
+    return MONUMENT_TYPES[value] if isinstance(value, int) and 0 <= value < len(MONUMENT_TYPES) else ""
+
+
+def _pack_tile(colour, pos, conflict=0):
+    return (int(pos) << 4) | (_colour_index(colour) << 2) | conflict
+
+
+def _unpack_tile(packed):
+    pos = packed >> 4
+    colour = _colour_name((packed >> 2) & 3)
+    conflict = packed & 3
+    return colour, pos, conflict
+
+
+def _pack_swap(values):
+    return values[0] | (values[1] << 8) | (values[2] << 16) | (values[3] << 24)
+
+
+def _unpack_swap(packed):
+    return [(packed >> (8 * index)) & 255 for index in range(4)]
+
+
+def _pack_conflict(colour, loser, pos):
+    return (int(pos) << 5) | ((int(loser) + 1) << 2) | _colour_index(colour)
+
+
+def _unpack_conflict(packed):
+    colour = _colour_name(packed & 3)
+    loser = ((packed >> 2) & 7) - 1
+    pos = packed >> 5
+    return colour, loser, pos
 
 
 def event_name(entry):
@@ -57,6 +98,14 @@ def event_name(entry):
     if isinstance(entry, dict):
         return entry.get("a", "")
     return ""
+
+
+def entry_seat(entry):
+    if isinstance(entry, (list, tuple)):
+        return int(entry[1]) if len(entry) > 1 and isinstance(entry[1], int) else -1
+    if isinstance(entry, dict):
+        return int(entry.get("s", -1)) if isinstance(entry.get("s"), int) else -1
+    return -1
 
 
 def entry_delta(entry):
@@ -96,6 +145,9 @@ def elapsed_delta(history, created, count=None):
 
 def over_reason(entry):
     if isinstance(entry, (list, tuple)):
+        code = entry[0] if entry else None
+        if isinstance(code, int) and code in rfLBR.HIST_OVER_REASONS:
+            return rfLBR.HIST_OVER_REASONS[code]
         params = entry[3] if len(entry) > 3 else None
         if isinstance(params, list) and params:
             value = params[0]
@@ -103,6 +155,8 @@ def over_reason(entry):
                 return OVER_REASONS[value]
             if isinstance(value, str):
                 return value
+        if isinstance(params, int) and 0 <= params < len(OVER_REASONS):
+            return OVER_REASONS[params]
         return ""
     if isinstance(entry, dict):
         return entry.get("r", "")
@@ -112,6 +166,8 @@ def over_reason(entry):
 def encode_entry(entry, delta=0):
     """Convert one keyed (or already compact) row to a compact row."""
     if isinstance(entry, (list, tuple)):
+        if event_name(entry) == "refresh":
+            return None
         row = [entry[0] if entry else rfLBR.HIST_START, entry[1] if len(entry) > 1 else -1, int(delta)]
         if len(entry) > 3 and entry[3] is not None:
             row.append(entry[3])
@@ -119,80 +175,60 @@ def encode_entry(entry, delta=0):
     if not isinstance(entry, dict):
         return None
     action = entry.get("a", "")
+    if action == "refresh":
+        return None
     seat = int(entry.get("s", -1))
+    if action == "over":
+        reason = entry.get("r")
+        code = rfLBR.HIST_OVER_CODES.get(reason, rfLBR.HIST_OVER_BAG)
+        return [code, seat, int(delta)]
     params = None
     if action == "start":
         n = entry.get("n")
         hands = entry.get("h")
-        if isinstance(hands, list) and hands:
-            params = [int(n) if _number(n) else len(hands)]
-            for hand in hands:
-                params.extend(_bag(hand))
-        elif _number(n):
-            params = [int(n)]
-    elif action == "refresh":
-        # Refresh draws are hidden information and replay regenerates them from
-        # the saved seed; keep only the row itself for turn derivation.
-        params = None
-    elif action == "tile":
-        params = [_colour_index(entry.get("c")), int(entry.get("p", -1))]
-        if entry.get("x") == "war":
-            params.append(1)
-        elif entry.get("x") == "revolt":
-            params.append(2)
-    elif action == "leader":
-        params = [_colour_index(entry.get("c")), int(entry.get("p", -1))]
-        if entry.get("x") == "war":
-            params.append(1)
-        elif entry.get("x") == "revolt":
-            params.append(2)
+        if _number(n):
+            params = int(n)
+        elif isinstance(hands, list) and hands:
+            params = len(hands)
+    elif action in ("tile", "leader"):
+        conflict = 1 if entry.get("x") == "war" else 2 if entry.get("x") == "revolt" else 0
+        params = _pack_tile(entry.get("c"), int(entry.get("p", -1)), conflict)
     elif action == "withdraw":
-        params = [_colour_index(entry.get("c"))]
+        params = _colour_index(entry.get("c"))
     elif action == "cat":
-        params = [int(entry.get("p", -1))]
+        params = int(entry.get("p", -1))
     elif action == "swap":
-        params = _bag(entry.get("t"))
+        params = _pack_swap(_bag(entry.get("t")))
     elif action == "warOrder":
-        params = [_colour_index(entry.get("c", "R"))]
+        params = _colour_index(entry.get("c", "R"))
     elif action in ("pass", "endTurn", "declineMonument", "leave", "rewind"):
         params = None
     elif action == "treasure":
         keep = int(entry.get("keep", -1))
         cells = [int(cell) for cell in entry.get("cells", [])] if isinstance(entry.get("cells"), list) else []
-        params = [keep, cells] if cells else [keep]
+        params = [keep, cells] if cells else keep
     elif action == "support":
-        params = [int(entry.get("n", 0)), _colour_index(entry.get("c", "R"))]
+        params = (int(entry.get("n", 0)) << 2) | _colour_index(entry.get("c", "R"))
     elif action == "monument":
-        params = [int(entry.get("p", -1)), _monument_index(entry.get("t"))]
+        params = (int(entry.get("p", -1)) << 3) | _monument_index(entry.get("t"))
     elif action in ("war", "revolt"):
-        params = [
-            _colour_index(entry.get("c", "R")),
-            int(entry.get("l", -1)),
-            int(entry.get("p", -1)),
-        ]
+        packed = _pack_conflict(entry.get("c", "R"), entry.get("l", -1), entry.get("p", -1))
         cells = [int(cell) for cell in entry.get("cells", [])] if isinstance(entry.get("cells"), list) else []
-        if cells:
-            params.append(cells)
+        params = [packed, cells] if cells else packed
     elif action == "evict":
         owner = entry.get("o")
         colour = entry.get("c")
         if owner is not None and colour is not None:
-            params = [int(owner), _colour_index(colour), int(entry.get("p", -1))]
+            params = (int(entry.get("p", -1)) << 4) | (_colour_index(colour) << 2) | int(owner)
     elif action == "kick":
         kicker = entry.get("b")
         if isinstance(kicker, int) and kicker >= 0:
-            params = [kicker]
-    elif action == "over":
-        reason = entry.get("r")
-        if reason in OVER_REASONS:
-            params = [OVER_REASONS.index(reason)]
-        elif reason is not None:
-            params = [reason]
+            params = kicker
     code = rfLBR.HISTORY_ACTION_CODES.get(action)
     if code is None:
         code = rfLBR.HISTORY_SYSTEM_CODES.get(action, action)
     row = [code, seat, int(delta)]
-    if params:
+    if params is not None and not (isinstance(params, list) and not params):
         row.append(params)
     return row
 
@@ -203,10 +239,14 @@ def encode_history(history):
     cumulative = 0
     for entry in history or []:
         if isinstance(entry, (list, tuple)):
+            if event_name(entry) == "refresh":
+                continue
             delta = entry_delta(entry)
             cumulative += delta
             row = encode_entry(entry, delta)
         elif isinstance(entry, dict):
+            if entry.get("a") == "refresh":
+                continue
             if _number(entry.get("_dt")):
                 delta = max(0, int(entry["_dt"]))
                 cumulative += delta
@@ -244,79 +284,69 @@ def decode_entry(entry):
     row = {"s": seat, "a": action}
     if action == "start":
         row["s"] = -1
-        if isinstance(params, list) and params:
-            row["n"] = params[0]
-            remaining = params[1:]
-            hands = []
-            for index in range(0, len(remaining) - 3, 4):
-                hands.append(_bag_dict(remaining[index:index + 4]))
-            if hands:
-                row["h"] = hands
-    elif action == "refresh":
-        row["s"] = -1
-    elif action in ("tile", "leader"):
-        values = params if isinstance(params, list) else []
-        row["c"] = _colour_name(values[0] if values else 0)
-        row["p"] = values[1] if len(values) > 1 else -1
-        if len(values) > 2:
-            row["x"] = "war" if values[2] == 1 else "revolt" if values[2] == 2 else None
-            if row["x"] is None:
-                del row["x"]
-    elif action == "withdraw":
-        values = params if isinstance(params, list) else []
-        row["c"] = _colour_name(values[0] if values else 0)
-    elif action == "cat":
-        values = params if isinstance(params, list) else []
-        row["p"] = values[0] if values else -1
-    elif action == "swap":
-        values = params if isinstance(params, list) else []
-        counts = [values[i] if i < len(values) else 0 for i in range(4)]
-        row["t"] = _bag_dict(counts)
-        row["n"] = sum(counts)
-    elif action == "warOrder":
-        values = params if isinstance(params, list) else []
-        if values:
-            row["c"] = _colour_name(values[0])
-    elif action in ("pass", "endTurn", "declineMonument", "leave", "rewind"):
-        pass
-    elif action == "treasure":
-        values = params if isinstance(params, list) else []
-        keep = values[0] if values else -1
-        cells = values[1] if len(values) > 1 and isinstance(values[1], list) else []
-        row["keep"] = keep
-        row["cells"] = cells
-        row["n"] = len(cells)
-    elif action == "support":
-        values = params if isinstance(params, list) else []
-        row["n"] = values[0] if values else 0
-        row["c"] = _colour_name(values[1] if len(values) > 1 else 0)
-    elif action == "monument":
-        values = params if isinstance(params, list) else []
-        row["p"] = values[0] if values else -1
-        index = values[1] if len(values) > 1 else -1
-        row["t"] = MONUMENT_TYPES[index] if isinstance(index, int) and 0 <= index < len(MONUMENT_TYPES) else ""
-    elif action in ("war", "revolt"):
-        values = params if isinstance(params, list) else []
-        row["c"] = _colour_name(values[0] if values else 0)
-        row["l"] = values[1] if len(values) > 1 else -1
-        row["p"] = values[2] if len(values) > 2 else -1
-        cells = values[3] if len(values) > 3 and isinstance(values[3], list) else []
-        row["cells"] = cells
-        row["n"] = len(cells)
-    elif action == "evict":
-        values = params if isinstance(params, list) else []
-        if len(values) >= 2:
-            row["o"] = values[0]
-            row["c"] = _colour_name(values[1])
-            row["p"] = values[2] if len(values) > 2 else -1
-    elif action == "kick":
-        values = params if isinstance(params, list) else []
-        if values:
-            row["b"] = values[0]
+        if isinstance(params, int) and not isinstance(params, bool):
+            row["n"] = params
     elif action == "over":
+        row["s"] = -1
         reason = over_reason(entry)
         if reason:
             row["r"] = reason
+    elif action in ("tile", "leader"):
+        packed = params if isinstance(params, int) and not isinstance(params, bool) else 0
+        row["c"], row["p"], conflict = _unpack_tile(packed)
+        if conflict == 1:
+            row["x"] = "war"
+        elif conflict == 2:
+            row["x"] = "revolt"
+    elif action == "withdraw":
+        row["c"] = _colour_name(params if isinstance(params, int) else 0)
+    elif action == "cat":
+        row["p"] = params if isinstance(params, int) else -1
+    elif action == "swap":
+        packed = params if isinstance(params, int) and not isinstance(params, bool) else 0
+        counts = _unpack_swap(packed)
+        row["t"] = _bag_dict(counts)
+        row["n"] = sum(counts)
+    elif action == "warOrder":
+        if isinstance(params, int):
+            row["c"] = _colour_name(params & 3)
+    elif action in ("pass", "endTurn", "declineMonument", "leave", "rewind"):
+        pass
+    elif action == "treasure":
+        if isinstance(params, int):
+            row["keep"] = params
+            row["cells"] = []
+        else:
+            values = params if isinstance(params, list) else []
+            row["keep"] = values[0] if values else -1
+            row["cells"] = values[1] if len(values) > 1 and isinstance(values[1], list) else []
+        row["n"] = len(row["cells"])
+    elif action == "support":
+        packed = params if isinstance(params, int) and not isinstance(params, bool) else 0
+        row["n"] = packed >> 2
+        row["c"] = _colour_name(packed & 3)
+    elif action == "monument":
+        packed = params if isinstance(params, int) and not isinstance(params, bool) else 0
+        row["p"] = packed >> 3
+        row["t"] = _monument_name(packed & 7)
+    elif action in ("war", "revolt"):
+        if isinstance(params, int):
+            packed, cells = params, []
+        else:
+            values = params if isinstance(params, list) else []
+            packed = values[0] if values and isinstance(values[0], int) else 0
+            cells = values[1] if len(values) > 1 and isinstance(values[1], list) else []
+        row["c"], row["l"], row["p"] = _unpack_conflict(packed)
+        row["cells"] = cells
+        row["n"] = len(cells)
+    elif action == "evict":
+        if isinstance(params, int):
+            row["o"] = params & 3
+            row["c"] = _colour_name((params >> 2) & 3)
+            row["p"] = params >> 4
+    elif action == "kick":
+        if isinstance(params, int):
+            row["b"] = params
     row["_dt"] = delta
     return row
 
@@ -370,15 +400,56 @@ def replay_steps(history):
 
 
 def derive_turns(history, num_seats):
-    """Derived round number for each compact history row, matching the old stamps."""
+    """Derived round number for each compact history row.
+
+    The turn ends after a second normal action (or endTurn) and any follow-up
+    decisions it opened. Its follow-up rows stay in the old turn; the next turn
+    starts after them. A finish refresh never advanced the old displayed turn,
+    so an over row also stays in the last turn.
+    """
     seats = max(1, int(num_seats or 1))
+    rows = [(event_name(entry), entry_seat(entry)) for entry in history or []]
     completed = 0
+    actions_left = 2
+    turn_seat = None
+    pending_boundary = False
     turns = []
-    for index, entry in enumerate(history or []):
-        name = event_name(entry)
-        if name == "refresh":
-            next_name = event_name(history[index + 1]) if index + 1 < len(history) else None
-            if next_name != "over":
+    for index, (name, seat) in enumerate(rows):
+        if name in SYSTEM_EVENTS:
+            if pending_boundary:
+                following = index + 1
+                while following < len(rows) and rows[following][0] in SYSTEM_EVENTS:
+                    following += 1
+                next_name = rows[following][0] if following < len(rows) else None
+                if next_name not in PENDING_EVENTS:
+                    completed += 1
+                    pending_boundary = False
+                    actions_left = 2
+            turns.append(completed // seats + 1)
+            continue
+        if name in PENDING_EVENTS:
+            turns.append(completed // seats + 1)
+            continue
+        if name == "over":
+            pending_boundary = False
+            turns.append(completed // seats + 1)
+            continue
+        if name in NORMAL_EVENTS:
+            if pending_boundary:
                 completed += 1
+                pending_boundary = False
+                actions_left = 2
+            elif turn_seat is None:
+                turn_seat = seat
+                actions_left = 2
+            elif seat != turn_seat:
+                completed += 1
+                actions_left = 2
+            turn_seat = seat
+            actions_left = 0 if name == "endTurn" else max(0, actions_left - 1)
+            if actions_left == 0:
+                pending_boundary = True
+            turns.append(completed // seats + 1)
+            continue
         turns.append(completed // seats + 1)
     return turns

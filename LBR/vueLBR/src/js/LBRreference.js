@@ -39,7 +39,18 @@ export const HIST_REFRESH = 1;
 export const HIST_KICK = 2;
 export const HIST_LEAVE = 3;
 export const HIST_REWIND = 4;
-export const HIST_OVER = 5;
+export const HIST_OVER_BAG = 5;
+export const HIST_OVER_TREASURES = 6;
+export const HIST_OVER_LAST_PLAYER = 7;
+export const HIST_OVER = HIST_OVER_BAG;
+export const HIST_OVER_CODES = {
+	bag: HIST_OVER_BAG,
+	treasures: HIST_OVER_TREASURES,
+	lastPlayer: HIST_OVER_LAST_PLAYER,
+};
+export const HIST_OVER_REASONS = Object.fromEntries(
+	Object.entries(HIST_OVER_CODES).map(([reason, code]) => [code, reason]),
+);
 export const HIST_ACTION_BASE = 16;
 export const HISTORY_ACTION_NAMES = [
 	"tile",
@@ -71,6 +82,7 @@ export const HISTORY_ACTION_CODES = Object.fromEntries(
 );
 export const HISTORY_EVENT_NAMES = {
 	...Object.fromEntries(Object.entries(HISTORY_SYSTEM_CODES).map(([name, code]) => [code, name])),
+	...Object.fromEntries(Object.keys(HIST_OVER_REASONS).map((code) => [Number(code), "over"])),
 	...Object.fromEntries(HISTORY_ACTION_NAMES.map((name, index) => [HIST_ACTION_BASE + index, name])),
 };
 export const OVER_REASONS = ["bag", "treasures", "lastPlayer"];
