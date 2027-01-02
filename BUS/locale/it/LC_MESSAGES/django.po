@@ -1,3 +1,5 @@
+# NOTE (Italian): entries marked "manually translated" were confirmed by hand.
+# Do not overwrite them with AI-generated translations.
 # Italian translation for OnlineBoardGamers.
 # Copyright (C) 2026 OnlineBoardGamers
 # This file is distributed under the same license as the project.
@@ -17,9 +19,10 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\BUS\common.py:214
 msgid "Your Practice game has started"
-msgstr "Il tuo gioco di allenamento è iniziato"
+msgstr "La tua partita di allenamento è iniziata"
 
 #: .\BUS\templates\BUS\BUShelp.html:4 .\BUS\templates\BUS\BUShelp.html:10
 msgid "Bus Help"
@@ -60,9 +63,10 @@ msgstr ""
 "Esempio di guida al gioco <a href=\"https://www.youtube.com/watch?"
 "v=CKW0tYoIU_k\" target=\"_blank\">qui</a>"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\BUS\templates\BUS\BUShelp.html:36
 msgid "Playing the Game"
-msgstr "Come si gioca"
+msgstr "Giocando il Gioco"
 
 #: .\BUS\templates\BUS\BUShelp.html:40
 #, fuzzy, python-format
@@ -173,9 +177,10 @@ msgstr ""
 "massimo di autobus è troppo basso perché abbiano azioni. Controlla la "
 "cronologia per il motivo."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\BUS\templates\BUS\BUShelp.html:106
 msgid "When can I resign?"
-msgstr "Quando posso abbandonare?"
+msgstr "Quando posso dimettermi?"
 
 #: .\BUS\templates\BUS\BUShelp.html:108
 msgid "You can resign during your \"Choose Actions\" phase."
@@ -185,9 +190,10 @@ msgstr "Puoi abbandonare durante la tua fase «Scegli azioni»."
 msgid "Further Help"
 msgstr "Ulteriore aiuto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\BUS\templates\BUS\BUShelp.html:114
 msgid "For any questions / comments / suggestions, please contact"
-msgstr "Per domande, commenti o suggerimenti, contatta"
+msgstr "Per eventuali domande/commenti/suggerimenti, si prega di contattare"
 
 #: .\BUS\templates\BUS\BUSstats.html:16
 msgid "Bus Stats"
@@ -197,9 +203,10 @@ msgstr "Statistiche di Bus"
 msgid "Back to Main Stats"
 msgstr "Torna alle statistiche principali"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\BUS\templates\BUS\BUSstats.html:25
 msgid "Finished games"
-msgstr "Partite concluse"
+msgstr "Giochi terminati"
 
 #: .\BUS\templates\BUS\BUSstats.html:29
 msgid "Average turns"
@@ -255,13 +262,15 @@ msgstr "4 giocatori"
 msgid "5 Player"
 msgstr "5 giocatori"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\BUS\templates\BUS\BUSstats.html:52
 msgid "All Games"
-msgstr "Tutte le partite"
+msgstr "Tutti i giochi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\BUS\templates\BUS\BUSstats.html:58
 msgid "Games:"
-msgstr "Partite:"
+msgstr "Giochi:"
 
 #: .\BUS\templates\BUS\BUSstats.html:59
 msgid "Average turns:"
@@ -297,10 +306,11 @@ msgstr "Media degli altri"
 msgid "Win &#37; when used"
 msgstr "Vittorie % quando usata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\BUS\templates\BUS\BUSstats.html:126 .\BUS\templates\BUS\BUSstats.html:176
 #: .\BUS\templates\BUS\BUSstats.html:178
 msgid "games"
-msgstr "partite"
+msgstr "giochi"
 
 #: .\BUS\templates\BUS\BUSstats.html:131
 msgid "At Game End (Per Player)"
@@ -354,34 +364,39 @@ msgstr "Come sono terminate le partite"
 msgid "End reason"
 msgstr "Motivo di fine"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\BUS\templates\BUS\BUSstats.html:186 .\BUS\templates\BUS\BUSstats.html:204
 msgid "Games"
-msgstr "Partite"
+msgstr "Giochi"
 
 #: .\BUS\templates\BUS\BUSstats.html:187
 msgid "Share"
 msgstr "Quota"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\BUS\templates\BUS\BUSstats.html:198
 msgid "Wins by Starting Turn Position"
-msgstr "Vittorie per posizione iniziale"
+msgstr "Vittorie per posizione di partenza"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\BUS\templates\BUS\BUSstats.html:201
 msgid "Starting position"
-msgstr "Posizione iniziale"
+msgstr "Posizione di partenza"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\BUS\templates\BUS\BUSstats.html:202
 msgid "Wins"
-msgstr "Vittorie"
+msgstr "Vince"
 
 #: .\BUS\templates\BUS\BUSstats.html:203
 msgid "Win &#37;"
 msgstr "Vittoria %"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\BUS\views.py:166 .\BUS\views.py:215 .\BUS\views.py:273 .\BUS\views.py:585
 #: .\BUS\views.py:638
 msgid "Game does not exist"
-msgstr "La partita non esiste"
+msgstr "Il gioco non esiste"
 
 #: .\BUS\views.py:236
 msgid "Invalid chat entry"
@@ -391,17 +406,19 @@ msgstr "Voce chat non valida"
 msgid "You are not a player in this game"
 msgstr "Non sei un giocatore in questa partita"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\BUS\views.py:424
 msgid ""
 "No rewind data. Rewind limit reached. Please play on to generate more rewind "
 "data"
 msgstr ""
 "Nessun dato di riavvolgimento. Limite di riavvolgimento raggiunto. Continua "
-"a giocare per generare più dati"
+"a giocare per generare più dati di riavvolgimento"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\BUS\views.py:521
 msgid "This player is not eligible for kickout."
-msgstr ""
+msgstr "Questo giocatore non è idoneo all'espulsione."
 
 #, python-format
 #~ msgid "Win %%"

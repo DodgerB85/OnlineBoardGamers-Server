@@ -1,3 +1,5 @@
+# NOTE (Italian): entries marked "manually translated" were confirmed by hand.
+# Do not overwrite them with AI-generated translations.
 # Italian translation for OnlineBoardGamers.
 # Copyright (C) 2026 OnlineBoardGamers
 # This file is distributed under the same license as the project.
@@ -21,13 +23,15 @@ msgstr ""
 msgid "Please Select an Expert Option"
 msgstr "Seleziona un'opzione esperto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\FCM\common.py:275
 msgid "Error: You cannot add yourself"
-msgstr "Errore: non puoi aggiungere te stesso"
+msgstr "Errore: non puoi aggiungerti"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\FCM\common.py:417
 msgid "Your Practice game has been started"
-msgstr "Il tuo gioco di allenamento è iniziato"
+msgstr "La tua partita di allenamento è stata avviata"
 
 #: .\FCM\common.py:422
 msgid "Your AI game has been started"
@@ -212,9 +216,10 @@ msgstr ""
 "Come sempre, i dipendenti devono trovarsi effettivamente nella tua struttura "
 "per contare ai fini degli spareggi."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\FCM\templates\FCM\FCMchinaHelp.html:127
 msgid "Delivery Drivers"
-msgstr "Autisti di consegna"
+msgstr "Driver di consegna"
 
 #: .\FCM\templates\FCM\FCMchinaHelp.html:136
 msgid ""
@@ -451,11 +456,12 @@ msgstr ""
 msgid "Further Help"
 msgstr "Ulteriore aiuto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\FCM\templates\FCM\FCMchinaHelp.html:265
 #: .\FCM\templates\FCM\FCMhelp.html:111 .\FCM\templates\FCM\coffeeHelp.html:335
 #: .\FCM\templates\FCM\fanExpansionsHelp.html:303
 msgid "For any questions / comments / suggestions, please contact"
-msgstr "Per qualsiasi domanda / commento / suggerimento, contatta"
+msgstr "Per eventuali domande/commenti/suggerimenti, si prega di contattare"
 
 #: .\FCM\templates\FCM\FCMhelp.html:4 .\FCM\templates\FCM\FCMhelp.html:10
 msgid "Food Chain Magnate Help"
@@ -657,9 +663,10 @@ msgstr "Statistiche di Food Chain Magnate"
 msgid "Back to Main Stats"
 msgstr "Torna alle statistiche principali"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\FCM\templates\FCM\FCMstats.html:25
 msgid "Finished games"
-msgstr "Partite concluse"
+msgstr "Giochi terminati"
 
 #: .\FCM\templates\FCM\FCMstats.html:29
 msgid "Original MS games"
@@ -1983,10 +1990,11 @@ msgstr ""
 "limite dei giardini e il pool delle tessere seguono le regole del gioco base "
 "(il modulo New Map alza il limite dei giardini come al solito)."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\FCM\templates\FCM\showFCMgame.html:97
 #: .\FCM\templates\FCM\showFCMgameTutorial.html:49
 msgid "Please enable Javascript to continue."
-msgstr "Abilita Javascript per continuare."
+msgstr "Abilita JavaScript per continuare."
 
 #: .\FCM\templates\FCM\showFCMgame.html:100
 msgid "Food Chain Magnate is loading........"
@@ -2001,10 +2009,11 @@ msgstr "Tutorial FCM"
 msgid "The tutorial is loading........"
 msgstr "Il tutorial è in caricamento........"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\FCM\views.py:361 .\FCM\views.py:636 .\FCM\views.py:658 .\FCM\views.py:1801
 #: .\FCM\views.py:1868
 msgid "Game does not exist"
-msgstr "La partita non esiste"
+msgstr "Il gioco non esiste"
 
 #: .\FCM\views.py:664 .\FCM\views.py:1870
 msgid "You are not a player in this game"
@@ -2022,9 +2031,10 @@ msgstr ""
 msgid "Permissions missing. Please reload the page and check again"
 msgstr "Permessi mancanti. Ricarica la pagina e controlla di nuovo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\FCM\views.py:1653
 msgid "Permissions missing"
-msgstr "Permessi mancanti"
+msgstr "Autorizzazioni mancanti"
 
 #: .\FCM\views.py:1816
 msgid "Invalid chat entry"

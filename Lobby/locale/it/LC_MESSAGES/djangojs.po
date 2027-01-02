@@ -1,3 +1,6 @@
+# NOTE (Italian): entries marked "manually translated" were confirmed by hand
+# (source: siteUtils/djangojs - FCM & HC Confirmed ITA.po).
+# Do not overwrite them with AI-generated translations.
 # Italian translation for OnlineBoardGamers.
 # Copyright (C) 2026 OnlineBoardGamers
 # This file is distributed under the same license as the project.
@@ -17,15 +20,17 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:979
 msgid "2 - Order of Business"
-msgstr "2 - Ordine dei lavori"
+msgstr "2 - Ordine di lavoro"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:980
 msgid "3 - Working 9:00-5:00"
-msgstr "3 - Orari di lavoro 9:00-17:00"
+msgstr "3 - Orario di lavoro 9:00-17:00"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:985
@@ -36,25 +41,28 @@ msgstr "3 - Orari di lavoro 9:00-17:00"
 msgid "Game End"
 msgstr "Fine del gioco"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:986
 msgid "4 - Pizza Milestone"
-msgstr "4 - Pietra miliare della pizza"
+msgstr "4 - Traguardo della pizza"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:987
 msgid "7 - Coffee Selling Milestone"
-msgstr "7 - Traguardo nella vendita del caffè"
+msgstr "7 - Traguardo Vendita del caffè"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:994
 msgid "First to Hire 3"
 msgstr "Il primo ad assumere 3"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:994
 msgid "+ 2 Management Trainees"
-msgstr "+ 2 tirocinanti gestionali"
+msgstr "+ 2 Assistenti di Direzione"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:995
@@ -67,45 +75,52 @@ msgstr "Il primo a buttare via cibo/bevande"
 msgid "First waitress"
 msgstr "Prima cameriera"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1000
 msgid "First to train"
-msgstr "Il primo ad allenarsi"
+msgstr "Il primo a formare"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1000
 msgid "First to train someone"
-msgstr "Prima di addestrare qualcuno"
+msgstr "Primo a formare qualcuno"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1002
 msgid "First pizza produced"
 msgstr "Prima pizza prodotta"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1003
 msgid "First errand boy played"
-msgstr "Ha giocato il primo fattorino"
+msgstr "Primo garzone giocato"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1005
 msgid "First to pay $20 in salaries"
-msgstr "Il primo a pagare 20 dollari di stipendio"
+msgstr "Il primo a pagare 20 $ di stipendi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1006
 msgid "No salaries for marketeers; Eternal marketing"
-msgstr "Nessuno stipendio per gli operatori di marketing; Marketing eterno"
+msgstr "Nessuno stipendio per i pubblicitari; pubblicità eterne"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1007
 msgid "First burger marketed"
-msgstr "Primo hamburger commercializzato"
+msgstr "Primo hamburger pubblicizzato"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1009
 msgid "First drink marketed"
-msgstr "Prima bevanda commercializzata"
+msgstr "Prima bevanda pubblicizzata"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1011
@@ -117,40 +132,47 @@ msgstr "Prima radio"
 msgid "First radio campaign"
 msgstr "Prima campagna radiofonica"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1011
 msgid "Your radios market 2 goods per turn instead of 1"
-msgstr "Le tue radio commercializzano 2 beni per turno invece di 1"
+msgstr "Le tue radio pubblicizzano 2 articoli per turno invece di 1"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1012
 msgid "First marketeer"
-msgstr "Primo commerciante"
+msgstr "Primo pubblicitario"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1013
 msgid "Get a free kitchen trainee and an errand boy"
-msgstr "Ottieni un apprendista di cucina gratuito e un fattorino"
+msgstr "Ottieni un aiuto cuoco e un garzone"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1014
 msgid "First campaign manager"
-msgstr "Primo responsabile della campagna"
+msgstr "Primo Responsabile Comunicazione"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1014
 msgid "First campaign manager used"
-msgstr "Primo gestore della campagna utilizzato"
+msgstr "Primo Responsabile Comunicazione utilizzato"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1015
 msgid "First brand manager"
-msgstr "Primo direttore del marchio"
+msgstr "Primo Direttore Creativo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1015
 msgid "First brand manager used"
-msgstr "Primo brand manager utilizzato"
+msgstr "Primo Direttore Creativo utilizzato"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1017
@@ -169,32 +191,36 @@ msgstr ""
 "Qualsiasi dipendente può essere formato sul posto di lavoro, preservando il "
 "colore"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1020
 msgid "May pay salary with food/drink"
-msgstr "Può pagare lo stipendio con cibo/bevande"
+msgstr "Si può pagare lo stipendio con cibo/bevande"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1021
 msgid "First coke sold"
 msgstr "Venduta la prima coca cola"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1023
 msgid "First trainer used"
-msgstr "Primo trainer utilizzato"
+msgstr "Primo formatore utilizzato"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1023
 msgid "Get a free trainer; no longer need to fire employees if broke"
 msgstr ""
-"Ottieni un trainer gratuito; non è più necessario licenziare i dipendenti in"
-" caso di fallimento"
+"Ottieni un formatore gratuito; non è più necessario licenziare i dipendenti "
+"in caso di fallimento"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1024
 msgid "First discount manager"
-msgstr "Primo responsabile sconti"
+msgstr "Primo responsabile commerciale"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1025
@@ -206,46 +232,53 @@ msgstr "Prima casa"
 msgid "First new restaurant"
 msgstr "Primo nuovo ristorante"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1026
 msgid "Place a permanent mailbox in restaurant area"
-msgstr "Posiziona una casella di posta permanente nell'area del ristorante"
+msgstr "Posiziona una cassetta postale permanente nell'area del ristorante"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1004
 #: .\Private\Z_Deployment\FCMbigString.js:1028
 msgid "First cart operator"
-msgstr "Primo operatore del carrello"
+msgstr "Primo fattorino"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1029
 msgid "First rural marketeer used"
-msgstr "Primo commerciante rurale utilizzato"
+msgstr "Primo pubblicitario rurale utilizzato"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1030
 msgid "First coffee sold"
 msgstr "Primo caffè venduto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1031
 msgid "Someone sells your demand"
-msgstr "Qualcuno vende la tua richiesta"
+msgstr "Qualcuno vende a una tua richiesta"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1038
 msgid "New Business Developer"
-msgstr "Nuovo sviluppatore aziendale"
+msgstr "Responsabile sviluppo clienti"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1039
 msgid "Local Manager"
-msgstr "Direttore locale"
+msgstr "Direttore di ristorante"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1040
 msgid "Regional Manager"
-msgstr "Direttore Regionale"
+msgstr "Capo area"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1042
@@ -257,30 +290,34 @@ msgstr "2 slot"
 msgid "4 slots"
 msgstr "4 slot"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1045
 msgid "Senior Vice President"
-msgstr "Vicepresidente senior"
+msgstr "Vicepresidente"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1046
 msgid "10 slots"
 msgstr "10 slot"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1049
 msgid "Discount Manager"
-msgstr "Responsabile sconti"
+msgstr "Responsabile Commerciale"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1050
 msgid "Marketing Trainee"
-msgstr "Tirocinante in marketing"
+msgstr "Redattore pubblicitario"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1051
 msgid "Place mailbox or lower, max duration 3"
-msgstr "Posiziona casella di posta o inferiore, durata massima 3"
+msgstr "Posiziona cassetta postale o inferiore, durata massima 3"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1053
@@ -307,25 +344,26 @@ msgstr "Formatore"
 msgid "Train 1 person"
 msgstr "Formare 1 persona"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1059
 msgid "Coach"
-msgstr "Allenatore"
+msgstr "Motivatore"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1059
 #: .\Private\Z_Deployment\FCMbigString.js:14561
 #: .\Private\Z_Deployment\FCMbigString.js:21551
 #: .\Private\Z_Deployment\FCMbigString.js:23208
 msgid "2 training slots. May train the same person two steps"
-msgstr ""
-"2 slot di allenamento. Può addestrare la stessa persona a eseguire due "
-"passaggi"
+msgstr "2 slot di formazione. Può formare la stessa persona per due livelli"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1061
 msgid "Errand Boy"
-msgstr "Fattorino"
+msgstr "Garzone"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1061
@@ -342,15 +380,17 @@ msgstr "Camionista"
 msgid "Get 3 drinks from each source on route"
 msgstr "Ottieni 3 drink da ciascuna fonte lungo il percorso"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1064
 msgid "Zeppelin Pilot"
-msgstr "Pilota dello Zeppelin"
+msgstr "Pilota di dirigibili"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1066
 msgid "Kitchen Trainee"
-msgstr "Tirocinante in cucina"
+msgstr "Aiuto cuoco"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1066
@@ -382,15 +422,17 @@ msgstr "Produci 2 sushi"
 msgid "Produce 1 coffee"
 msgstr "Produci 1 caffè"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1081
 msgid "C-Movie Star"
-msgstr "Stella del cinema C"
+msgstr "Stella dei C-Movies"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1083
 msgid "Market to all houses with a garden. Max duration 3"
-msgstr "Mercato a tutte le case con giardino. Durata massima 3"
+msgstr "Campagna pubblicitaria a tutte le case con giardino. Durata massima 3"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1084
@@ -416,11 +458,12 @@ msgstr ""
 msgid "Hard Choices"
 msgstr "Scelte difficili"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:10622
 #: .\Private\Z_Deployment\FCMbigString.js:23596
 msgid "Mass Marketeers"
-msgstr "Marketer di massa"
+msgstr "Pubblicitari di massa"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:10626
@@ -428,11 +471,12 @@ msgstr "Marketer di massa"
 msgid "Gourmet Food Critics"
 msgstr "Critici gastronomici gourmet"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:10630
 #: .\Private\Z_Deployment\FCMbigString.js:23604
 msgid "Rural Marketeers"
-msgstr "Operatori di mercato rurali"
+msgstr "Pubblicitari rurali"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:10654
@@ -440,11 +484,12 @@ msgstr "Operatori di mercato rurali"
 msgid "Sushi"
 msgstr "Sushi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:10658
 #: .\Private\Z_Deployment\FCMbigString.js:23632
 msgid "Noodles"
-msgstr "Tagliatelle"
+msgstr "Noodle"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:10662
@@ -452,15 +497,17 @@ msgstr "Tagliatelle"
 msgid "Skip Module"
 msgstr "Salta modulo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:10971
 msgid "When the bank breaks, add $200 per player."
-msgstr "Quando la banca si rompe, aggiungi $ 200 per giocatore."
+msgstr "Quando la banca fallisce, aggiungi $ 200 per giocatore."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:10978
 msgid "Repeat marketing phase for each Mass Marketeer"
-msgstr "Ripetere la fase di marketing per ogni operatore del mercato di massa"
+msgstr "Ripeti la fase di marketing per ogni pubblicitario di massa"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:12314
@@ -478,10 +525,11 @@ msgstr "Nessuno spazio disponibile"
 msgid "No Active Gourmet Food Critics"
 msgstr "Nessun critico gastronomico attivo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:13319
 msgid "No Active Hawker Trucks"
-msgstr "Nessun camion Hawker attivo"
+msgstr "Nessun carretto del venditore ambulante attivo"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:1055
@@ -496,11 +544,12 @@ msgstr "Assumi 1 persona"
 msgid "2x: Hire 1 person or $5 less salary"
 msgstr "2x: assumi 1 persona o $ 5 di stipendio in meno"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:14861
 #: .\Private\Z_Deployment\FCMbigString.js:14864
 msgid "Fancy a <a href='/createFCMpage/%(gameID)s/'>rematch</a>?"
-msgstr "Hai voglia di una rivincita <a href='/createFCMpage/%(gameID)s/'>1?"
+msgstr "Hai voglia di una <a href='/createFCMpage/%(gameID)s/'>rivincita</a>?"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:14977
@@ -517,10 +566,11 @@ msgstr "Moduli selezionati"
 msgid "Available houses & gardens:"
 msgstr "Case e giardini disponibili:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:15607
 msgid "Collapse Milestones"
-msgstr "Comprimi le pietre miliari"
+msgstr "Comprimi i traguardi"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:15917
@@ -532,17 +582,19 @@ msgstr "Dipendenti:"
 msgid "No resources"
 msgstr "Nessuna risorsa"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:16403
 #: .\Private\Z_Deployment\FCMbigString.js:16448
 msgid "Marketers"
-msgstr "Operatori di marketing"
+msgstr "Pubblicitari"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:16512
 #: .\Private\Z_Deployment\FCMbigString.js:16577
 msgid "Prod"
-msgstr "prod"
+msgstr "Prod"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:16549
@@ -600,21 +652,24 @@ msgstr "Scegli normalmente"
 msgid "Latest possible"
 msgstr "L'ultimo possibile"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:18006
 msgid ""
 "You <b>do not have enough money currently</b> to pay your salary. Do you "
 "wish to autopay everyone if you have enough after the dinnertime phase?"
 msgstr ""
-"Al momento non hai abbastanza soldi per pagare il tuo stipendio. Desideri "
-"pagare automaticamente tutti se ne hai abbastanza dopo la fase dell'ora di "
-"cena?"
+"Al momento <b>non hai abbastanza soldi</b> per pagare gli stipendi. Desideri"
+" pagare automaticamente tutti se hai abbastanza soldi dopo la fase dell'ora "
+"di cena?"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:18011
 msgid ". The <b>First Trainer Used</b> MS allows you to keep everyone"
 msgstr ""
-". Il <b>Primo Allenatore Utilizzato</b> MS ti consente di trattenere tutti"
+". Il <b>Primo Formatore Utilizzato</b> MS ti consente di mantenere tutti i "
+"dipendenti"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:18018
@@ -666,12 +721,13 @@ msgid "Choose your restaurant direction, and then its location on the board"
 msgstr ""
 "Scegli la direzione del tuo ristorante e poi la sua posizione sul tabellone"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:18236
 #: .\Private\Z_Deployment\FCMbigString.js:18304
 #: .\Private\Z_Deployment\FCMbigString.js:18766
 msgid "Remember: you are using the <b>Original Milestones</b>"
-msgstr "Ricorda: stai utilizzando le <b>traguardi originali</b>"
+msgstr "Ricorda: stai utilizzando i <b>traguardi originali</b>"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:18253
@@ -735,79 +791,91 @@ msgstr "Conferma e termina il turno"
 msgid "After the first turn, you won't be asked to fire anyone"
 msgstr "Dopo il primo turno, non ti verrà chiesto di licenziare nessuno"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:18782
 msgid ""
 "At least one base employee is no longer available. Keep recruiting points "
 "for the training phase if you wish to train an employee directly"
 msgstr ""
-"Almeno un dipendente di base non è più disponibile. Continua ad accumulare "
-"punti per la fase di formazione se desideri formare direttamente un "
+"Almeno un dipendente di base non è più disponibile. Mantieni i punti per "
+"l'assunzione per la fase di formazione se desideri formare direttamente un "
 "dipendente"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:18831
 msgid "Your CEO has a new action - you have no recruiting points"
-msgstr "Il tuo CEO ha una nuova azione: non hai punti reclutamento"
+msgstr "Il tuo CEO ha una nuova azione - non hai punti di reclutamento"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:18900
 msgid "You can train 1 employee up to 3 levels"
 msgstr "Puoi formare 1 dipendente fino a 3 livelli"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:19111
 msgid "Trained:"
-msgstr "addestrato:"
+msgstr "Formato:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:19197
 #: .\Private\Z_Deployment\FCMbigString.js:21600
 msgid "No more Coffee Shops. Select a placed Coffee Shop to move it"
 msgstr ""
-"Niente più caffetterie. Seleziona un Coffee Shop posizionato per spostarlo"
+"Non ci sono più caffetterie. Seleziona una caffetteria posizionata per "
+"spostarla"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:19339
 msgid "Choose a mailbox campaign for your 'First New Restaurant' milestone"
 msgstr ""
-"Scegli una campagna per casella di posta per il tuo traguardo \"Primo nuovo "
-"ristorante\"."
+"Scegli una campagna tramite cassetta postale per il tuo traguardo \"Primo "
+"nuovo ristorante\"."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:19402
 msgid ""
 "Your Night Shift Manager allows your Marketing Trainee to market twice. Your"
 " trainee will be attached to the longer of the 2 campaigns"
 msgstr ""
-"Il tuo responsabile del turno di notte consente al tuo tirocinante di "
-"marketing di commercializzare due volte. Il tuo tirocinante sarà assegnato "
+"Il tuo Responsabile del turno di notte consente al tuo Redattore "
+"Pubblicitario di pubblicizzare due volte. Il tuo tirocinante sarà assegnato "
 "alla più lunga delle 2 campagne"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:19448
 msgid "Choose a mailbox campaign for the Campaign Manager Milestone"
 msgstr ""
-"Scegli una campagna casella di posta per il traguardo di Campaign Manager"
+"Scegli una campagna cassetta postale per il traguardo di Responsabile "
+"Comunicazione"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:20263
 msgid ""
 "Choose the tile and rotation you would like, and then add it to a completely"
 " free map edge"
 msgstr ""
-"Scegli il riquadro e la rotazione che desideri, quindi aggiungilo a un bordo"
-" della mappa completamente libero"
+"Scegli la tessera e la rotazione che desideri, quindi aggiungila a un bordo "
+"della mappa completamente libero"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:20274
 msgid "No more tiles"
-msgstr "Niente più piastrelle"
+msgstr "Niente più tessere"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:20390
 msgid "Select a Local or Regional Manager"
-msgstr "Seleziona un manager locale o regionale"
+msgstr "Seleziona un Direttore di ristorante o un Capo area"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:20430
@@ -819,11 +887,13 @@ msgstr "Niente più ristoranti"
 msgid "Move an existing restaurant or place a new one"
 msgstr "Sposta un ristorante esistente o inseriscine uno nuovo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:20444
 msgid "Create"
-msgstr "Creare"
+msgstr "Crea"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:20622
 #: .\Private\Z_Deployment\FCMbigString.js:21895
@@ -831,8 +901,8 @@ msgid ""
 "<p style='color:#f00'>You cannot pay for all of your employees - You must "
 "fire employees until you can pay for the remainder"
 msgstr ""
-"<p style='color:#f00'>Non puoi pagare per tutti i tuoi dipendenti: devi "
-"licenziare i dipendenti finché non puoi pagare il resto"
+"<p style='color:#f00'>Non puoi pagare tutti i tuoi dipendenti: devi "
+"licenziare dipendenti finché non riesci a pagare i rimanenti"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:20701
@@ -854,15 +924,17 @@ msgstr ""
 "Puoi conservare tutti gli elementi rimanenti o fare clic sugli elementi per "
 "buttarli via:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:21067
 msgid "<br/>Payday will be played in turn order"
-msgstr "<br/>Payday verrà giocato in ordine di turno"
+msgstr "<br/>Il Giorno di paga verrà giocato in ordine di turno"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:21227
 msgid "Produce"
-msgstr "Produrre"
+msgstr "Produzione"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:21269
@@ -898,10 +970,11 @@ msgstr ""
 "con raggio illimitato </b><BR/>Può esserci solo 1 bar per tessera e deve "
 "essere vicino a una strada"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:21594
 msgid "Skip Coffee Milestone"
-msgstr "Salta la tappa fondamentale del caffè"
+msgstr "Salta il traguardo del caffè"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:21669
@@ -916,15 +989,17 @@ msgstr "Nessuna mossa impostata"
 msgid "No Salary - Skip Payday"
 msgstr "Nessuno stipendio: salta il giorno di paga"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:21689
 msgid "Pay with: "
-msgstr "Paga con:"
+msgstr "Paga con: "
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:21708
 msgid "Pay salary with items then money"
-msgstr "Paga lo stipendio con oggetti e poi con denaro"
+msgstr "Paga lo stipendio con articoli e poi con denaro"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:20613
@@ -932,6 +1007,7 @@ msgstr "Paga lo stipendio con oggetti e poi con denaro"
 msgid "You need to pay: $%(salaryAmount)s"
 msgstr "Devi pagare: $%(salaryAmount)s"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:20620
 #: .\Private\Z_Deployment\FCMbigString.js:21893
@@ -943,8 +1019,8 @@ msgid ""
 msgstr ""
 "<p style='color:#f00'>Non puoi permetterti di pagare tutti i tuoi "
 "dipendenti! Tuttavia, il traguardo <i>Primo formatore utilizzato</i> ti "
-"consente di mantenere tutti</p>Se lo desideri, puoi<b>puoi</b> fare clic sui"
-" dipendenti per licenziarli comunque"
+"consente di mantenere tutti</p>Se lo desideri, <b>puoi</b> fare clic sui "
+"dipendenti per licenziarli comunque"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:21923
@@ -966,18 +1042,20 @@ msgstr "Reimposta il giorno di paga"
 msgid "You can store either Kimchi or other types of food/drink in a fridge"
 msgstr "Puoi conservare il Kimchi o altri tipi di cibi/bevande in frigorifero"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:20867
 #: .\Private\Z_Deployment\FCMbigString.js:22222
 msgid "Store other items"
-msgstr "Conserva altri oggetti"
+msgstr "Conserva altri articoli"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:22229
 msgid "Click items in the priority you would like them to be stored"
 msgstr ""
 "Fai clic sugli elementi con la priorità in cui desideri che vengano "
-"archiviati"
+"conservati"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:22475
@@ -1000,12 +1078,13 @@ msgstr "NE"
 msgid "SE"
 msgstr "SE"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:22479
 #: .\Private\Z_Deployment\FCMbigString.js:22759
 #: .\Private\Z_Deployment\FCMbigString.js:22783
 msgid "SW"
-msgstr "SW"
+msgstr "SO"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:22488
@@ -1019,10 +1098,11 @@ msgstr "%(playerName)s sceglie di giocare %(position)s"
 msgid "%(playerName)s has to play %(position)s"
 msgstr "%(playerName)s deve giocare %(position)s"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:22529
 msgid "%(playerName)s hires:"
-msgstr "%(playerName)s assunzioni:"
+msgstr "%(playerName)s assume:"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:22541
@@ -1060,13 +1140,14 @@ msgstr "verticalmente"
 msgid "horizontally"
 msgstr "orizzontalmente"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:22610
 msgid ""
 "%(player)s started marketing campaign #%(marketingCampaignNumber)s with "
 "%(employee)s, advertising:"
 msgstr ""
-"%(player)s ha iniziato la campagna di marketing n. "
+"%(player)s ha iniziato la campagna pubblicitaria n. "
 "%(marketingCampaignNumber)s con %(employee)s, pubblicizzando:"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
@@ -1143,11 +1224,12 @@ msgstr "La casa #%(houseNumber)s va a %(player)s per $%(saleAmount)s"
 msgid "item"
 msgstr "articolo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:22897
 #: .\Private\Z_Deployment\FCMbigString.js:22965
 msgid "The base price is doubled, because the house has a garden."
-msgstr "Il prezzo base è raddoppiato, perchè la casa ha il giardino."
+msgstr "Il prezzo base è raddoppiato, perché la casa ha il giardino."
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:22899
@@ -1155,10 +1237,12 @@ msgstr "Il prezzo base è raddoppiato, perchè la casa ha il giardino."
 msgid "The base price is doubled, because the house is adjacent to a park."
 msgstr "Il prezzo base è raddoppiato, perché la casa è adiacente ad un parco."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:22916
 msgid "The Fry Chef bonus was already added to the coffee sale."
-msgstr "Il bonus Fry Chef era già stato aggiunto alla vendita del caffè."
+msgstr ""
+"Il bonus Chef di Frittura era già stato aggiunto alla vendita del caffè."
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:22900
@@ -1193,26 +1277,29 @@ msgstr "Ora di cena"
 msgid "Total"
 msgstr "Totale"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:23239
 msgid "%(player)s fires:"
-msgstr "%(player)s fuochi:"
+msgstr "%(player)s licenzia:"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:23254
 msgid "%(player)s keeps:"
 msgstr "%(player)s mantiene:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:23288
 msgid "Game rewound to here by %(rewindingPlayer)s"
-msgstr "Il gioco è riavvolto fino a qui alle %(rewindingPlayer)s"
+msgstr "Il gioco è stato riavvolto fino a qui da %(rewindingPlayer)s"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:23295
 msgid "Game Over"
 msgstr "Game Over"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:23349
 msgid ""
@@ -1220,10 +1307,10 @@ msgid ""
 msgid_plural ""
 "earned $%(earnings)s for %(numberOfItems)s items on buildings %(buildings)s"
 msgstr[0] ""
-"guadagnato $%(earnings)s per %(numberOfItems)s oggetto sugli edifici "
+"guadagnato $%(earnings)s per %(numberOfItems)s articolo sugli edifici "
 "%(buildings)s"
 msgstr[1] ""
-"hai guadagnato $%(earnings)s per %(numberOfItems)s oggetti sugli edifici "
+"guadagnato $%(earnings)s per %(numberOfItems)s articoli sugli edifici "
 "%(buildings)s"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
@@ -1239,11 +1326,12 @@ msgid ""
 "%(player)s removes a coffee shop from co-ordinates (%(Xcoord)s, %(Ycoord)s)"
 msgstr "%(player)s rimuove un bar dalle coordinate (%(Xcoord)s, %(Ycoord)s)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:10610
 #: .\Private\Z_Deployment\FCMbigString.js:23584
 msgid "Ketchup Milestone"
-msgstr "Pietra miliare del ketchup"
+msgstr "Traguardo del ketchup"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:10618
@@ -1251,10 +1339,11 @@ msgstr "Pietra miliare del ketchup"
 msgid "Movie Stars"
 msgstr "Stelle del cinema"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:23771
 msgid "first"
-msgstr "Primo"
+msgstr "primo"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:23774
@@ -1314,12 +1403,13 @@ msgstr ""
 "Qualcosa è andato storto. Per favore ricarica la pagina. Se il problema "
 "persiste, contatta il webmaster"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:25099
 msgid "You cannot use this rewind as the first player in the working day"
 msgstr ""
-"Non puoi utilizzare questo riavvolgimento come primo giocatore nella "
-"giornata lavorativa"
+"Non puoi tornare indietro nel gioco come primo giocatore nella giornata "
+"lavorativa"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:25582
@@ -1364,6 +1454,7 @@ msgstr ""
 msgid "Alert Admins"
 msgstr "Avvisa gli amministratori"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:28759
 msgid ""
@@ -1371,16 +1462,17 @@ msgid ""
 "detail as possbile"
 msgstr ""
 "Si prega di inviare una segnalazione di bug se si riscontrano problemi, "
-"fornendo quanti più dettagli possibili"
+"fornendo quanti più dettagli possibile"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:28763
 msgid ""
 "Please note: In New MS you need to actually USE an employee to get their "
 "Milestone"
 msgstr ""
-"Nota: in New MS è necessario UTILIZZARE effettivamente un dipendente per "
-"ottenere il suo traguardo"
+"Nota: in New MS (nuovi traguardi) è necessario UTILIZZARE effettivamente un "
+"dipendente per ottenere il suo traguardo"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:28765
@@ -1391,6 +1483,7 @@ msgstr ""
 "Per favore leggi prima la pagina di aiuto sul caffè <a "
 "href='/FCM/coffeeHelp/' target='_blank'></a>."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\FCMbigString.js:28767
 msgid ""
@@ -1405,7 +1498,7 @@ msgstr ""
 "giocatori hanno bevuto caffè e quanto</li><li>Se ritieni che un percorso non"
 " sia stato considerato, potrebbe vendere la stessa quantità di caffè del "
 "percorso scelto?</li><li>Ricorda che qualsiasi parte del percorso del caffè "
-"che potrebbe avere più percorsi ciascuno vendendo la stessa quantità di "
+"che potrebbe avere più percorsi possibili vendendo la stessa quantità di "
 "caffè (anche se è allo stesso giocatore) verrà saltato</li></ul>"
 
 #: .\Private\Z_Deployment\FCMbigString-obfuscated.js:1
@@ -1447,9 +1540,10 @@ msgstr "4 - Ora di cena"
 msgid "5 - Payday"
 msgstr "5 - Giorno di paga"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:983
 msgid "6 - Marketing Campaigns"
-msgstr "6 - Campagne di marketing"
+msgstr "6 - Campagne pubblicitarie"
 
 #: .\Private\Z_Deployment\FCMbigString.js:984
 msgid "7 - Clean up"
@@ -1459,9 +1553,10 @@ msgstr "7 - Pulisci"
 msgid "Setup - Draft Modules"
 msgstr "Configurazione - Bozze di moduli"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:989
 msgid "Setup - Urban Planning"
-msgstr "Impostazione - Urbanistica"
+msgstr "Impostazione - Pianificazione Urbana"
 
 #: .\Private\Z_Deployment\FCMbigString.js:990
 #: .\Private\Z_Deployment\FCMbigString.js:15022
@@ -1472,18 +1567,21 @@ msgstr "Scegli Bonus CEO"
 msgid "First to Hire 3 people in 1 turn"
 msgstr "Il primo ad assumere 3 persone in 1 turno"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:995
 msgid "First to throw away"
-msgstr "Il primo da buttare"
+msgstr "Il primo a buttare articoli"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:995
 msgid "Get a freezer that stores 10 items (food/drink or kimchi)"
 msgstr ""
-"Prendi un congelatore che contenga 10 articoli (cibo/bevanda o kimchi)"
+"Ottieni un congelatore che contiene 10 articoli (cibo/bevanda o kimchi)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:996
 msgid "First waitress played"
-msgstr "La prima cameriera ha giocato"
+msgstr "Prima cameriera giocata"
 
 #: .\Private\Z_Deployment\FCMbigString.js:996
 msgid "Each Waitress +$2 ($5 total)"
@@ -1501,15 +1599,16 @@ msgstr "Può vedere le carte di riserva bancarie"
 msgid "First to have $100"
 msgstr "Il primo ad avere $ 100"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:998
 msgid "Your CEO counts as CFO (+50% cash earned). May not have a CFO"
 msgstr ""
-"Il tuo CEO conta come CFO (+50% in contanti guadagnato). Potrebbe non avere "
-"un CFO"
+"Il tuo CEO conta come CFO (guadagna +50% di incasso). Non puoi avere un CFO"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:999
 msgid "First to lower prices"
-msgstr "Primi ad abbassare i prezzi"
+msgstr "Il primo ad abbassare i prezzi"
 
 #: .\Private\Z_Deployment\FCMbigString.js:999
 msgid "First to lower price"
@@ -1528,34 +1627,40 @@ msgstr "Sconto di $ 15 sugli stipendi"
 msgid "First burger produced"
 msgstr "Primo hamburger prodotto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1001
 msgid "+1 Burger Cook"
-msgstr "+1 Cuoco di hamburger"
+msgstr "+1 Apprendista Grigliatore"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1002
 msgid "+1 Pizza Cook"
-msgstr "+1 Pizzaiolo"
+msgstr "+1 Apprendista Pizzaiolo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1003
 msgid "First errand boy"
-msgstr "Primo fattorino"
+msgstr "Primo garzone"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1003
 msgid "All buyers get + 1 drink from each source"
 msgstr "Tutti gli acquirenti ricevono + 1 bevanda da ciascuna fonte"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1004
 msgid "First cart operator played"
-msgstr "Il primo operatore del carrello ha giocato"
+msgstr "Primo fattorino giocato"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1004
 msgid "Buyers get range +1"
-msgstr "Gli acquirenti ottengono l'intervallo +1"
+msgstr "Gli acquirenti ottengono +1 di portata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1005
 #: .\Private\Z_Deployment\FCMbigString.js:1025
 msgid "May use multiple trainers on the same person"
-msgstr "Può utilizzare più trainer sulla stessa persona"
+msgstr "Può utilizzare più formatori sulla stessa persona"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1006
 msgid "First billboard"
@@ -1569,9 +1674,10 @@ msgstr "Posizionato il primo cartellone pubblicitario"
 msgid "+ $5 for every burger sold"
 msgstr "+ $5 per ogni hamburger venduto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1008
 msgid "First pizza marketed"
-msgstr "Prima pizza commercializzata"
+msgstr "Prima pizza pubblicizzata"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1008
 msgid "+ $5 for every pizza sold"
@@ -1603,13 +1709,15 @@ msgstr ""
 "Ottieni $ 5 per ogni bene commercializzato dai tuoi operatori di marketing. "
 "Distanza -2"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1013
 msgid "First marketing trainee"
-msgstr "Primo tirocinante in marketing"
+msgstr "Primo redattore pubblicitario"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1013
 msgid "First marketing trainee used"
-msgstr "Primo tirocinante di marketing utilizzato"
+msgstr "Primo redattore pubblicitario utilizzato"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1014
 msgid ""
@@ -1618,17 +1726,20 @@ msgstr ""
 "In questo turno puoi posizionare 1 tessera marketing con lo stesso tipo, "
 "durata e portata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1015
 msgid "This turn, may place 2 different goods on 1 plane"
-msgstr "In questo turno puoi posizionare 2 merci diverse su 1 piano"
+msgstr "In questo turno puoi posizionare 2 merci diverse su 1 aereo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1016
 msgid "First brand director"
-msgstr "Primo direttore del marchio"
+msgstr "Primo Direttore Marketing"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1016
 msgid "First brand director used"
-msgstr "Primo direttore del marchio utilizzato"
+msgstr "Primo Direttore Marketing utilizzato"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1016
 msgid "Your radio is permanent"
@@ -1657,22 +1768,25 @@ msgstr "Prima birra venduta"
 msgid "Get a freezer that stores 10 items"
 msgstr "Prendi un congelatore che contenga 10 articoli"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1022
 msgid "First recruiting girl"
-msgstr "Prima ragazza da reclutare"
+msgstr "Prima selezionatrice"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1022
 msgid "First recruiting girl used"
-msgstr "È stata utilizzata la prima ragazza reclutatrice"
+msgstr "È stata utilizzata la prima selezionatrice"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1022
 msgid "Get a free executive vice president; pay no salary for him"
-msgstr ""
-"Ottieni un vicepresidente esecutivo gratuito; non pagargli alcuno stipendio"
+msgstr "Ottieni un Presidente gratuito; non pagargli alcuno stipendio"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1023
 msgid "First trainer"
-msgstr "Primo allenatore"
+msgstr "Primo formatore"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1024
 msgid "First discount manager used"
@@ -1698,17 +1812,21 @@ msgstr "Prima cameriera utilizzata"
 msgid "Your salaries are $3 each"
 msgstr "I tuoi stipendi sono $ 3 ciascuno"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1028
 msgid "First cart operator used"
-msgstr "Primo operatore del carrello utilizzato"
+msgstr "Primo fattorino utilizzato"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1028
 msgid "Double the amount of drinks hauled by cart/truck/zeppelin"
-msgstr "Raddoppia la quantità di bevande trasportate su carro/camion/zeppelin"
+msgstr ""
+"Raddoppia la quantità di bevande trasportate su carretto/camion/dirigibile"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1029
 msgid "First rural marketeer"
-msgstr "Primo commerciante rurale"
+msgstr "Primo pubblicitario rurale"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1029
 msgid "Place highway offramp"
@@ -1774,37 +1892,43 @@ msgstr "CFO"
 msgid "Add +50% to cash earned this round"
 msgstr "Aggiungi +50% al denaro guadagnato in questo round"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1042
 msgid "Management Trainee"
-msgstr "Tirocinante gestionale"
+msgstr "Assistente di Direzione"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1043
 msgid "Junior Vice President"
-msgstr "Vicepresidente junior"
+msgstr "Direttore Operativo"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1043
 msgid "3 slots"
 msgstr "3 slot"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1044
 msgid "Vice President"
-msgstr "vicepresidente"
+msgstr "Direttore Generale"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1045
 msgid "5 slots"
 msgstr "5 slot"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1046
 msgid "Executive Vice President"
-msgstr "Vicepresidente esecutivo"
+msgstr "Presidente"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1047
 msgid "Pricing Manager"
-msgstr "Responsabile dei prezzi"
+msgstr "Responsabile amministrativo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1048
 msgid "Luxuries Manager"
-msgstr "Responsabile dei beni di lusso"
+msgstr "Responsabile rist. di lusso"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1048
 msgid "Price +$10"
@@ -1818,29 +1942,34 @@ msgstr "Prezzo -$3"
 msgid "Place billboard, max duration 2"
 msgstr "Posiziona cartellone, durata massima 2"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1051
 msgid "Campaign Manager"
-msgstr "Responsabile della campagna"
+msgstr "Responsabile Comunicazione"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1052
 msgid "Brand Manager"
-msgstr "Responsabile del marchio"
+msgstr "Direttore Creativo"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1052
 msgid "Place airplane or lower, max duration 4"
 msgstr "Posiziona aereo o inferiore, durata massima 4"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1053
 msgid "Brand Director"
-msgstr "Direttore del marchio"
+msgstr "Direttore Marketing"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1055
 msgid "Recruiting Girl"
-msgstr "Ragazza di reclutamento"
+msgstr "Selezionatrice"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1056
 msgid "Recruiting Manager"
-msgstr "Responsabile del reclutamento"
+msgstr "Responsabile del personale"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1057
 msgid "HR Director"
@@ -1850,14 +1979,16 @@ msgstr "Direttore delle risorse umane"
 msgid "Guru"
 msgstr "Guru"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1060
 msgid "3 training slots. May train the same person up to three steps"
 msgstr ""
-"3 slot di allenamento. Può addestrare la stessa persona fino a tre passi"
+"3 slot di formazione. Può formare la stessa persona fino a tre livelli"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1062
 msgid "Cart Operator"
-msgstr "Operatore del carrello"
+msgstr "Fattorino"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1062
 msgid "Get 2 drinks from each source on route"
@@ -1867,25 +1998,28 @@ msgstr "Ottieni 2 drink da ciascuna fonte lungo il percorso"
 msgid "Get 2 drinks from each source on route, ignore roads"
 msgstr "Ottieni 2 drink da ciascuna fonte lungo il percorso, ignora le strade"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1067
 msgid "Burger Cook"
-msgstr "Cuoco di hamburger"
+msgstr "Apprendista Grigliatore"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1067
 msgid "Produce 3 burgers"
 msgstr "Produci 3 hamburger"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1068
 msgid "Burger Chef"
-msgstr "Chef di hamburger"
+msgstr "Grigliatore"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1068
 msgid "Produce 8 burgers"
 msgstr "Produci 8 hamburger"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1069
 msgid "Pizza Cook"
-msgstr "Pizzaiolo"
+msgstr "Apprendista Pizzaiolo"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1070
 msgid "Pizza Chef"
@@ -1909,33 +2043,39 @@ msgstr "Maestro del Kimchi"
 msgid "Produce 1 kimchi at end of cleanup phase"
 msgstr "Produci 1 kimchi alla fine della fase di pulizia"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1073
 msgid "Noodle Cook"
-msgstr "Cuoco della tagliatella"
+msgstr "Apprendista cuoco di noodle"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1073
 msgid "Produce 6 noodles"
-msgstr "Produci 6 tagliatelle"
+msgstr "Produci 6 noodle"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1074
 msgid "Noodle Chef"
-msgstr "Cuoco di tagliatelle"
+msgstr "Cuoco di noodle"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1074
 msgid "Produce 16 noodles"
-msgstr "Produci 16 tagliatelle"
+msgstr "Produci 16 noodle"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1076
 msgid "Sushi Chef"
-msgstr "Chef di sushi"
+msgstr "Cuoco di sushi"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1076
 msgid "Produce 5 sushi"
 msgstr "Produci 5 sushi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1077
 msgid "Barista Trainee"
-msgstr "Tirocinante Barista"
+msgstr "Apprendista Barista"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1078
 msgid "Barista"
@@ -1945,17 +2085,19 @@ msgstr "Barista"
 msgid "Produce 2 coffee"
 msgstr "Produci 2 caffè"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1079
 msgid "Lead Barista"
-msgstr "Barista capofila"
+msgstr "Barista capo"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1079
 msgid "Produce 5 coffee"
 msgstr "Produci 5 caffè"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1080
 msgid "B-Movie Star"
-msgstr "Stella del cinema di serie B"
+msgstr "Stella dei B-Movie"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1080
 msgid "Win all ties; first choice in turn order"
@@ -1985,9 +2127,10 @@ msgstr "Critico gastronomico gourmet"
 msgid "Lobbyist"
 msgstr "Lobbista"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1085
 msgid "Mass Marketeer"
-msgstr "Marketer di massa"
+msgstr "Pubblicitario di massa"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1085
 msgid ""
@@ -1997,21 +2140,24 @@ msgstr ""
 "Gioca una fase di marketing extra in questo turno. Non rimuovere un "
 "segnalino durata extra"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1087
 msgid "Rural Marketeer"
-msgstr "Venditore rurale"
+msgstr "Pubblicitario rurale"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1087
 msgid "Place a giant billboard next to the rural area tile"
 msgstr "Posiziona un cartellone gigante accanto alla tessera dell'area rurale"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1090
 msgid "Dumpling Cook"
-msgstr "Cuoco di gnocchi"
+msgstr "Apprendista cuoco di gnocchi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1090
 msgid "Produce 3 dumplings"
-msgstr "Produrre 3 gnocchi"
+msgstr "Produci 3 gnocchi"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1091
 msgid "Dumpling Chef"
@@ -2021,13 +2167,15 @@ msgstr "Cuoco di gnocchi"
 msgid "Produce 8 dumplings"
 msgstr "Produci 8 gnocchi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1092
 msgid "Hawker Marketeer"
-msgstr "Venditore ambulante"
+msgstr "Pubblicitario ambulante"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:1092
 msgid "Place a hawker marketing campaign"
-msgstr "Lancia una campagna di marketing per venditori ambulanti"
+msgstr "Lancia una campagna pubblicitaria per venditori ambulanti"
 
 #: .\Private\Z_Deployment\FCMbigString.js:1093
 msgid "Delivery Driver"
@@ -2067,9 +2215,10 @@ msgstr "Caffè"
 msgid "Kimchi"
 msgstr "Kimchi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:10924
 msgid "Drafted Modules:"
-msgstr "Moduli redatti:"
+msgstr "Moduli estratti:"
 
 #: .\Private\Z_Deployment\FCMbigString.js:10936
 msgid "Available Modules:"
@@ -2079,23 +2228,25 @@ msgstr "Moduli disponibili:"
 msgid "Selected Module:"
 msgstr "Modulo selezionato:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:10969
 msgid "First to train / First to market good disappear after 2 turns"
 msgstr ""
-"Il primo ad allenarsi/Il primo a commercializzare la merce scompare dopo 2 "
-"turni"
+"Primo a formare / Primo a pubblicizzare un bene scompaiono dopo 2 turni"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:10969
 msgid "First to hire 3 disappears after 3 turns"
-msgstr "Il primo ad assumerne 3 scompare dopo 3 turni"
+msgstr "Il primo ad assumere 3 scompare dopo 3 turni"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:10970
 msgid ""
 "Milestone: The first time someone else sells<BR /> your demand, gain a "
 "permanent -1 to distance"
 msgstr ""
-"Traguardo: la prima volta che qualcun altro vende la tua richiesta, ottieni "
-"un -1 permanente alla distanza"
+"Traguardo: la prima volta che qualcun altro vende<BR /> la tua richiesta, "
+"ottieni un -1 permanente alla distanza"
 
 #: .\Private\Z_Deployment\FCMbigString.js:10971
 msgid ""
@@ -2110,21 +2261,23 @@ msgstr ""
 msgid "Houses prioritise a restaurant with their demands + kimchi"
 msgstr "Le case danno priorità al ristorante con le loro richieste + kimchi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:10973
 msgid ""
 "Noodles count as any demand item, but only if no one else can supply it"
 msgstr ""
-"Le tagliatelle contano come qualsiasi articolo richiesto, ma solo se nessun "
-"altro può fornirlo"
+"I noodle contano come qualsiasi articolo richiesto, ma solo se nessun altro "
+"può fornirlo"
 
 #: .\Private\Z_Deployment\FCMbigString.js:10974
 msgid "Houses with gardens will try to replace all demand with Sushi"
 msgstr ""
 "Le case con giardino cercheranno di sostituire tutta la domanda con il Sushi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:10975
 msgid "Sell coffee along the route travelled by a house"
-msgstr "Vendi caffè lungo il percorso percorso da una casa"
+msgstr "Vendi caffè lungo il percorso fatto da una casa"
 
 #: .\Private\Z_Deployment\FCMbigString.js:10976
 msgid "Add new roads and parks to the map"
@@ -2146,21 +2299,23 @@ msgstr "Mercati a tutte le case con giardino"
 msgid "Decide turn order and break ties"
 msgstr "Decidi l'ordine di turno e risolvi i pareggi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:10982
 msgid ""
 "Must be put in a management slot<BR /> All unsalaried employees work twice "
 "during 9-5"
 msgstr ""
-"Deve essere inserito in uno slot di gestione<BR /> Tutti i dipendenti non "
-"salariati lavorano due volte durante le ore 9-5"
+"Deve essere inserito in uno slot dei dirigenti<BR /> Tutti i dipendenti non "
+"salariati lavorano due volte durante le ore 9-17"
 
 #: .\Private\Z_Deployment\FCMbigString.js:11260
 msgid "Duration (turns):"
 msgstr "Durata (turni):"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:11353
 msgid "Set Hawker Route"
-msgstr "Imposta il percorso Hawker"
+msgstr "Imposta il percorso del venditore ambulante"
 
 #: .\Private\Z_Deployment\FCMbigString.js:11481
 msgid "No More Roads"
@@ -2182,21 +2337,25 @@ msgstr "Niente più giardini"
 msgid "Choose a house to add a garden"
 msgstr "Scegli una casa a cui aggiungere un giardino"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:13318
 msgid "Hawker Trucks (Click to view route)"
-msgstr "Hawker Trucks (clicca per visualizzare il percorso)"
+msgstr ""
+"Carretti del venditore ambulante (clicca per visualizzare il percorso)"
 
 #: .\Private\Z_Deployment\FCMbigString.js:14544
 msgid "Reserve cards:"
 msgstr "Carte di riserva:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:14557
 msgid "CEO action:"
-msgstr "Azione dell'amministratore delegato:"
+msgstr "Azione del CEO:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:14588
 msgid "Marketeers:"
-msgstr "Operatori di marketing:"
+msgstr "Pubblicitari:"
 
 #: .\Private\Z_Deployment\FCMbigString.js:14625
 msgid "On the beach:"
@@ -2206,12 +2365,13 @@ msgstr "In spiaggia:"
 msgid "At work:"
 msgstr "Al lavoro:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:14640
 #: .\Private\Z_Deployment\FCMbigString.js:15373
 #: .\Private\Z_Deployment\FCMbigString.js:15569
 #: .\Private\Z_Deployment\FCMbigString.js:18568
 msgid "Close"
-msgstr "Vicino"
+msgstr "Chiudi"
 
 #: .\Private\Z_Deployment\FCMbigString.js:14857
 #: .\Private\Z_Deployment\HCbigString.js:12045
@@ -2223,9 +2383,10 @@ msgstr "Il vincitore è:"
 msgid "CONGRATULATIONS!"
 msgstr "CONGRATULAZIONI!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:14888
 msgid "Drive in"
-msgstr "Guida dentro"
+msgstr "Drive-in"
 
 #: .\Private\Z_Deployment\FCMbigString.js:14971
 msgid "Choose Modules"
@@ -2247,18 +2408,20 @@ msgstr "Orario di lavoro dalle 9:00 alle 17:00"
 msgid "Dinnertime"
 msgstr "Ora di cena"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:15015
 msgid "PIzza Milestone"
-msgstr "Pietra miliare della pizza"
+msgstr "Traguardo della pizza"
 
 #: .\Private\Z_Deployment\FCMbigString.js:15028
 msgid "Payday"
 msgstr "Giorno di paga"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:15033
 #: .\Private\Z_Deployment\FCMbigString.js:23118
 msgid "Marketing Campaigns"
-msgstr "Campagne di marketing"
+msgstr "Campagne pubblicitarie"
 
 #: .\Private\Z_Deployment\FCMbigString.js:15038
 msgid "Clean up"
@@ -2274,21 +2437,24 @@ msgstr "Caffè MS"
 msgid "Your bug report has been submitted"
 msgstr "La tua segnalazione di bug è stata inviata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:15379
 msgid "Reserve"
-msgstr "Prenotare"
+msgstr "Riserva"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:15404
 msgid "Available marketing campaigns"
-msgstr "Campagne di marketing disponibili"
+msgstr "Campagne pubblicitarie disponibili"
 
 #: .\Private\Z_Deployment\FCMbigString.js:15419
 msgid "Available freeways"
 msgstr "Autostrade disponibili"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:15430
 msgid " (but the Milestone is no longer available)"
-msgstr "(ma il Milestone non è più disponibile)"
+msgstr " (ma il Traguardo non è più disponibile)"
 
 #: .\Private\Z_Deployment\FCMbigString.js:15467
 msgid "Available Parks:"
@@ -2312,34 +2478,41 @@ msgstr "Traguardi attuali:"
 msgid "Taken Milestones:"
 msgstr "Traguardi raggiunti:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:15759
 msgid "Expand Milestones"
-msgstr "Espandi i traguardi"
+msgstr "Espandi lista traguardi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:15919
 msgid "Expand Employees"
-msgstr "Espandi Dipendenti"
+msgstr "Espandi lista Dipendenti"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:15920
 msgid "Collapse Employees"
-msgstr "Crollo Dipendenti"
+msgstr "Comprimi lista Dipendenti"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:16213
 msgid "Total demand on board:"
-msgstr "Domanda totale a bordo:"
+msgstr "Domanda totale sul tabellone:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:16217
 msgid "No demand on board"
-msgstr "Nessuna richiesta a bordo"
+msgstr "Nessuna richiesta sul tabellone"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:16391
 #: .\Private\Z_Deployment\FCMbigString.js:16394
 msgid "Stock"
-msgstr "Azione"
+msgstr "Mazzo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:16448
 msgid "No Marketers"
-msgstr "Nessun operatore di marketing"
+msgstr "Nessun pubblicitario"
 
 #: .\Private\Z_Deployment\FCMbigString.js:16786
 #: .\Private\Z_Deployment\FCMbigString.js:21079
@@ -2354,17 +2527,21 @@ msgstr "Salta il posizionamento in autostrada"
 msgid "Skip Night Shift Manager"
 msgstr "Salta il responsabile del turno notturno"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:16814
 msgid "Place Gourmet Guide"
-msgstr "Luogo Guida Gourmet"
+msgstr "Posiziona Guida Gourmet"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:16818
 msgid "Set Route to Add Hawker Truck"
-msgstr "Imposta il percorso per aggiungere il camion Hawker"
+msgstr ""
+"Imposta il percorso per aggiungere il Carretto del Venditore ambulante"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:16822
 msgid "Skip Second Campaign Manager"
-msgstr "Salta il secondo gestore della campagna"
+msgstr "Salta il secondo Responsabile Comunicazione"
 
 #: .\Private\Z_Deployment\FCMbigString.js:16833
 msgid "Skip the New Restaurant Milestone Bonus"
@@ -2374,10 +2551,11 @@ msgstr "Salta il bonus traguardo del nuovo ristorante"
 msgid "Skip Creating Restaurants"
 msgstr "Salta la creazione di ristoranti"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:16940
 msgid "You have not used all your training points. Continue anyway?"
 msgstr ""
-"Non hai utilizzato tutti i tuoi punti allenamento. Continuare comunque?"
+"Non hai utilizzato tutti i tuoi punti formazione. Continuare comunque?"
 
 #: .\Private\Z_Deployment\FCMbigString.js:16940
 msgid "No, continue training"
@@ -2408,9 +2586,10 @@ msgid "<b>Expert Options</b>: If unsure leave on \"Choose Normally\""
 msgstr ""
 "<b>Opzioni esperto</b>: se non sei sicuro, lascia su \"Scegli normalmente\""
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:18010
 msgid "Pay all salary if possible"
-msgstr "Se possibile, paga tutto lo stipendio"
+msgstr "Se possibile, paga tutti gli stipendi"
 
 #: .\Private\Z_Deployment\FCMbigString.js:18028
 msgid ""
@@ -2420,9 +2599,10 @@ msgstr ""
 "Hai un <b>Frigo</b>. Desideri conservare tutto automaticamente se hai meno "
 "di 10 articoli?"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:18032
 msgid "Keep all items if less than 10"
-msgstr "Conserva tutti gli elementi se inferiori a 10"
+msgstr "Conserva tutti gli articoli se meno di 10"
 
 #: .\Private\Z_Deployment\FCMbigString.js:18077
 msgid "Yes"
@@ -2456,9 +2636,10 @@ msgstr "Moduli totali: 6 per 2p, 6 per 3p, 4 per 4p, 5 per 5p, 6 per 6p"
 msgid "Add Module to Game and End Turn"
 msgstr "Aggiungi modulo al gioco e termina il turno"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:18203
 msgid "Skip Module and End Turn"
-msgstr "Salta modulo e fine turno"
+msgstr "Salta modulo e termina il turno"
 
 #: .\Private\Z_Deployment\FCMbigString.js:18226
 msgid ""
@@ -2484,13 +2665,14 @@ msgstr ""
 "Per vedere i dipendenti e la struttura attuale di qualsiasi giocatore, fai "
 "clic sul loro nome nella barra nera nella parte superiore dello schermo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:18226
 msgid ""
 "To see the remaining employees, milestones, and other items, click "
 "\"Reserve\" in the menu at the top"
 msgstr ""
 "Per vedere i dipendenti rimanenti, i traguardi e altri elementi, fai clic su"
-" \"Prenota\" nel menu in alto"
+" \"Riserva\" nel menu in alto"
 
 #: .\Private\Z_Deployment\FCMbigString.js:18226
 msgid ""
@@ -2500,21 +2682,23 @@ msgstr ""
 "Avrai sempre la possibilità di reimpostare la fase corrente/l'intera "
 "giornata lavorativa prima di terminare il tuo turno"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:18229
 msgid ""
 "Welcome to this practice game<BR/>If you wish to rewind your game, use the "
 "button in the top left<BR/>Each rewind will move the game back by one step"
 msgstr ""
-"Benvenuto in questo gioco di pratica<BR/>Se desideri riavvolgere il gioco, "
-"usa il pulsante in alto a sinistra<BR/>Ogni riavvolgimento sposterà il gioco"
-" indietro di un passo"
+"Benvenuto in questo esercizio di gioco<BR/>Se desideri riavvolgere il gioco,"
+" usa il pulsante in alto a sinistra<BR/>Ogni riavvolgimento sposterà il "
+"gioco indietro di un passo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:18231
 msgid ""
 "Lower expectations! This is AI v 0.1 - It has some vague intelligence.<br/> "
 "Contact me if you're interested in helping develop an AI"
 msgstr ""
-"Aspettative inferiori! Questa è l'IA v 0.1 - Ha un'intelligenza vaga.<br/> "
+"Riduci le aspettative! Questa è l'IA v 0.1 - Ha un'intelligenza vaga.<br/> "
 "Contattami se sei interessato ad aiutare a sviluppare un'IA"
 
 #: .\Private\Z_Deployment\FCMbigString.js:18235
@@ -2523,10 +2707,11 @@ msgstr ""
 msgid "Remember: you are using the <b>New Milestones</b>"
 msgstr "Ricorda: stai utilizzando i <b>Nuovi traguardi</b>"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:18253
 #: .\Private\Z_Deployment\FCMbigString.js:18459
 msgid "Alert Tournament Admin"
-msgstr "Avviso amministratore del torneo"
+msgstr "Avvisa l'amministratore del torneo"
 
 #: .\Private\Z_Deployment\FCMbigString.js:18253
 #: .\Private\Z_Deployment\FCMbigString.js:18459
@@ -2566,17 +2751,20 @@ msgstr ""
 "Scegli i tuoi dipendenti da mandare al lavoro: seleziona uno slot o scegli "
 "un dipendente direttamente dalla spiaggia"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:18471
 msgid "Auto-fill Structure"
-msgstr "Struttura di riempimento automatico"
+msgstr "Riempimento automatico della struttura"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:18565
 msgid "Return to the beach"
-msgstr "Ritorno alla spiaggia"
+msgstr "Torna sulla spiaggia"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:18670
 msgid "Choose your position in turn order:"
-msgstr "Scegli la tua posizione in ordine di turno:"
+msgstr "Scegli la tua posizione per l'ordine di turno:"
 
 #: .\Private\Z_Deployment\FCMbigString.js:18743
 #: .\Private\Z_Deployment\FCMbigString.js:20668
@@ -2608,11 +2796,12 @@ msgstr ""
 msgid "You can recruit new employees"
 msgstr "Puoi assumere nuovi dipendenti"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:18769
 msgid "Your Night Shift Manager allows each recruiting girl to work twice"
 msgstr ""
-"Il tuo responsabile del turno di notte consente a ciascuna ragazza "
-"reclutante di lavorare due volte"
+"Il tuo Responsabile del turno di notte consente a ciascuna selezionatrice di"
+" lavorare due volte"
 
 #: .\Private\Z_Deployment\FCMbigString.js:18793
 msgid "%(recruitingAmountLeft)s remaining point"
@@ -2632,29 +2821,33 @@ msgstr[1] ""
 "(%(discountPoints)s punti possono essere utilizzati per ridurre gli stipendi"
 " di $%(discountAmount)s)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:18883
 msgid "Your Night Shift Manager allows each trainer to work twice"
 msgstr ""
-"Il tuo responsabile del turno di notte consente a ciascun formatore di "
+"Il tuo Responsabile del turno di notte consente a ciascun formatore di "
 "lavorare due volte"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:18888
 msgid "You can train %(trainingAmountLeft)s employee"
 msgid_plural "You can train up to  %(trainingAmountLeft)s slots"
-msgstr[0] "Puoi formare %(trainingAmountLeft)s dipendenti"
-msgstr[1] "Puoi allenare fino a %(trainingAmountLeft)s slot"
+msgstr[0] "Puoi formare %(trainingAmountLeft)s dipendente"
+msgstr[1] "Puoi formare fino a %(trainingAmountLeft)s dipendenti"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:18897
 msgid "You can train %(train2amount)s employee up to 2 levels. "
 msgid_plural "You can train up to %(train2amount)s employees up to 2 level. "
-msgstr[0] "Puoi formare %(train2amount)s dipendente fino a 2 livelli."
-msgstr[1] "Puoi formare fino a %(train2amount)s dipendenti fino al 2 livello."
+msgstr[0] "Puoi formare %(train2amount)s dipendente fino a 2 livelli. "
+msgstr[1] "Puoi formare fino a %(train2amount)s dipendenti fino a 2 livelli. "
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:18906
 msgid "You have %(recruitingAmountLeft)s recruiting point remaining"
 msgid_plural "You have %(recruitingAmountLeft)s recruiting points remaining"
-msgstr[0] "Ti restano %(recruitingAmountLeft)s punti di reclutamento"
-msgstr[1] "Ti restano %(recruitingAmountLeft)s punti reclutamento"
+msgstr[0] "Ti resta %(recruitingAmountLeft)s punto di reclutamento"
+msgstr[1] "Ti restano %(recruitingAmountLeft)s punti di reclutamento"
 
 #: .\Private\Z_Deployment\FCMbigString.js:18911
 msgid "Please choose an employee to train"
@@ -2667,13 +2860,15 @@ msgstr ""
 "Ogni dipendente può essere formato una sola volta, quindi basta selezionare "
 "la promozione finale"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:18939
 msgid "Train from hiring"
-msgstr "Treno dall'assunzione"
+msgstr "Forma direttamente dalla assunzione"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:18946
 msgid "You have training capacity available, but no one to train"
-msgstr "Hai capacità di formazione disponibile, ma nessuno da addestrare"
+msgstr "Hai capacità di formazione disponibile, ma nessuno da formare"
 
 #: .\Private\Z_Deployment\FCMbigString.js:18952
 msgid "You can train staff from your working employees (preserving colour):"
@@ -2697,23 +2892,25 @@ msgstr ""
 "La formazione di un barista ti consente di posizionare/spostare un bar con "
 "un raggio di 2 - Rimanente: %(baristaCoffeeShops)s"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:19143
 msgid ""
 "Training a Lead Barista from a Barista allows you to place/move a coffee "
 "shop with unlimited range - Remaining: %(leadBaristaCoffeeShopsFromB)s"
 msgstr ""
-"Formare un Lead Barista da un Barista ti consente di posizionare/spostare un"
+"Formare un Barista Capo da un Barista ti consente di posizionare/spostare un"
 " bar con raggio d'azione illimitato - Restante: "
 "%(leadBaristaCoffeeShopsFromB)s"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:19155
 msgid ""
 "Training a Lead Barista from a Trainee Barista allows you to <B>first "
 "place/move a coffee shop with range 2 (included above) and then another with"
 " unlimited range</b> - Remaining: %(leadBaristaCoffeeShopsFromTB)s"
 msgstr ""
-"Formare un Barista Capo da un Barista Apprendista ti permette di "
-"posizionare/spostare prima un bar con portata 2 (inclusa sopra) e poi un "
+"Formare un Barista Capo da un Apprendista Barista ti permette di "
+"<B>posizionare/spostare prima un bar con portata 2 (inclusa sopra) e poi un "
 "altro con portata illimitata</b> - Rimanente: "
 "%(leadBaristaCoffeeShopsFromTB)s"
 
@@ -2733,14 +2930,15 @@ msgstr ""
 "<b>Posiziona un bar con portata 2</b><BR/>Può esserci solo 1 bar per tessera"
 " e deve essere vicino a una strada"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:19275
 msgid "Select a marketeer to start a marketing campaign"
-msgstr ""
-"Seleziona un operatore di marketing per avviare una campagna di marketing"
+msgstr "Seleziona un pubblicitario per avviare una campagna pubblicitaria"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:19373
 msgid "There are no suitable marketing campaigns left"
-msgstr "Non sono rimaste campagne di marketing adeguate"
+msgstr "Non sono rimaste campagne pubblicitarie adeguate"
 
 #: .\Private\Z_Deployment\FCMbigString.js:19374
 msgid ""
@@ -2756,14 +2954,16 @@ msgstr ""
 msgid "Never mind"
 msgstr "Non importa"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:19399
 msgid "Choose a marketing campaign for the Night Shift Manager"
 msgstr ""
-"Scegli una campagna di marketing per il Responsabile del turno di notte"
+"Scegli una campagna pubblicitaria per il Responsabile del turno di notte"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:19401
 msgid "Choose a marketing campaign"
-msgstr "Scegli una campagna di marketing"
+msgstr "Scegli una campagna pubblicitaria"
 
 #: .\Private\Z_Deployment\FCMbigString.js:19690
 msgid ""
@@ -2779,35 +2979,40 @@ msgstr ""
 msgid "There are no more freeways left."
 msgstr "Non ci sono più autostrade."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:19789
 msgid "Select the Food / Drink producer"
-msgstr "Seleziona il produttore di alimenti/bevande"
+msgstr "Seleziona il produttore di cibo/bevande"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:19791
 msgid ""
 "Your Night Shift Manager allows each Errand Boy and Kitchen Trainee to work "
 "twice. They are displayed twice each below"
 msgstr ""
-"Il tuo responsabile del turno di notte consente a ciascun fattorino e "
-"tirocinante di cucina di lavorare due volte. Vengono visualizzati due volte "
-"ciascuno di seguito"
+"Il tuo Responsabile del turno di notte consente a ciascun Garzone e Aiuto "
+"cuoco di lavorare due volte. Vengono visualizzati due volte ciascuno di "
+"seguito"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:19792
 msgid ""
 "Your Night Shift Manager allows each Barista Trainee, Errand Boy and Kitchen"
 " Trainee to work twice. They are displayed twice each below"
 msgstr ""
-"Il tuo responsabile del turno di notte consente a ciascun tirocinante "
-"barista, fattorino e tirocinante di cucina di lavorare due volte. Vengono "
-"visualizzati due volte ciascuno di seguito"
+"Il tuo Responsabile del turno di notte consente a ciascun Apprendista "
+"Barista, Garzone e Aiuto cuoco di lavorare due volte. Vengono visualizzati "
+"due volte ciascuno di seguito"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:19877
 msgid "Select Drink to produce"
-msgstr "Seleziona Bevi per produrre"
+msgstr "Seleziona Bevanda da produrre"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:19878
 msgid "Select Food item to produce"
-msgstr "Seleziona l'alimento da produrre"
+msgstr "Seleziona Cibo da produrre"
 
 #: .\Private\Z_Deployment\FCMbigString.js:19953
 msgid "Stop and collect drinks"
@@ -2834,30 +3039,34 @@ msgstr "Purtroppo non ci sono più strade o parchi disponibili"
 msgid "Ok, Move to the next phase"
 msgstr "Ok, passa alla fase successiva"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:20262
 msgid ""
 "For the First Lobbyist Used milestone, you are allowed to add a new tile to "
 "the board"
 msgstr ""
-"Per la pietra miliare Primo lobbista utilizzato, puoi aggiungere una nuova "
+"Per il traguardo Primo lobbista utilizzato, puoi aggiungere una nuova "
 "tessera al tabellone"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:20441
 msgid "Move"
-msgstr "Mossa"
+msgstr "Sposta"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:20474
 msgid "Choose a restaurant to move"
-msgstr "Scegli un ristorante in cui spostarti"
+msgstr "Scegli un ristorante da spostare"
 
 #: .\Private\Z_Deployment\FCMbigString.js:20583
 msgid "You can fire any available employees"
 msgstr "Puoi licenziare tutti i dipendenti disponibili"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:20587
 #: .\Private\Z_Deployment\FCMbigString.js:21861
 msgid "Marketing employees you can't fire:"
-msgstr "Dipendenti del marketing che non puoi licenziare:"
+msgstr "Pubblicitari che non puoi licenziare:"
 
 #: .\Private\Z_Deployment\FCMbigString.js:20602
 #: .\Private\Z_Deployment\FCMbigString.js:21875
@@ -2884,6 +3093,7 @@ msgid_plural "You have to pay for %(employeesToPayFor)s employees."
 msgstr[0] "Devi pagare per %(employeesToPayFor)s dipendente."
 msgstr[1] "Devi pagare per %(employeesToPayFor)s dipendenti."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:20756
 #: .\Private\Z_Deployment\FCMbigString.js:22047
 msgid "Choose the item you want to use:"
@@ -2891,7 +3101,7 @@ msgid_plural ""
 "Choose the %(remainingEmployeesToPayFor)s items you want to use:"
 msgstr[0] "Scegli l'oggetto che desideri utilizzare:"
 msgstr[1] ""
-"Scegli gli articoli %(remainingEmployeesToPayFor)s che desideri utilizzare:"
+"Scegli i %(remainingEmployeesToPayFor)s articoli che desideri utilizzare:"
 
 #: .\Private\Z_Deployment\FCMbigString.js:20766
 #: .\Private\Z_Deployment\FCMbigString.js:22062
@@ -2912,6 +3122,7 @@ msgstr[1] ""
 msgid "Your items:"
 msgstr "I tuoi articoli:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:20880
 msgid "You may keep up to 10 items. Choose the item you want to throw away"
 msgid_plural ""
@@ -2920,8 +3131,8 @@ msgid_plural ""
 msgstr[0] ""
 "Puoi conservare fino a 10 articoli. Scegli l'oggetto che vuoi buttare"
 msgstr[1] ""
-"Puoi conservare fino a 10 articoli. Scegli gli oggetti %(remainingItems)s "
-"che vuoi buttare"
+"Puoi conservare fino a 10 articoli. Scegli i %(remainingItems)s oggetti che "
+"vuoi buttare"
 
 #: .\Private\Z_Deployment\FCMbigString.js:21047
 #: .\Private\Z_Deployment\FCMbigString.js:21097
@@ -2940,13 +3151,14 @@ msgstr ""
 "<br/>Il giorno di paga verrà saltato poiché non hai stipendio da pagare ed è"
 " il turno 1 o 2"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:21077
 msgid ""
 "You have <b>enough money</b> to keep all your employees. You can decide now "
 "to keep all of them in order to save time"
 msgstr ""
 "Hai <b>abbastanza soldi</b> per mantenere tutti i tuoi dipendenti. Puoi "
-"decidere ora di conservarli tutti per risparmiare tempo"
+"decidere ora di mantenerli tutti per risparmiare tempo"
 
 #: .\Private\Z_Deployment\FCMbigString.js:21081
 msgid "End Turn. Play Payday Phase"
@@ -2957,9 +3169,10 @@ msgid "End Turn. Auto-pay salaries and keep all employees"
 msgstr ""
 "Fine turno. Paga automaticamente gli stipendi e mantieni tutti i dipendenti"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:21121
 msgid "Recruit"
-msgstr "Reclutare"
+msgstr "Assunzioni"
 
 #: .\Private\Z_Deployment\FCMbigString.js:21144
 msgid "Used to reduce salary"
@@ -2969,17 +3182,20 @@ msgstr "Utilizzato per ridurre lo stipendio"
 msgid "can be used to reduce salary"
 msgstr "può essere utilizzato per ridurre lo stipendio"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:21159
 msgid "Train"
-msgstr "Treno"
+msgstr "Formazione"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:21189
 msgid "Market"
-msgstr "Mercato"
+msgstr "Marketing"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:21304
 msgid "Lobby"
-msgstr "Hall"
+msgstr "Lobby"
 
 #: .\Private\Z_Deployment\FCMbigString.js:21345
 msgid "New Restaurants"
@@ -3009,54 +3225,63 @@ msgstr "Paga tutti se abbastanza soldi"
 msgid "Keep everyone - Pay with items then with $$$"
 msgstr "Mantieni tutti: paga con gli articoli e poi con $$$"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:21675
 msgid "Keep everyone - Trainer MS"
-msgstr "Tenete tutti - Trainer MS"
+msgstr "Mantieni tutti - MS Formatore"
 
 #: .\Private\Z_Deployment\FCMbigString.js:21678
 msgid "Keep Everyone"
 msgstr "Tieni tutti"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:21679
 msgid "Keep everyone: "
-msgstr "Tieni tutti:"
+msgstr "Tieni tutti: "
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:21681
 msgid "Fire:"
-msgstr "Fuoco:"
+msgstr "Licenzia:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:21700
 #: .\Private\Z_Deployment\FCMbigString.js:21756
 msgid "Cancel Move"
-msgstr "Annulla spostamento"
+msgstr "Annulla la mossa"
 
 #: .\Private\Z_Deployment\FCMbigString.js:21702
 msgid "Pre-set Payday"
 msgstr "Giorno di paga preimpostato"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:21710
 msgid "Keep All (No Salary to pay)"
-msgstr "Mantieni tutto (nessuno stipendio da pagare)"
+msgstr "Mantieni tutti (nessuno stipendio da pagare)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:21712
 msgid "Keep All (Enough Money)"
-msgstr "Tieni tutto (abbastanza soldi)"
+msgstr "Mantieni tutti (abbastanza soldi)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:21714
 msgid "Keep All (First Trainer Used MS)"
-msgstr "Mantieni tutto (MS utilizzato dal primo trainer)"
+msgstr "Mantieni tutti (MS Primo Formatore Utilizzato)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:21716
 msgid "Keep All (If you earn Enough Money)"
-msgstr "Tieni tutto (se guadagni abbastanza soldi)"
+msgstr "Tieni tutti (se guadagni abbastanza soldi)"
 
 #: .\Private\Z_Deployment\FCMbigString.js:21740
 msgid "Keep all items if possible"
 msgstr "Conserva tutti gli oggetti, se possibile"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:21743
 msgid "Keep items in the folowing priority order: "
-msgstr "Mantieni gli elementi nel seguente ordine di priorità:"
+msgstr "Mantieni gli articoli nel seguente ordine di priorità: "
 
 #: .\Private\Z_Deployment\FCMbigString.js:21750
 msgid "Discard everything - keep nothing"
@@ -3107,13 +3332,15 @@ msgstr ""
 "Il tuo frigorifero può contenere fino a 10 articoli. Alcuni potrebbero "
 "essere venduti durante la fase della Cena."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:22233
 msgid "Highest Priority to store > "
-msgstr "Priorità massima per l'archiviazione >"
+msgstr "Priorità massima per la conservazione > "
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:22241
 msgid " < Lowest Priority to store"
-msgstr "< Priorità più bassa da memorizzare"
+msgstr " < Priorità più bassa per la conservazione"
 
 #: .\Private\Z_Deployment\FCMbigString.js:22280
 msgid "Cancel Pre-Cleanup"
@@ -3135,9 +3362,10 @@ msgstr ""
 "%(playerName)s sceglie il ristorante iniziale alle coordinate (%(Xcoord)s, "
 "%(Ycoord)s) rivolto verso %(direction)s"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:22484
 msgid "%(playerName)s chooses to delay their first restaurant"
-msgstr "%(playerName)s decide di posticipare il loro primo ristorante"
+msgstr "%(playerName)s decide di posticipare il primo ristorante"
 
 #: .\Private\Z_Deployment\FCMbigString.js:22486
 msgid "%(playerName)s chooses their reserve card"
@@ -3163,9 +3391,10 @@ msgstr "%(playerName)s invia al lavoro:"
 msgid "%(playerName)s sends no one to work"
 msgstr "%(playerName)s non manda nessuno a lavorare"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:22545
 msgid "%(playerName)s trains:"
-msgstr "%(playerName)s treni:"
+msgstr "%(playerName)s forma:"
 
 #: .\Private\Z_Deployment\FCMbigString.js:22551
 msgid "[From Hiring]"
@@ -3175,13 +3404,14 @@ msgstr "[Dall'assunzione]"
 msgid "[From Structure]"
 msgstr "[Dalla struttura]"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:22611
 msgid ""
 "%(player)s started marketing campaign #%(marketingCampaignNumber)s with "
 "%(employee)s, %(orientation)s at co-ordinates (%(Xcoord)s, %(Ycoord)s), "
 "advertising:"
 msgstr ""
-"%(player)s ha iniziato la campagna di marketing n. "
+"%(player)s ha iniziato la campagna pubblicitaria n. "
 "%(marketingCampaignNumber)s con %(employee)s, %(orientation)s alle "
 "coordinate (%(Xcoord)s, %(Ycoord)s), pubblicizzando:"
 
@@ -3190,11 +3420,13 @@ msgstr ""
 msgid "for %(turnLength)s turns"
 msgstr "per %(turnLength)s turni"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:22625
 #: .\Private\Z_Deployment\FCMbigString.js:22665
 msgid "for %(turnLength)s turn"
-msgstr "per %(turnLength)s giro"
+msgstr "per %(turnLength)s turno"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:22659
 msgid ""
 "%(player)s used their %(marketingTrainee)s again with their "
@@ -3203,10 +3435,11 @@ msgid ""
 "advertising:"
 msgstr ""
 "%(player)s ha utilizzato nuovamente il %(marketingTrainee)s con il "
-"%(NightShiftManager)s per avviare la campagna di marketing n. "
+"%(NightShiftManager)s per avviare la campagna pubblicitaria n. "
 "%(marketingCampaignNumber)s alle coordinate (%(Xcoord)s, %(Ycoord)s), "
 "pubblicizzando:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:22660
 msgid ""
 "%(player)s used their %(marketingTrainee)s again with their "
@@ -3215,25 +3448,27 @@ msgid ""
 "%(Ycoord)s), advertising:"
 msgstr ""
 "%(player)s ha utilizzato nuovamente il %(marketingTrainee)s con il "
-"%(NightShiftManager)s per avviare la campagna di marketing n. "
+"%(NightShiftManager)s per avviare la campagna pubblicitaria n. "
 "%(marketingCampaignNumber)s, %(orientation)s alle coordinate (%(Xcoord)s, "
 "%(Ycoord)s), pubblicizzando:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:22678
 msgid ""
 "%(player)s started marketing campaign #%(marketingCampaignNumber)s (no "
 "marketer is used for the Restaurant Milestone), at co-ordinates (%(Xcoord)s,"
 " %(Ycoord)s), advertising:"
 msgstr ""
-"%(player)s ha iniziato la campagna di marketing n. "
-"%(marketingCampaignNumber)s (non viene utilizzato alcun operatore di "
-"marketing per il Restaurant Milestone), alle coordinate (%(Xcoord)s, "
-"%(Ycoord)s), pubblicizzando:"
+"%(player)s ha iniziato la campagna pubblicitaria n. "
+"%(marketingCampaignNumber)s (non viene utilizzato alcun pubblicitario, per "
+"il traguardo Ristorante), alle coordinate (%(Xcoord)s, %(Ycoord)s), "
+"pubblicizzando:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:22684
 #: .\Private\Z_Deployment\FCMbigString.js:22706
 msgid "%(player)s uses: "
-msgstr "%(player)s utilizza:"
+msgstr "%(player)s utilizza: "
 
 #: .\Private\Z_Deployment\FCMbigString.js:22694
 msgid "to produce/collect:"
@@ -3275,12 +3510,13 @@ msgstr "Appartamento"
 msgid "No one can fulfill these demands"
 msgstr "Nessuno può soddisfare queste richieste"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:22845
 msgid ""
 "Houses required to travel over a roadworks marker this turn add +1 distance "
 "per roadworks"
 msgstr ""
-"Le case obbligate a viaggiare sopra un segnalino di lavori stradali in "
+"Le case obbligate a viaggiare attraverso un segnalino di lavori stradali in "
 "questo turno aggiungono +1 distanza per ogni cantiere"
 
 #: .\Private\Z_Deployment\FCMbigString.js:22855
@@ -3322,29 +3558,35 @@ msgstr ""
 msgid "The player has a bonus of $%(bonusAmount)s"
 msgstr "Il giocatore ha un bonus di $%(bonusAmount)s"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:22913
 #: .\Private\Z_Deployment\FCMbigString.js:22976
 msgid "A Fry Chef adds a bonus of $%(fryChefsBonus)s"
 msgid_plural "Fry Chefs add a bonus of $%(fryChefsBonus)s"
-msgstr[0] "Un Fry Chef aggiunge un bonus di $%(fryChefsBonus)s"
-msgstr[1] "I Fry Chef aggiungono un bonus di $%(fryChefsBonus)s"
+msgstr[0] "Uno Chef di Frittura aggiunge un bonus di $%(fryChefsBonus)s"
+msgstr[1] "Gli Chef di Frittura aggiungono un bonus di $%(fryChefsBonus)s"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:22923
 msgid "Distance reduced due to Milestone"
-msgstr "Distanza ridotta a causa di Milestone"
+msgstr "Distanza ridotta a causa del traguardo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:22948
 msgid "Coffee sales for house #%(houseNumber)s:"
-msgstr "Vendite di caffè per la casa #%(houseNumber)s:"
+msgstr "Vendita di caffè per la casa #%(houseNumber)s:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:22949
 msgid "Coffee sales for apartment #%(apartmentNumber)s:"
-msgstr "Vendita caffè per l'appartamento #%(apartmentNumber)s:"
+msgstr "Vendita di caffè per l'appartamento #%(apartmentNumber)s:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:22950
 msgid "Coffee sales for Rural Area:"
-msgstr "Vendite di caffè per le aree rurali:"
+msgstr "Vendita di caffè per l'Area Rurale:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:22964
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:11958
@@ -3352,7 +3594,7 @@ msgstr "Vendite di caffè per le aree rurali:"
 #: .\Private\Z_Deployment\HLCbigString.js:12044
 #: .\Private\Z_Deployment\HLCbigString.js:12148
 msgid "Total Income:"
-msgstr "Reddito totale:"
+msgstr "Guadagno totale:"
 
 #: .\Private\Z_Deployment\FCMbigString.js:22985
 msgid "No coffee sold"
@@ -3392,9 +3634,10 @@ msgstr ""
 "Non preoccuparti; il caffè può essere piuttosto complicato. Per ulteriori "
 "informazioni, leggi <a href='/FCM/coffeeHelp/' target='_blank'>qui</a>."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:23049
 msgid "No income"
-msgstr "Nessun reddito"
+msgstr "Nessun guadagno"
 
 #: .\Private\Z_Deployment\FCMbigString.js:23052
 #: .\Private\Z_Deployment\FCMbigString.js:23053
@@ -3405,58 +3648,67 @@ msgstr "Bonus CFO"
 msgid "Income"
 msgstr "Reddito"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:23076
 msgid "No salaries"
-msgstr "Niente stipendio"
+msgstr "Niente stipendi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:23086
 #: .\Private\Z_Deployment\FCMbigString.js:23108
 msgid "%(dollarAmount)s and %(itemsAmount)s item"
 msgid_plural "%(dollarAmount)s and %(itemsAmount)s items"
-msgstr[0] "Voce %(dollarAmount)s e %(itemsAmount)s"
-msgstr[1] "Voci %(dollarAmount)s e %(itemsAmount)s"
+msgstr[0] "%(dollarAmount)s e %(itemsAmount)s articolo"
+msgstr[1] "%(dollarAmount)s e %(itemsAmount)s articoli"
 
 #: .\Private\Z_Deployment\FCMbigString.js:23093
 msgid "Salaries"
 msgstr "Stipendi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:23116
 msgid "No marketing campaigns"
-msgstr "Nessuna campagna di marketing"
+msgstr "Nessuna campagna pubblicitaria"
 
 #: .\Private\Z_Deployment\FCMbigString.js:23123
 msgid "Normal Advertising Round"
 msgstr "Turno pubblicitario normale"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:23125
 msgid "Mass Marketeer Round %(round)s"
-msgstr "Turno del marketing di massa %(round)s"
+msgstr "Turno del pubblicitario di massa %(round)s"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:23165
 msgid "#%(campaignNumber)s put %(item)s on house %(affectedHouses)s"
 msgid_plural "#%(campaignNumber)s put %(item)s on houses %(affectedHouses)s"
-msgstr[0] "#%(campaignNumber)s metti %(item)s sulla casa %(affectedHouses)s"
-msgstr[1] "#%(campaignNumber)s metti %(item)s sulle case %(affectedHouses)s"
+msgstr[0] ""
+"#%(campaignNumber)s ha messo %(item)s sulla casa %(affectedHouses)s"
+msgstr[1] ""
+"#%(campaignNumber)s ha messo %(item)s sulle case %(affectedHouses)s"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:23183
 msgid ""
 "#%(campaignNumber)s put 2x %(item)s on apartment %(affectedApartments)s"
 msgid_plural ""
 "#%(campaignNumber)s put 2x %(item)s on apartments %(affectedApartments)s"
 msgstr[0] ""
-"#%(campaignNumber)s metti 2x %(item)s nell'appartamento "
+"#%(campaignNumber)s ha messo 2x %(item)s sull'appartamento "
 "%(affectedApartments)s"
 msgstr[1] ""
-"#%(campaignNumber)s metti 2x %(item)s sugli appartamenti "
+"#%(campaignNumber)s ha messo 2x %(item)s sugli appartamenti "
 "%(affectedApartments)s"
 
 #: .\Private\Z_Deployment\FCMbigString.js:23188
 msgid "#Giant Billboard put 2x %(item)s on the Rural Area"
 msgstr "#Il cartellone gigante ha messo 2x %(item)s nell'area rurale"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:23190
 msgid "#%(campaignNumber)s was not able to market %(item)s"
-msgstr "#%(campaignNumber)s non è riuscito a commercializzare %(item)s"
+msgstr "#%(campaignNumber)s non è riuscito a pubblicizzare %(item)s"
 
 #: .\Private\Z_Deployment\FCMbigString.js:23199
 msgid "%(player)s received a new milestone:"
@@ -3470,17 +3722,19 @@ msgstr "%(player)s ha scelto una nuova azione del CEO:"
 msgid "The reserve cards are:"
 msgstr "Le carte di riserva sono:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:23236
 msgid "%(player)s fires no employees"
-msgstr "%(player)s licenzia nessun dipendente"
+msgstr "%(player)s non licenzia alcun dipendente"
 
 #: .\Private\Z_Deployment\FCMbigString.js:23268
 msgid "%(player)s keeps nothing"
 msgstr "%(player)s non tiene nulla"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:23273
 msgid "Welcome to Food Chain Magnate"
-msgstr "Benvenuti al Magnate della catena alimentare"
+msgstr "Benvenuti a Food Chain Magnate"
 
 #: .\Private\Z_Deployment\FCMbigString.js:23278
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
@@ -3497,9 +3751,10 @@ msgstr "Banca:"
 msgid "%(playerName)s chooses: %(moduleChoiceImg)s %(moduleChoice)s"
 msgstr "%(playerName)s sceglie: %(moduleChoiceImg)s %(moduleChoice)s"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:23289
 msgid "Game rewound to here by admin"
-msgstr "Il gioco è stato riavvolto qui dall'amministratore"
+msgstr "Il gioco è stato riavvolto sino a qui dall'amministratore"
 
 #: .\Private\Z_Deployment\FCMbigString.js:23291
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
@@ -3516,9 +3771,10 @@ msgstr "%(kickedPlayer)s è stato espulso"
 msgid "The winner is: %(winner)s"
 msgstr "Il vincitore è: %(winner)s"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:23299
 msgid "The bank broke. Refill: $%(refillAmount)s"
-msgstr "La banca è fallita. Ricarica: $%(refillAmount)s"
+msgstr "La banca è fallita. Nuova liquidità: $%(refillAmount)s"
 
 #: .\Private\Z_Deployment\FCMbigString.js:23302
 msgid "Bankrupted!"
@@ -3532,21 +3788,23 @@ msgstr "Tutti i giocatori sono andati in bancarotta! Game Over"
 msgid "Only one player left! Game over"
 msgstr "È rimasto solo un giocatore! Game Over"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:23340
 msgid ""
 "earned $%(earnings)s for %(numberOfItems)s item on building %(building)s"
 msgid_plural ""
 "earned $%(earnings)s for %(numberOfItems)s items on building %(building)s"
 msgstr[0] ""
-"guadagnato $%(earnings)s per %(numberOfItems)s oggetto nell'edificio "
+"guadagnato $%(earnings)s per %(numberOfItems)s articolo nell'edificio "
 "%(building)s"
 msgstr[1] ""
-"hai guadagnato $%(earnings)s per %(numberOfItems)s oggetti nell'edificio "
+"guadagnato $%(earnings)s per %(numberOfItems)s articoli nell'edificio "
 "%(building)s"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:23355
 msgid "Marketeers earnings"
-msgstr "Guadagni degli operatori di marketing"
+msgstr "Guadagni dei pubblicitari"
 
 #: .\Private\Z_Deployment\FCMbigString.js:23367
 msgid ""
@@ -3556,13 +3814,14 @@ msgstr ""
 "%(player)s avvia la campagna radiofonica n. %(radioNumber)s alle coordinate "
 "(%(Xcoord)s, %(Ycoord)s) a causa del traguardo della Prima Pizza Venduta"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:23370
 msgid ""
 "$100 has been removed from the bank due to the First Discount Manager Used "
 "milestone"
 msgstr ""
 "$ 100 sono stati rimossi dalla banca a causa del traguardo del Primo "
-"Discount Manager utilizzato"
+"Responsabile Commerciale utilizzato"
 
 #: .\Private\Z_Deployment\FCMbigString.js:23378
 msgid "a 4 length park"
@@ -3649,9 +3908,11 @@ msgid ""
 "inactive"
 msgstr "Il gioco non è più attivo; forse sei stato rimosso perché inattivo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:25094
 msgid "You cannot use this rewind during Turn Order"
-msgstr "Non puoi usare questo riavvolgimento durante l'Ordine di Turno"
+msgstr ""
+"Non puoi usare questa funzione di riavvolgimento durante l'Ordine di Turno"
 
 #: .\Private\Z_Deployment\FCMbigString.js:25111
 #: .\Private\Z_Deployment\HCbigString.js:12944
@@ -3659,9 +3920,10 @@ msgstr "Non puoi usare questo riavvolgimento durante l'Ordine di Turno"
 msgid "You cannot rewind a finished game"
 msgstr "Non è possibile riavvolgere una partita finita"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:25117
 msgid "You cannot rewind during replay"
-msgstr "Non è possibile riavvolgere durante la riproduzione"
+msgstr "Non è possibile riavvolgere durante il replay"
 
 #: .\Private\Z_Deployment\FCMbigString.js:25160
 #: .\Private\Z_Deployment\HCbigString.js:12975
@@ -3688,9 +3950,10 @@ msgstr "Seleziona prima un'opzione di autorizzazione"
 msgid "Permission Changed"
 msgstr "Autorizzazione modificata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:26148
 msgid "You cannot replay during urban planning"
-msgstr "Non è possibile riprodurre durante la pianificazione urbana"
+msgstr "Non è possibile fare il replay durante la pianificazione urbana"
 
 #: .\Private\Z_Deployment\FCMbigString.js:28093
 #: .\Private\Z_Deployment\HCbigString.js:13637
@@ -3746,9 +4009,11 @@ msgstr ""
 msgid "Remaining Flex-Time:"
 msgstr "Tempo flessibile rimanente:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:28530
 msgid "As this is a tournament game, you cannot kick other player"
-msgstr "Dato che si tratta di un torneo, non puoi calciare un altro giocatore"
+msgstr ""
+"Dato che si tratta di un torneo, non puoi espellere un altro giocatore"
 
 #: .\Private\Z_Deployment\FCMbigString.js:28533
 msgid ""
@@ -3786,13 +4051,14 @@ msgstr "Tutti gli altri giocatori potranno muoversi nuovamente in questa fase"
 msgid "The game will proceed to the next player/phase/turn"
 msgstr "Il gioco procederà al giocatore/fase/turno successivo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:28556
 msgid ""
 "Otherwise you can allow <b>%(playerToKickName)s</b> more time - reload the "
 "page to initiate kickout again<BR/>"
 msgstr ""
-"Altrimenti puoi concedere <b>%(playerToKickName)s</b> tempo in più: ricarica"
-" la pagina per avviare nuovamente il kickout<BR/>"
+"Altrimenti puoi concedere a <b>%(playerToKickName)s</b> tempo in più: "
+"ricarica la pagina per avviare nuovamente il kickout<BR/>"
 
 #: .\Private\Z_Deployment\FCMbigString.js:28558
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
@@ -3808,27 +4074,30 @@ msgstr "Conferma espulsione"
 msgid "Bug Report"
 msgstr "Segnalazione di bug"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:28761
 msgid ""
 "Do you think there are too many 1x Luxury Managers? Please note that COFFEE,"
 " KIMCHI, SUSHI, and NOODLES add one extra"
 msgstr ""
-"Pensi che ci siano troppi 1x Luxury Manager? Tieni presente che CAFFÈ, "
-"KIMCHI, SUSHI e NOODLES aggiungono un extra"
+"Pensi che ci siano troppi 1x Responsabili rist. di lusso? Tieni presente che"
+" CAFFÈ, KIMCHI, SUSHI e NOODLE ne aggiungono uno extra"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:28762
 msgid ""
 "Please note: Cart / Truck drivers can drive around a 'roundabout' on the "
 "same tile as many times as they like. Drinks will only be collected once"
 msgstr ""
-"Nota: i conducenti di carrelli/camion possono girare attorno a una "
-"\"rotatoria\" sulla stessa casella tutte le volte che desiderano. Le bevande"
-" verranno ritirate una sola volta"
+"Nota: i fattorini/camionisti possono girare attorno a una \"rotatoria\" "
+"sulla stessa casella tutte le volte che desiderano. Le bevande verranno "
+"ritirate una sola volta"
 
 #: .\Private\Z_Deployment\FCMbigString.js:28765
 msgid "Is your bug to do with coffee?"
 msgstr "Il tuo problema ha a che fare con il caffè?"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\FCMbigString.js:28766
 msgid ""
 "Please also make sure you fully understand the coffee rules and example in "
@@ -3837,7 +4106,7 @@ msgid ""
 " target='_blank'>here</a>"
 msgstr ""
 "Assicurati inoltre di comprendere appieno le regole del caffè e l'esempio "
-"nelle regole ufficiali, trovate <a "
+"nelle regole ufficiali, che trovi <a "
 "href='https://www.boardgamehelpers.com/FoodChainMagnate/Images/FCM_ketchup_Regels_Eng_web.pdf'"
 " target='_blank'>qui</a>"
 
@@ -3882,30 +4151,34 @@ msgstr "Volante"
 msgid "Windshield"
 msgstr "Parabrezza"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:449
 #: .\Private\Z_Deployment\HLCbigString.js:451
 msgid "Spec (Design A)"
-msgstr "Specifiche (progettazione A)"
+msgstr "Specifiche (Design A)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:449
 #: .\Private\Z_Deployment\HLCbigString.js:451
 msgid "Spec (Reliability B)"
-msgstr "Specifiche (affidabilità B)"
+msgstr "Specifiche (Affidabilità B)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:449
 #: .\Private\Z_Deployment\HLCbigString.js:451
 msgid "Spec (Reliability C)"
-msgstr "Specifiche (affidabilità C)"
+msgstr "Specifiche (Affidabilità C)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:449
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HLCbigString.js:451
 msgid "Spec (Speed C)"
-msgstr "Specifiche (velocità C)"
+msgstr "Specifiche (Velocità C)"
 
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:449
@@ -3941,11 +4214,12 @@ msgstr ""
 msgid "No Dealerships"
 msgstr "Nessuna concessionaria"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:846
 #: .\Private\Z_Deployment\HLCbigString.js:848
 msgid "Bot player"
-msgstr "Giocatore bot"
+msgstr "Giocatore Bot"
 
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:863
@@ -4028,6 +4302,7 @@ msgid ""
 "Also Speed 3"
 msgstr "B - Marce\n3 x 4\nAnche Velocità 3"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:900
 #: .\Private\Z_Deployment\HLCbigString.js:902
@@ -4038,7 +4313,7 @@ msgid ""
 msgstr ""
 "B - Marce\n"
 "3 x 4\n"
-"Anche Gamma 6"
+"Anche Durata 6"
 
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:903
@@ -4088,11 +4363,12 @@ msgstr ""
 "4 x 2\n"
 "Anche Velocità 6"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:5446
 #: .\Private\Z_Deployment\HLCbigString.js:5495
 msgid "Game ended by Factory Expansions"
-msgstr "Il gioco è terminato con le espansioni di fabbrica"
+msgstr "Il gioco è terminato con le Espansioni di fabbrica"
 
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:5532
@@ -4188,12 +4464,13 @@ msgstr "CONCESSIONARIE"
 msgid "D LINES"
 msgstr "LINEE D"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:10103
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HLCbigString.js:10153
 msgid "Resigning will unbalance the game for the remaining players."
-msgstr "Dimettersi sbilancia il gioco per i giocatori rimasti."
+msgstr "Dimettersi sbilancerà il gioco per i giocatori rimasti."
 
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:10116
@@ -4245,11 +4522,12 @@ msgstr "Espandi Fabbrica"
 msgid "Exit Sandbox Mode"
 msgstr "Esci dalla modalità Sandbox"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:11686
 #: .\Private\Z_Deployment\HLCbigString.js:11771
 msgid "Game rewound to here by %(playerName)s"
-msgstr "Il gioco è riavvolto fino a qui da %(playerName)s"
+msgstr "Il gioco è stato riavvolto fino a qui da %(playerName)s"
 
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:11702
@@ -4258,12 +4536,13 @@ msgstr "Il gioco è riavvolto fino a qui da %(playerName)s"
 msgid "%(playerName)s was kicked out"
 msgstr "%(playerName)s è stato espulso"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:11733
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HLCbigString.js:11818
 msgid "to"
-msgstr "verso"
+msgstr "a/verso"
 
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:11852
@@ -4318,12 +4597,13 @@ msgstr "Su"
 msgid "Game Ended by: Punch Clock"
 msgstr "Gioco terminato da: Punch Clock"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:12219
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HLCbigString.js:12409
 msgid "Assembly Capacity Track"
-msgstr "Traccia della capacità di assemblaggio"
+msgstr "Traccia della Capacità di Assemblaggio"
 
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:12221
@@ -4331,18 +4611,20 @@ msgstr "Traccia della capacità di assemblaggio"
 msgid "Speed Tech"
 msgstr "Tecnologia della velocità"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:12222
 #: .\Private\Z_Deployment\HLCbigString.js:12412
 msgid "Range Tech"
-msgstr "Tecnologia della gamma"
+msgstr "Tecnologia della durata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:12224
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HLCbigString.js:12414
 msgid "Reliability Tech"
-msgstr "Tecnologia di affidabilità"
+msgstr "Tecnologia dell'affidabilità"
 
 #: .\Private\Z_Deployment\HCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HCbigString.js:12564
@@ -4365,15 +4647,17 @@ msgstr ""
 msgid "Speed"
 msgstr "Velocità"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:255
 #: .\Private\Z_Deployment\HLCbigString.js:257
 msgid "Range"
-msgstr "Gamma"
+msgstr "Durata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:255
 #: .\Private\Z_Deployment\HLCbigString.js:257
 msgid "Design"
-msgstr "Progetto"
+msgstr "Design"
 
 #: .\Private\Z_Deployment\HCbigString.js:255
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
@@ -4392,22 +4676,25 @@ msgstr "Sicurezza"
 msgid "Factory Expansion"
 msgstr "Espansione della fabbrica"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:449
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HLCbigString.js:451
 msgid "Car Mainline"
-msgstr "Linea principale dell'auto"
+msgstr "Linea principale dell'Auto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:449
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HLCbigString.js:451
 msgid "Truck Mainline"
-msgstr "Linea principale di camion"
+msgstr "Linea principale di Camion"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:449
 #: .\Private\Z_Deployment\HLCbigString.js:451
 msgid "Sports Mainline"
-msgstr "Linea principale sportiva"
+msgstr "Linea principale Auto sportiva"
 
 #: .\Private\Z_Deployment\HCbigString.js:449
 #: .\Private\Z_Deployment\HLCbigString.js:451
@@ -4476,67 +4763,79 @@ msgstr "Fari"
 msgid "Claxon"
 msgstr "Claxon"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:449
 #: .\Private\Z_Deployment\HLCbigString.js:451
 msgid "Spec (Design B)"
-msgstr "Specifiche (progettazione B)"
+msgstr "Specifiche (Design B)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:449
 #: .\Private\Z_Deployment\HLCbigString.js:451
 msgid "Spec (Design C)"
-msgstr "Specifiche (progettazione C)"
+msgstr "Specifiche (Design C)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:449
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HLCbigString.js:451
 msgid "Spec (Design D)"
-msgstr "Specifiche (design D)"
+msgstr "Specifiche (Design D)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:449
 #: .\Private\Z_Deployment\HLCbigString.js:451
 msgid "Spec (Reliability A)"
-msgstr "Specifiche (affidabilità A)"
+msgstr "Specifiche (Affidabilità A)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:449
 #: .\Private\Z_Deployment\HLCbigString.js:451
 msgid "Spec (Speed B)"
-msgstr "Specifiche (velocità B)"
+msgstr "Specifiche (Velocità B)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:449
 #: .\Private\Z_Deployment\HLCbigString.js:451
 msgid "Spec (Speed D)"
-msgstr "Specifiche (velocità D)"
+msgstr "Specifiche (Velocità D)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:449
 #: .\Private\Z_Deployment\HLCbigString.js:451
 msgid "Spec (Safety A)"
-msgstr "Specifiche (sicurezza A)"
+msgstr "Specifiche (Sicurezza A)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:449
 #: .\Private\Z_Deployment\HLCbigString.js:451
 msgid "Spec (Safety B)"
-msgstr "Specifiche (sicurezza B)"
+msgstr "Specifiche (Sicurezza B)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:449
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HLCbigString.js:451
 msgid "Spec (Safety D)"
-msgstr "Specifiche (sicurezza D)"
+msgstr "Specifiche (Sicurezza D)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:449
 #: .\Private\Z_Deployment\HLCbigString.js:451
 msgid "Spec (Range A)"
-msgstr "Specifiche (Gamma A)"
+msgstr "Specifiche (Durata A)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:449
 #: .\Private\Z_Deployment\HLCbigString.js:451
 msgid "Spec (Range B)"
-msgstr "Specifiche (gamma B)"
+msgstr "Specifiche (Durata B)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:449
 #: .\Private\Z_Deployment\HLCbigString.js:451
 msgid "Spec (Range D)"
-msgstr "Specifiche (gamma D)"
+msgstr "Specifiche (Durata D)"
 
 #: .\Private\Z_Deployment\HCbigString.js:829
 #: .\Private\Z_Deployment\HLCbigString.js:831
@@ -4563,10 +4862,11 @@ msgstr "Nessun indicatore delle specifiche allegato"
 msgid "Unknown"
 msgstr "Sconosciuto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:846
 #: .\Private\Z_Deployment\HLCbigString.js:848
 msgid "No stock"
-msgstr "Nessun veicolo disponibile"
+msgstr "Non disponibile"
 
 #: .\Private\Z_Deployment\HCbigString.js:846
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
@@ -4605,10 +4905,11 @@ msgstr "Costruisci fabbrica"
 msgid "Print Sales Brochures"
 msgstr "Stampa brochure di vendita"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:863
 #: .\Private\Z_Deployment\HLCbigString.js:865
 msgid "Sell"
-msgstr "Vendere"
+msgstr "Vendi"
 
 #: .\Private\Z_Deployment\HCbigString.js:863
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
@@ -4650,6 +4951,7 @@ msgstr ""
 "2 x 3\n"
 "Anche Design 3"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:879
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HLCbigString.js:881
@@ -4660,7 +4962,7 @@ msgid ""
 msgstr ""
 "D - Pneumatico\n"
 "3 x 3\n"
-"Anche Gamma 3 Velocità 4"
+"Anche Durata 3 Velocità 4"
 
 #: .\Private\Z_Deployment\HCbigString.js:882
 #: .\Private\Z_Deployment\HLCbigString.js:884
@@ -4682,14 +4984,19 @@ msgstr ""
 "3 x 4\n"
 "Anche Affidabilità 6"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:886
 #: .\Private\Z_Deployment\HLCbigString.js:888
 msgid ""
 "B - Engine\n"
 "4 x 4\n"
 "Also Speed 1 Range 1"
-msgstr "B - Motore\n4 x 4\nAnche Velocità 1 Gamma 1"
+msgstr ""
+"B - Motore\n"
+"4 x 4\n"
+"Anche Velocità 1 Durata 1"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:891
 #: .\Private\Z_Deployment\HLCbigString.js:893
 msgid ""
@@ -4699,7 +5006,7 @@ msgid ""
 msgstr ""
 "A - Radiatore\n"
 "2 x 3\n"
-"Anche Gamma 5"
+"Anche Durata 5"
 
 #: .\Private\Z_Deployment\HCbigString.js:892
 #: .\Private\Z_Deployment\HLCbigString.js:894
@@ -4720,6 +5027,7 @@ msgid ""
 "Also Speed 5"
 msgstr "B - Serbatoio carburante\n4 x 2\nAnche Velocità 5"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:894
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HLCbigString.js:896
@@ -4730,8 +5038,9 @@ msgid ""
 msgstr ""
 "A - Radiatore\n"
 "2 x 3\n"
-"Anche Gamma 2"
+"Anche Durata 2"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:898
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HLCbigString.js:900
@@ -4742,7 +5051,7 @@ msgid ""
 msgstr ""
 "B - Motore\n"
 "4 x 4\n"
-"Anche Gamma 1 Affidabilità 5"
+"Anche Durata 1 Affidabilità 5"
 
 #: .\Private\Z_Deployment\HCbigString.js:899
 #: .\Private\Z_Deployment\HLCbigString.js:901
@@ -4753,6 +5062,7 @@ msgstr ""
 "D - Claxon\n"
 "2 x 2"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:901
 #: .\Private\Z_Deployment\HLCbigString.js:903
 msgid ""
@@ -4762,15 +5072,19 @@ msgid ""
 msgstr ""
 "D - Pneumatico\n"
 "3 x 3\n"
-"Anche Gamma 3 Sicurezza 6"
+"Anche Durata 3 Sicurezza 6"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:902
 #: .\Private\Z_Deployment\HLCbigString.js:904
 msgid ""
 "B - Fuel Tank\n"
 "4 x 2\n"
 "Also Range 4"
-msgstr "B - Serbatoio carburante\n4 x 2\nAnche Gamma 4"
+msgstr ""
+"B - Serbatoio carburante\n"
+"4 x 2\n"
+"Anche Durata 4"
 
 #: .\Private\Z_Deployment\HCbigString.js:906
 #: .\Private\Z_Deployment\HLCbigString.js:908
@@ -4803,12 +5117,13 @@ msgstr ""
 "3 x 3\n"
 "Anche Sicurezza 3"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:2297
 #: .\Private\Z_Deployment\HCbigString.js:2673
 #: .\Private\Z_Deployment\HLCbigString.js:2335
 #: .\Private\Z_Deployment\HLCbigString.js:2711
 msgid "No Space"
-msgstr "Nessuno spazio"
+msgstr "Niente spazio"
 
 #: .\Private\Z_Deployment\HCbigString.js:2451
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
@@ -4827,10 +5142,11 @@ msgstr "Livello tecnologico troppo basso per Spec"
 msgid "Not Adjacent to Factory"
 msgstr "Non adiacente alla fabbrica"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:2790
 #: .\Private\Z_Deployment\HLCbigString.js:2828
 msgid "Blocking Factory Loading Bay"
-msgstr "Blocco della zona di carico della fabbrica"
+msgstr "Blocca la zona di carico della fabbrica"
 
 #: .\Private\Z_Deployment\HCbigString.js:2858
 #: .\Private\Z_Deployment\HLCbigString.js:2896
@@ -4843,10 +5159,11 @@ msgstr "Nuova baia di carico di espansione bloccata"
 msgid "Game ended by Punch Clock"
 msgstr "La partita è terminata con Punch Clock"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:5447
 #: .\Private\Z_Deployment\HLCbigString.js:5496
 msgid "Game ended by King of the Hill"
-msgstr "La partita è terminata da King of the Hill"
+msgstr "La partita è terminata per King of the Hill"
 
 #: .\Private\Z_Deployment\HCbigString.js:5504
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
@@ -4950,11 +5267,12 @@ msgstr "Nicchia fuori specifiche"
 msgid "Below Min Spec"
 msgstr "Al di sotto delle specifiche minime"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:8908
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HLCbigString.js:8958
 msgid "Nudge Component"
-msgstr "Sollecita componente"
+msgstr "Spingi componente"
 
 #: .\Private\Z_Deployment\HCbigString.js:8968
 #: .\Private\Z_Deployment\HLCbigString.js:9018
@@ -4987,6 +5305,7 @@ msgstr ""
 "La persona che ha il colore visivo:: %(visualColour)s ha le carte del gioco "
 "originale nel colore: %(originalColour)s"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:9872
 #: .\Private\Z_Deployment\HCbigString.js:10334
 #: .\Private\Z_Deployment\HLCbigString.js:9922
@@ -4995,7 +5314,7 @@ msgid ""
 "These players have passed and will be inserted in leftover spaces in this "
 "order:"
 msgstr ""
-"Questi giocatori sono passati e verranno inseriti negli spazi rimanenti in "
+"Questi giocatori hanno passato e verranno inseriti negli spazi rimanenti in "
 "questo ordine:"
 
 #: .\Private\Z_Deployment\HCbigString.js:9880
@@ -5018,13 +5337,15 @@ msgstr "Benvenuto su Horseless Carriage Online!</b><BR/>Se hai suggerimenti, "
 "domande o commenti, contatta il webmaster all'indirizzo <img "
 "src='/static/Lobby/email.png' width='400px' height='30px'>. Grazie!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:10026
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HLCbigString.js:10076
 msgid ""
 "In this practice game You will play all 3 players. Submit a bug report to "
 "report errors and game data to the webmaster. Thanks!"
-msgstr "In questo gioco di pratica interpreterai tutti e 3 i giocatori. Invia "
+msgstr ""
+"In questo gioco di allenamento interpreterai tutti e 3 i giocatori. Invia "
 "una segnalazione di bug per segnalare errori e dati di gioco al webmaster. "
 "Grazie!"
 
@@ -5311,11 +5632,12 @@ msgstr[1] "%(sportsAmount)s Auto sportive, ciascuna per $%(eachSaleAmount)s "
 msgid "Sales Summary"
 msgstr "Riepilogo delle vendite"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:11987
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HLCbigString.js:12177
 msgid "Expectations Advance:"
-msgstr "Le aspettative avanzano:"
+msgstr "Avanzamento Aspettative:"
 
 #: .\Private\Z_Deployment\HCbigString.js:11988
 #: .\Private\Z_Deployment\HLCbigString.js:12178
@@ -5327,10 +5649,11 @@ msgstr "%(techTrackName)s ha un nuovo valore minimo di %(minValue)s"
 msgid "Innovation Levels:"
 msgstr "Livelli di innovazione:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:11997
 #: .\Private\Z_Deployment\HLCbigString.js:12187
 msgid "New Tech Track Introduced:"
-msgstr "Nuova pista tecnologica introdotta:"
+msgstr "Nuova Traccia Tecnologica introdotta:"
 
 #: .\Private\Z_Deployment\HCbigString.js:11998
 #: .\Private\Z_Deployment\HLCbigString.js:12188
@@ -5360,11 +5683,12 @@ msgstr "%(playerName)s non ha più carte"
 msgid "Game Ended by: Turn 7"
 msgstr "Partita terminata al turno 7"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:12043
 #: .\Private\Z_Deployment\HLCbigString-obfuscated.js:1
 #: .\Private\Z_Deployment\HLCbigString.js:12233
 msgid "Game Ended by: King of the Hill"
-msgstr "Gioco terminato da: Re della collina"
+msgstr "Gioco terminato da: King of the Hill"
 
 #: .\Private\Z_Deployment\HCbigString.js:12047
 #: .\Private\Z_Deployment\HLCbigString.js:12237
@@ -5398,6 +5722,7 @@ msgstr "Tecnologia di sicurezza"
 msgid "Show full history"
 msgstr "Mostra la cronologia completa"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCbigString.js:13965
 #: .\Private\Z_Deployment\HLCbigString.js:14078
 msgid ""
@@ -5407,11 +5732,11 @@ msgid ""
 "<b>%(playerToKickName)s</b> more time - reload the page to initiate kickout "
 "again<BR/>"
 msgstr ""
-"Il giocatore <b>%(playerToKickName)s</b> è scaduto<BR/>Per espellere "
-"<B>%(playerToKickName)s</b> premi Conferma espulsione<BR/>Il gioco procederà"
-" al giocatore/fase/turno successivo<BR/><BR/>Altrimenti puoi consentire "
-"<b>%(playerToKickName)s</b> altro tempo: ricarica la pagina per avviare "
-"nuovamente l'espulsione<BR/>"
+"Il giocatore <b>%(playerToKickName)s</b> ha finito il tempo<BR/>Per "
+"espellere <B>%(playerToKickName)s</b> premi Conferma espulsione<BR/>Il gioco"
+" procederà al giocatore/fase/turno successivo<BR/><BR/>Altrimenti puoi "
+"consentire <b>%(playerToKickName)s</b> altro tempo: ricarica la pagina per "
+"avviare nuovamente l'espulsione<BR/>"
 
 #: .\Private\Z_Deployment\HCbigString.js:13979
 #: .\Private\Z_Deployment\HLCbigString.js:14092
@@ -5438,10 +5763,11 @@ msgstr "Guadagno ad ogni turno"
 msgid "Turn"
 msgstr "Turno"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HCgameSummary.js:38
 #: .\Private\Z_Deployment\HLCgameSummary.js:38
 msgid "Turn Income"
-msgstr "Reddito per turno"
+msgstr "Guadagno del turno"
 
 #: .\Private\Z_Deployment\HCgameSummary.js:39
 #: .\Private\Z_Deployment\HLCgameSummary.js:39
@@ -5471,9 +5797,10 @@ msgstr "%(playerName)s usa %(dealershipName)s "
 msgid "but cannot make any sales"
 msgstr "ma non può effettuare alcuna vendita"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HLCbigString.js:12103
 msgid "to sell: "
-msgstr "per vendere: "
+msgstr "da vendere: "
 
 #: .\Private\Z_Deployment\HLCbigString.js:12116
 msgid "%(carAmount)s Car for $%(eachSaleAmount)s (%(xCoord)s,%(yCoord)s)"
@@ -5511,13 +5838,15 @@ msgstr[1] "%(sportsAmount)s Auto sportive, ciascuna per $%(eachSaleAmount)s "
 msgid "Connecting..."
 msgstr "Connessione..."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HLCbigString.js:14106
 msgid ""
 "Player <b>%(playerToKickName)s</b> has timed out<BR/>A vote from the other "
 "players is needed to kick out <b>%(playerToKickName)s</b><BR/>"
 msgstr ""
-"Il giocatore <b>%(playerToKickName)s</b> è scaduto<BR/>È necessario il voto "
-"degli altri giocatori per espellere <b>%(playerToKickName)s</b><BR/>"
+"Il giocatore <b>%(playerToKickName)s</b> ha finito il tempo<BR/>È necessario"
+" il voto degli altri giocatori per espellerlo "
+"<b>%(playerToKickName)s</b><BR/>"
 
 #: .\Private\Z_Deployment\HLCbigString.js:14110
 msgid "Votes: "
@@ -5535,12 +5864,13 @@ msgstr ""
 msgid "Vote to Kickout "
 msgstr "Vota per espellere "
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Private\Z_Deployment\HLCbigString.js:14126
 msgid ""
 "You have voted to kick out <b>%(playerToKickName)s</b><br/>If the other "
 "players do not also vote, you will be able to kick them out directly in "
 "<span id='soloKickoutCountdownSpan'></span>"
 msgstr ""
-"Hai votato per espellere <b>%(playerToKickName)s</b><br/>Se anche gli altri "
+"Hai votato per espellere <b>%(playerToKickName)s</b><br/>Se gli altri "
 "giocatori non votano, potrai espellerli direttamente in <span "
 "id='soloKickoutCountdownSpan'></span>"

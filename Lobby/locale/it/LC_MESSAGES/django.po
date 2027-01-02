@@ -1,3 +1,5 @@
+# NOTE (Italian): entries marked "manually translated" were confirmed by hand.
+# Do not overwrite them with AI-generated translations.
 # Italian translation for OnlineBoardGamers.
 # Copyright (C) 2026 OnlineBoardGamers
 # This file is distributed under the same license as the project.
@@ -17,22 +19,27 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\AQY\common.py:219 .\CNS\common.py:202 .\DDL\common.py:122
 #: .\IND\common.py:238 .\KFW\common.py:202 .\LBR\common.py:207
 #: .\NTR\common.py:209 .\RNB\common.py:265 .\ROW\common.py:244
 #: .\URR\common.py:203 .\WEB\common.py:194
 msgid "Your Practice game has started"
-msgstr "Il tuo gioco di allenamento è iniziato"
+msgstr "La tua partita di allenamento è iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\AQY\templates\AQY\AQYhelp.html:4 .\AQY\templates\AQY\AQYhelp.html:10
 msgid "Antiquity Help"
-msgstr "Aiuto sull'antichità"
+msgstr "Aiuto su Antiquity"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\AQY\templates\AQY\AQYhelp.html:7
 msgid ""
 "Rules, setup and gameplay help for Antiquity, Splotter's city-building "
 "survival board game, playable online for free."
 msgstr ""
+"Aiuto su regole, setup e modalità di gioco per Antiquity, gioco da tavolo di"
+" sopravvivenza e costruzione di città, giocabile online gratuitamente."
 
 #: .\AQY\templates\AQY\AQYhelp.html:14 .\CNS\templates\CNS\CNShelp.html:14
 #: .\DDL\templates\DDL\DDLhelp.html:14 .\IND\templates\IND\INDhelp.html:14
@@ -42,8 +49,9 @@ msgstr ""
 msgid "Rules"
 msgstr "Regole"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\AQY\templates\AQY\AQYhelp.html:18
-#, fuzzy, python-format
+#, python-format
 #| msgid ""
 #| "Cannes Rules Available <a class=\"linkOther\" "
 #| "href=\"%(cannes_rules_url)s\" target=\"_blank\" download>here</a>"
@@ -51,15 +59,16 @@ msgid ""
 "Antiquity Rules Available <a class=\"linkOther\" href=\"%(aqy_rules_url)s\" "
 "target=\"_blank\" download>here</a>"
 msgstr ""
-"Regolamento di Cannes disponibile <a class=\"linkOther\" "
-"href=\"%(cannes_rules_url)s\" target=\"_blank\" download>qui</a>"
+"Regolamento di Antiquity disponibile <a class=\"linkOther\" "
+"href=\"%(aqy_rules_url)s\" target=\"_blank\" download>qui</a>"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\AQY\templates\AQY\AQYhelp.html:25 .\IND\templates\IND\INDhelp.html:25
 #: .\KFW\templates\KFW\KFWhelp.html:30 .\NTR\templates\NTR\NTRhelp.html:33
 #: .\RNB\templates\RNB\RNBhelp.html:38 .\URR\templates\URR\URRhelp.html:70
 #: .\WEB\templates\WEB\WEBhelp.html:22
 msgid "Playing the Game"
-msgstr "Giocare al Gioco"
+msgstr "Giocando il Gioco"
 
 #: .\AQY\templates\AQY\AQYhelp.html:28
 msgid "To switch between City and Country views, click on any player icon"
@@ -79,13 +88,14 @@ msgstr ""
 "Usa l'area verde per le azioni principali: Resetta l'intero turno / "
 "Annulla / Termina le azioni (e Fine del turno)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\AQY\templates\AQY\AQYhelp.html:45
 msgid ""
 "Use the purple area to interact with your cities: (Re)move buildings, man "
 "and un-man buildings"
 msgstr ""
 "Usa l'area viola per interagire con le tue città: (ri) sposta edifici, "
-"edifici con uomini e non uomini"
+"edifici con e senza uomini"
 
 #: .\AQY\templates\AQY\AQYhelp.html:48
 msgid ""
@@ -136,11 +146,12 @@ msgstr ""
 "visualizzazione delle risorse della mappa e nascondere tutto ciò che è stato "
 "aggiunto alla mappa per visualizzare chiaramente il terreno sottostante."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\AQY\templates\AQY\AQYhelp.html:79
 msgid "These can be set permanently in your Antiquity Preferences."
 msgstr ""
 "Questi possono essere impostati in modo permanente nelle Preferenze di "
-"Antichità."
+"Antiquity."
 
 #: .\AQY\templates\AQY\AQYhelp.html:80
 msgid ""
@@ -177,11 +188,12 @@ msgstr ""
 msgid "Don't forget to set your"
 msgstr "Non dimenticare di impostare il tuo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\AQY\templates\AQY\AQYhelp.html:104
 #: .\Lobby\templates\Lobby\profile.html:415
 #: .\Lobby\templates\Lobby\profileAQY.html:13
 msgid "Antiquity Preferences"
-msgstr "Preferenze sull'antichità"
+msgstr "Preferenze su Antiquity"
 
 #: .\AQY\templates\AQY\AQYhelp.html:109
 msgid "Rewind / Replay"
@@ -237,12 +249,13 @@ msgstr "Gameplay per fase"
 msgid "First city:"
 msgstr "Prima città:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\AQY\templates\AQY\AQYhelp.html:137
 msgid ""
 "You can toggle the yellow hex highlights on and off to get an unobstructed "
 "view of the whole map."
 msgstr ""
-"Puoi attivare e disattivare le evidenziazioni esadecimali gialle per "
+"Puoi attivare e disattivare le evidenziazioni gialle degli esagoni per "
 "ottenere una visione senza ostacoli dell'intera mappa."
 
 #: .\AQY\templates\AQY\AQYhelp.html:141
@@ -367,6 +380,7 @@ msgstr ""
 "Se esaurisci lo spazio, devi invece posizionare delle tombe. Se esaurisci "
 "nuovamente lo spazio, perderai la partita e sarai costretto ad abbandonare."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\AQY\templates\AQY\AQYhelp.html:186
 msgid ""
 "Game End Check. The game end check is only performed at this point in the "
@@ -378,11 +392,12 @@ msgid ""
 msgstr ""
 "Controllo della fine del gioco. Il controllo di fine partita viene "
 "effettuato solo a questo punto del turno. Se più giocatori raggiungono la "
-"condizione di vittoria del Santo, vincerà il giocatore con il maggior numero "
-"di esagoni non inquinati nella propria Zona di Controllo. In caso di parità, "
-"entrambi i giocatori vincono. Se non hai raggiunto la condizione di vittoria "
-"del tuo personaggio, perderai semplicemente, insieme a tutti gli altri "
-"giocatori che non hanno raggiunto la loro. I tempi erano duri nell’antichità!"
+"condizione di vittoria del Santo, vincerà il giocatore con il maggior numero"
+" di esagoni non inquinati nella propria Zona di Controllo. In caso di "
+"parità, entrambi i giocatori vincono. Se non hai raggiunto la condizione di "
+"vittoria del tuo personaggio, perderai semplicemente, insieme a tutti gli "
+"altri giocatori che non hanno raggiunto la loro. I tempi erano duri "
+"nell’antichità (Antiquity)!"
 
 #: .\AQY\templates\AQY\AQYhelp.html:193
 msgid "Player trades"
@@ -498,19 +513,21 @@ msgstr "Ulteriore aiuto"
 msgid "For any questions / comments / suggestions, please contact"
 msgstr "Per eventuali domande/commenti/suggerimenti, si prega di contattare"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\AQY\templates\AQY\AQYstats.html:16
 msgid "Antiquity Stats"
-msgstr "Statistiche dell'antichità"
+msgstr "Statistiche di Antiquity"
 
 #: .\AQY\templates\AQY\AQYstats.html:18 .\IND\templates\IND\INDstats.html:18
 #: .\TGZ\templates\TGZ\TGZstats.html:18
 msgid "Back to Main Stats"
 msgstr "Torna alle statistiche principali"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\AQY\templates\AQY\AQYstats.html:27 .\IND\templates\IND\INDstats.html:25
 #: .\TGZ\templates\TGZ\TGZstats.html:27
 msgid "Finished games"
-msgstr "Giochi finiti"
+msgstr "Giochi terminati"
 
 #: .\AQY\templates\AQY\AQYstats.html:31 .\TGZ\templates\TGZ\TGZstats.html:39
 msgid ""
@@ -528,9 +545,10 @@ msgstr ""
 "precedenti, ma Antiquity premia comunque la lettura e la risposta allo stato "
 "attuale del gioco."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\AQY\templates\AQY\AQYstats.html:36
 msgid "Saint Statistics"
-msgstr "Santa Statistica"
+msgstr "Statistica dei Santi"
 
 #: .\AQY\templates\AQY\AQYstats.html:37
 msgid ""
@@ -573,9 +591,10 @@ msgstr "Fare clic su una cella per vedere i giochi"
 msgid "Saint"
 msgstr "Santo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\AQY\templates\AQY\AQYstats.html:203
 msgid "Turns to Win"
-msgstr "Si gira per vincere"
+msgstr "Turni alla vittoria"
 
 #: .\AQY\templates\AQY\AQYstats.html:204 .\Lobby\templates\Lobby\lobby.html:107
 #: .\Lobby\templates\Lobby\tournaments\AllMiniTournaments.html:32
@@ -687,11 +706,15 @@ msgstr "Errore: non puoi aggiungerti"
 msgid "Cannes Help"
 msgstr "Aiuto per Cannes"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\CNS\templates\CNS\CNShelp.html:7
 msgid ""
 "Rules and gameplay help for Cannes, the film-industry strategy board game. "
 "Play Cannes online for free at Online Board Gamers."
 msgstr ""
+"Aiuto per le regole ed il gioco di Cannes, il board game strategico "
+"sull'industria dei film. Gioca a Cannes online gratuitamente su Online Board"
+" Gamers."
 
 #: .\CNS\templates\CNS\CNShelp.html:18
 #, python-format
@@ -721,13 +744,14 @@ msgstr ""
 "class=\"linkOther\" href=\"%(cannes_resources_url)s\" target=\"_blank\" "
 "download>qui</a>"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\CNS\templates\CNS\CNShelp.html:45
 #, python-format
 msgid ""
 "Cannes Example Plays Availalble <a class=\"linkOther\" "
 "href=\"%(cannes_examples_url)s\" target=\"_blank\" download>here</a>"
 msgstr ""
-"L'esempio di Cannes è disponibile <a class=\"linkOther\" "
+"L'esempio di partita di Cannes è disponibile <a class=\"linkOther\" "
 "href=\"%(cannes_examples_url)s\" target=\"_blank\" download>qui</a>"
 
 #: .\CNS\templates\CNS\CNShelp.html:52
@@ -1009,8 +1033,8 @@ msgstr ""
 "subito un turno azione gratuito. I segnalini virtuali non possono essere "
 "conservati."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\DDL\templates\DDL\DDLhelp.html:39
-#, fuzzy
 #| msgid ""
 #| "Take action: place one of your cubes on the next space of the 24-space "
 #| "turn track. Then you may place free highway parts (one on turns 1-6, two "
@@ -1023,7 +1047,7 @@ msgid ""
 msgstr ""
 "Esegui azione: metti un tuo cubo sulla casella successiva della pista turni "
 "da 24 caselle. Poi puoi piazzare tratti di autostrada gratuiti (uno nei "
-"turni 1-6, due nei turni 7-12, tre nei turni 13-24) e spendere energia per "
+"turni 1-8, due nei turni 9-16, tre nei turni 17-24) e spendere energia per "
 "muoverti, costruire e commerciare in qualsiasi ordine."
 
 #: .\DDL\templates\DDL\DDLhelp.html:40
@@ -1054,8 +1078,8 @@ msgstr ""
 "Ogni punto e ogni pianeta contano come un passo. I punti con la tua "
 "autostrada vengono saltati e non costano nulla."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\DDL\templates\DDL\DDLhelp.html:51
-#, fuzzy
 #| msgid ""
 #| "You can stop in mid-space. If you stop on a new planet you must explore "
 #| "it and take one of the top two consumer tiles; you may fly through a "
@@ -1066,11 +1090,12 @@ msgid ""
 "through a planet without exploring if you have steps left."
 msgstr ""
 "Puoi fermarti nello spazio. Se ti fermi su un nuovo pianeta devi esplorarlo "
-"e prendere una delle due tessere consumo superiori; puoi attraversare un "
-"pianeta senza esplorarlo se hai ancora passi."
+"e prendere una delle tessere disponibili sulla cima di una qualsiasi delle "
+"colonne Consumer; puoi attraversare un pianeta senza esplorarlo se hai "
+"ancora passi."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\DDL\templates\DDL\DDLhelp.html:52
-#, fuzzy
 #| msgid ""
 #| "A Schrödinger pathway entrance lets any player spend one movement energy "
 #| "to teleport to the matching exit."
@@ -1079,7 +1104,8 @@ msgid ""
 "teleport one-way to the matching exit."
 msgstr ""
 "Un ingresso del percorso di Schrödinger consente a qualsiasi giocatore di "
-"spendere un'energia movimento per teletrasportarsi all'uscita corrispondente."
+"spendere un'energia movimento per teletrasportarsi all'uscita "
+"corrispondente."
 
 #: .\DDL\templates\DDL\DDLhelp.html:58
 msgid "Building and trading"
@@ -1095,8 +1121,8 @@ msgstr ""
 "10 punti (intermedio), 25 punti (finale da 10 punti) o 50 punti (finale da "
 "30 punti)."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\DDL\templates\DDL\DDLhelp.html:62
-#, fuzzy
 #| msgid ""
 #| "Spaceyards and consumer sites must be built before use: pay the printed "
 #| "good plus any other different good and one build energy. Spaceyards score "
@@ -1106,9 +1132,10 @@ msgid ""
 "or 50 points. Spaceyards cost the printed good plus any other different good "
 "plus one build energy, score 10 points and give the gear part shown."
 msgstr ""
-"I cantieri spaziali e i siti di consumo devono essere costruiti prima "
-"dell'uso: paga la merce stampata più un'altra merce diversa e un'energia "
-"costruzione. I cantieri valgono 10 punti."
+"I siti Comsumer costano il bene stampato più un'energia costruzione e si "
+"assegnano 10, 25 o 50 punti. I cantieri spaziali costano il bene stampato "
+"più qualsiasi altro bene più una energia costruzione, poi segna 10 punti e "
+"dai la parte mostrata dell'ingranaggio."
 
 #: .\DDL\templates\DDL\DDLhelp.html:63
 msgid ""
@@ -1159,8 +1186,8 @@ msgstr ""
 msgid "Starting auction"
 msgstr "Asta iniziale"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\DDL\templates\DDL\DDLhelp.html:74
-#, fuzzy
 #| msgid ""
 #| "If the game was created with the starting auction, every player secretly "
 #| "bids victory points. Highest bid chooses their turn order first; bids are "
@@ -1173,10 +1200,10 @@ msgid ""
 "random. Practice games skip the auction."
 msgstr ""
 "Se la partita è stata creata con l'asta iniziale, ogni giocatore offre "
-"segretamente punti vittoria. L'offerta più alta sceglie per prima il proprio "
-"ordine di turno; le offerte vengono sottratte dal punteggio finale. Un "
-"pareggio si risolve con un round di rilancio, poi con l'ordine dei posti. Le "
-"partite di pratica saltano l'asta."
+"segretamente punti vittoria. L'offerta più alta sceglie per prima il proprio"
+" ordine di turno; le offerte vengono sottratte dal punteggio finale. Un "
+"pareggio si risolve con un round di rilancio, poi casualmente. Le partite di"
+" pratica saltano l'asta."
 
 #: .\DDL\templates\DDL\DDLhelp.html:79
 msgid "Using this site"
@@ -1244,26 +1271,32 @@ msgstr "Non sei un giocatore attivo in questa partita."
 msgid "You are not in this tie-break."
 msgstr "Non sei in questo spareggio."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\IND\common.py:139
 msgid "Choose either the Aegean or the Pilipinas map, not both."
-msgstr ""
+msgstr "Scegli o la mappa Aegean o Pilipinas, non entrambe."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\IND\common.py:142
 msgid "The subsidy modules require the Pilipinas map."
-msgstr ""
+msgstr "Il modulo subsidy richiede la mappa Pilipinas."
 
 #: .\IND\templates\IND\INDhelp.html:4 .\IND\templates\IND\INDhelp.html:10
 msgid "Indonesia Help"
 msgstr "Aiuto Indonesia"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\IND\templates\IND\INDhelp.html:7
 msgid ""
 "Rules and gameplay help for Indonesia, Splotter's shipping and production "
 "strategy game. Play Indonesia online for free."
 msgstr ""
+"Regolamento e guida al gioco per Indonesia, il gioco di Splotter incentrato "
+"su spedizioni e produzione. Gioca a Indonesia online gratuitamente."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\IND\templates\IND\INDhelp.html:18
-#, fuzzy, python-format
+#, python-format
 #| msgid ""
 #| "Cannes Rules Available <a class=\"linkOther\" "
 #| "href=\"%(cannes_rules_url)s\" target=\"_blank\" download>here</a>"
@@ -1271,13 +1304,14 @@ msgid ""
 "Indonesia Rules Available <a class=\"linkOther\" href=\"%(ind_rules_url)s\" "
 "target=\"_blank\" download>here</a>"
 msgstr ""
-"Regolamento di Cannes disponibile <a class=\"linkOther\" "
-"href=\"%(cannes_rules_url)s\" target=\"_blank\" download>qui</a>"
+"Regolamento di Indonesia disponibile <a class=\"linkOther\" "
+"href=\"%(ind_rules_url)s\" target=\"_blank\" download>qui</a>"
 
 #: .\IND\templates\IND\INDhelp.html:28
 msgid "You can view your Era cards in the \\"
 msgstr "Puoi visualizzare le tue carte Era nella \\"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\IND\templates\IND\INDhelp.html:36
 msgid ""
 "Change the base map using the Settings icon. The three base maps are only a "
@@ -1285,6 +1319,11 @@ msgid ""
 "(Aegean and Pilipinas) are chosen when the game is created and cannot be "
 "switched in-game."
 msgstr ""
+"Modifica la mappa di base utilizzando l'icona delle Impostazioni (Settings)."
+" Le tre mappe di base rappresentano solo una variazione visiva: le dinamiche"
+" di gioco e la disposizione dei territori rimangono identiche. Le mappe "
+"create dai fan (Aegean e Pilipinas) vengono selezionate al momento della "
+"creazione della partita e non possono essere modificate durante il gioco."
 
 #: .\IND\templates\IND\INDhelp.html:44
 msgid "You can expand / collapse the Player Table using the button next to it"
@@ -1313,8 +1352,8 @@ msgstr ""
 msgid "New Era:"
 msgstr "Nuova Era:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\IND\templates\IND\INDhelp.html:97
-#, fuzzy
 #| msgid ""
 #| "Cards will automatically be discarded if there is no valid territory to "
 #| "place a city. They will also be discarded if there are no more size 1 "
@@ -1335,8 +1374,8 @@ msgstr ""
 msgid "Turn order:"
 msgstr "Ordine di turno:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\IND\templates\IND\INDhelp.html:104
-#, fuzzy
 #| msgid "Remeber - you only get 1 chance to bid."
 msgid "Remember - you only get 1 chance to bid."
 msgstr "Ricorda: hai solo 1 possibilità di fare un'offerta."
@@ -1432,8 +1471,8 @@ msgstr ""
 "spedire altre merci. Pertanto, poiché il numero massimo di consegne "
 "possibili è 2, dovrai ricominciare il tuo turno."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\IND\templates\IND\INDhelp.html:147
-#, fuzzy
 #| msgid ""
 #| "If you only have un-operated shipping companies that cannot expand, your "
 #| "turn will be skipped and one of those companies will be operated at "
@@ -1443,8 +1482,9 @@ msgid ""
 "turn will be skipped and one of those companies will be marked as operated "
 "automatically."
 msgstr ""
-"Se hai solo compagnie di navigazione non gestite che non possono espandersi, "
-"il tuo turno verrà saltato e una di quelle compagnie verrà gestita a caso."
+"Se hai solo compagnie di navigazione non gestite che non possono espandersi,"
+" il tuo turno verrà saltato e una di quelle compagnie verrà segnata per "
+"essere gestita automaticamente."
 
 #: .\IND\templates\IND\INDhelp.html:153
 msgid "Auto Shipping:"
@@ -1550,8 +1590,8 @@ msgstr ""
 "vadano a un particolare giocatore, anche se ciò significa guadagnare meno "
 "soldi nel complesso."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\IND\templates\IND\INDhelp.html:203
-#, fuzzy
 #| msgid ""
 #| "Note: In the above exmple, if C had cost 20 instead, then the algorithm "
 #| "would randomly pick between player B and C, because your relative change "
@@ -1563,10 +1603,10 @@ msgid ""
 "player B would be -20 (either player B gains 10 and you pay 10, or else you "
 "pay player C 20)."
 msgstr ""
-"Nota: nell'esempio sopra, se C avesse invece costato 20, l'algoritmo "
+"Nota: nell'esempio sopra, se C fosse invece costato 20, l'algoritmo "
 "sceglierebbe casualmente tra il giocatore B e C, perché la variazione "
-"relativa al giocatore B sarebbe -20 (o il giocatore B guadagna 10 e tu paghi "
-"10, oppure paghi il giocatore C 20)."
+"relativa al giocatore B sarebbe -20 (o il giocatore B guadagna 10 e tu paghi"
+" 10, oppure paghi il giocatore C 20)."
 
 #: .\IND\templates\IND\INDhelp.html:208
 msgid "City Growth:"
@@ -1586,15 +1626,20 @@ msgstr ""
 msgid "Visual Guide"
 msgstr "Guida visiva"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\IND\templates\IND\INDhelp.html:217
 msgid "Keyboard shortcuts:"
-msgstr ""
+msgstr "Tasti veloci:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\IND\templates\IND\INDhelp.html:218
 msgid ""
 "Enter = confirm / end turn, Esc = reset turn, + / - = adjust the turn-order "
 "bid, A = show available companies and your era-card provinces."
 msgstr ""
+"Invio = conferma / termina turno, Esc = resetta il turno, + / - = regola "
+"l'offerta per l'ordine di turno, A = mostra le compagnie disponibili e la "
+"province della tua carta epoca."
 
 #: .\IND\templates\IND\INDhelp.html:236
 #: .\Lobby\templates\Lobby\lobbyHelp.html:472
@@ -1634,6 +1679,7 @@ msgstr ""
 msgid "R&D (Tech) Statistics"
 msgstr "Statistiche R&S"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\IND\templates\IND\INDstats.html:45
 msgid ""
 "Every R&D track starts at level 1, so an upgrade is one research action "
@@ -1641,10 +1687,10 @@ msgid ""
 "&#37; when upgraded' against the baseline win rate to see how the track is "
 "linked to winning."
 msgstr ""
-"Ogni traccia R&S parte dal livello 1, quindi un potenziamento è un'azione di "
-"ricerca spesa su quella traccia. «Tutti gli altri» sono i giocatori "
-"perdenti. Confronta «Vittorie &#37; quando potenziata» con il tasso di "
-"vittoria di riferimento per vedere come la traccia è legata alla vittoria."
+"Ogni traccia R&S parte dal livello 1, quindi un potenziamento è un'azione di"
+" ricerca spesa su quella traccia. «Tutti gli altri» sono i giocatori "
+"perdenti. Confronta «Vittorie % quando potenziata» con il tasso di vittoria "
+"di riferimento per vedere come la traccia è legata alla vittoria."
 
 #: .\IND\templates\IND\INDstats.html:52 .\Lobby\templates\Lobby\stats.html:78
 #: .\TGZ\templates\TGZ\TGZstats.html:58
@@ -1682,9 +1728,10 @@ msgstr ""
 "per traccia. Le percentuali sono per giocatore; ogni numero di giochi tra "
 "parentesi è cliccabile e apre esattamente quei giochi."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\IND\templates\IND\INDstats.html:118 .\IND\templates\IND\INDstats.html:144
 msgid "R&D track"
-msgstr "Traccia R&S"
+msgstr "Traccia R&D"
 
 #: .\IND\templates\IND\INDstats.html:119
 msgid "Winner avg upgrades"
@@ -1706,12 +1753,13 @@ msgstr "Potenziamenti degli altri (mediana)"
 msgid "Win &#37; when upgraded"
 msgstr "Vittoria % con potenziamento"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\IND\templates\IND\INDstats.html:133 .\IND\templates\IND\INDstats.html:157
 #: .\IND\templates\IND\INDstats.html:159 .\IND\templates\IND\INDstats.html:192
 #: .\IND\templates\IND\INDstats.html:194 .\IND\templates\IND\INDstats.html:228
 #: .\IND\templates\IND\INDstats.html:230
 msgid "games"
-msgstr "Giochi"
+msgstr "giochi"
 
 #: .\IND\templates\IND\INDstats.html:138
 msgid "Upgrade Level Distribution"
@@ -1902,8 +1950,9 @@ msgid ""
 "board game. Play Keyflower online for free."
 msgstr ""
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\KFW\templates\KFW\KFWhelp.html:18
-#, fuzzy, python-format
+#, python-format
 #| msgid ""
 #| "Cannes Rules Available <a class=\"linkOther\" "
 #| "href=\"%(cannes_rules_url)s\" target=\"_blank\" download>here</a>"
@@ -1911,11 +1960,12 @@ msgid ""
 "Keyflower Rules Available <a class='linkOther' href='%(kfw_rules_url)s' "
 "target='_blank' downlod>here</a>"
 msgstr ""
-"Regolamento di Cannes disponibile <a class=\"linkOther\" "
-"href=\"%(cannes_rules_url)s\" target=\"_blank\" download>qui</a>"
+"Regolamento di Keyflower disponibile <a class=\"linkOther\" "
+"href=\"%(kfw_rules_url)s\" target=\"_blank\" download>qui</a>"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\KFW\templates\KFW\KFWhelp.html:22
-#, fuzzy, python-format
+#, python-format
 #| msgid ""
 #| "Cannes Rules Available <a class=\"linkOther\" "
 #| "href=\"%(cannes_rules_url)s\" target=\"_blank\" download>here</a>"
@@ -1923,8 +1973,8 @@ msgid ""
 "Keyflower the Merchants Rules Available <a class='linkOther' "
 "href='%(kfw_merchants_rules_url)s' target='_blank' downlod>here</a>"
 msgstr ""
-"Regolamento di Cannes disponibile <a class=\"linkOther\" "
-"href=\"%(cannes_rules_url)s\" target=\"_blank\" download>qui</a>"
+"Regolamento di Keyflower the Merchants disponibile <a class=\"linkOther\" "
+"href=\"%(kfw_merchants_rules_url)s\" target=\"_blank\" download>qui</a>"
 
 #: .\KFW\templates\KFW\KFWhelp.html:25
 msgid ""
@@ -2027,13 +2077,14 @@ msgstr ""
 "almeno 1 lavoratore blu in più disponibile da utilizzare (più eventuali "
 "lavoratori blu dalla sua collezione \"nascosta\")."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\KFW\templates\KFW\KFWhelp.html:119
 msgid ""
 "With \"High-\" any \"Known\" workers just before a boat is picked will be "
 "moved to \"Unknown\" workers"
 msgstr ""
 "Con \"Alto-\" tutti i lavoratori \"Conosciuti\" appena prima che una barca "
-"venga scelta verranno spostati tra i lavoratori \"Sconosciuti\"."
+"venga scelta verranno spostati tra i lavoratori \"Sconosciuti\""
 
 #: .\KFW\templates\KFW\KFWhelp.html:123
 msgid "Medium Knowledge Level:"
@@ -2304,11 +2355,11 @@ msgid ""
 "starts a revolt, fought with red temples from your hand."
 msgstr ""
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\LBR\templates\LBR\LBRhelp.html:19
-#, fuzzy
 #| msgid "Playing the Game"
 msgid "Placing tiles"
-msgstr "Giocare al Gioco"
+msgstr "Piazzamento tessere"
 
 #: .\LBR\templates\LBR\LBRhelp.html:20
 msgid ""
@@ -2332,11 +2383,11 @@ msgid ""
 "its kingdom."
 msgstr ""
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\LBR\templates\LBR\LBRhelp.html:25
-#, fuzzy
 #| msgid "Game End"
 msgid "Game end"
-msgstr "Fine del gioco"
+msgstr "Fine partita"
 
 #: .\LBR\templates\LBR\LBRhelp.html:26
 msgid ""
@@ -2349,14 +2400,14 @@ msgstr ""
 msgid "Land Between Rivers is loading..."
 msgstr ""
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\LBR\views.py:132 .\LBR\views.py:538
-#, fuzzy
 #| msgid "This will be displayed below the map"
 msgid "This seat is played by the AI"
-msgstr "Questo verrà visualizzato sotto la mappa"
+msgstr "Questo giocatore è gestito dalla IA"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\forms.py:24
-#, fuzzy
 #| msgid "Enter username"
 msgid "Enter a username"
 msgstr "Inserisci il nome utente"
@@ -2413,11 +2464,11 @@ msgstr "Nome utente: questo sarà il tuo nome nel gioco"
 msgid "Email Address - Required for Account Activation"
 msgstr "Indirizzo e-mail: richiesto per l'attivazione dell'account"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\forms.py:176
-#, fuzzy
 #| msgid "Enter username"
 msgid "New username"
-msgstr "Inserisci il nome utente"
+msgstr "Nuovo nome utente"
 
 #: .\Lobby\gameViewHelpers.py:46
 msgid "The game is not Active"
@@ -2526,16 +2577,18 @@ msgstr ""
 "chiesto di fare la tua mossa, o almeno di scrivere ai giocatori della "
 "partita per far sapere che sei ancora interessato."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\rateLimit.py:29
-#, fuzzy
 #| msgid "Too many bug reports. Please try again later."
 msgid "Too many requests. Please try again later."
 msgstr "Troppe segnalazioni di bug. Riprova più tardi."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedFunctions.py:107
 msgid "Your game has been created and is waiting for players<br/>Invite Link: "
 msgstr ""
-"Il tuo gioco è stato creato ed è in attesa di giocatori<br/>Link di invito:"
+"La tua partita è stata creata ed è in attesa di giocatori<br/>Link di "
+"invito: "
 
 #: .\Lobby\sharedFunctions\sharedFunctions.py:109
 #: .\Lobby\sharedFunctions\sharedFunctions.py:119
@@ -2544,13 +2597,14 @@ msgstr ""
 msgid "Copy Link"
 msgstr "Copia collegamento"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedFunctions.py:117
 msgid ""
 "Your Mini Tournament has been created and is waiting for players<br/>Invite "
 "Link: "
 msgstr ""
 "Il tuo Mini Torneo è stato creato ed è in attesa dei giocatori<br/>Link di "
-"invito:"
+"invito: "
 
 #: .\Lobby\sharedFunctions\sharedFunctions.py:1432
 #, python-format
@@ -2562,6 +2616,7 @@ msgstr "Errore: il giocatore '%s' non esiste"
 msgid "Error: Too many players for max %s"
 msgstr "Errore: troppi giocatori per un massimo di %s"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:71
 #: .\Lobby\sharedFunctions\sharedRefs.py:37
 #: .\Lobby\templates\Lobby\createFCM.html:460
@@ -2575,11 +2630,12 @@ msgstr "Errore: troppi giocatori per un massimo di %s"
 #: .\Lobby\templates\Lobby\stats.html:24
 #: .\Lobby\templates\Lobby\tournamentsHelp.html:54
 msgid "Food Chain Magnate"
-msgstr "Magnate della catena alimentare"
+msgstr "Food Chain Magnate"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:72
 msgid "Your Food Chain Magnate game has finished"
-msgstr "Il tuo gioco Food Chain Magnate è terminato"
+msgstr "La tua partita a Food Chain Magnate è terminata"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:73
 msgid "It is your turn in FCM"
@@ -2593,50 +2649,61 @@ msgstr "Clicca qui per giocare a FCM"
 msgid "FCM Bug Report"
 msgstr "Segnalazione bug FCM"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:76
 msgid "Food Chain Magnate - Invitation Received"
-msgstr "Magnate della catena alimentare - Invito ricevuto"
+msgstr "Food Chain Magnate - Invito ricevuto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:77
 msgid "Food Chain Magnate - Tournament Game Started"
-msgstr "Magnate della catena alimentare - Gioco del torneo iniziato"
+msgstr "Food Chain Magnate - Partita del torneo iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:78
 msgid "Food Chain Magnate - Mini Tournament Game Started"
-msgstr "Magnate della catena alimentare - Iniziato il gioco del mini torneo"
+msgstr "Food Chain Magnate - Iniziato il gioco del mini torneo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:79
 msgid "Food Chain Magnate - Tournament Won!"
-msgstr "Magnate della catena alimentare: torneo vinto!"
+msgstr "Food Chain Magnate: torneo vinto!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:80
 msgid "Food Chain Magnate - Mini Tournament Won!"
-msgstr "Magnate della catena alimentare: mini torneo vinto!"
+msgstr "Food Chain Magnate: mini torneo vinto!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:81
 msgid "Your Food Chain Magnate game has started"
-msgstr "Il tuo gioco Food Chain Magnate è iniziato"
+msgstr "La tua partita a Food Chain Magnate è iniziata"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:82
 msgid "A player has declined your invitation for FCM"
 msgstr "Un giocatore ha rifiutato il tuo invito per FCM"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:83
 msgid "Food Chain Magnate - Less than 2 hours to move"
-msgstr "Magnate della catena alimentare - Meno di 2 ore per spostarsi"
+msgstr "Food Chain Magnate - Meno di 2 ore per spostarsi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:84
 msgid "Food Chain Magnate - Turn Expired"
-msgstr "Magnate della catena alimentare - Turno scaduto"
+msgstr "Food Chain Magnate - Turno scaduto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:85
 msgid "Food Chain Magnate - Tournament Open for Signup"
-msgstr "Magnate della catena alimentare - Torneo aperto alle iscrizioni"
+msgstr "Food Chain Magnate - Torneo aperto alle iscrizioni"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:86
 msgid "Food Chain Magnate - Mini Tournament Invitation Received"
-msgstr "Magnate della catena alimentare: ricevuto l'invito al mini torneo"
+msgstr "Food Chain Magnate: ricevuto l'invito al mini torneo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:90
 #: .\Lobby\sharedFunctions\sharedRefs.py:38
 #: .\Lobby\templates\Lobby\about.html:36
@@ -2650,68 +2717,83 @@ msgstr "Magnate della catena alimentare: ricevuto l'invito al mini torneo"
 #: .\Lobby\templates\Lobby\profile.html:488
 #: .\Lobby\templates\Lobby\tournamentsHelp.html:46
 msgid "Horseless Carriage"
-msgstr "Carrozza senza cavalli"
+msgstr "Horseless Carriage"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:91
 msgid "Your Horseless Carriage game has finished"
-msgstr "Il tuo gioco Carrozza senza cavalli è terminato"
+msgstr "La tua partita a Horseless Carriage è terminata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:92
 msgid "It is your turn at Horseless Carriage"
-msgstr "È il tuo turno alla carrozza senza cavalli"
+msgstr "È il tuo turno a Horseless Carriage"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:93
 msgid "Click here to play Horseless Carriage"
-msgstr "Clicca qui per giocare a Carrozza senza cavalli"
+msgstr "Clicca qui per giocare a Horseless Carriage"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:94
 msgid "HLC Bug Report"
 msgstr "Segnalazione bug HLC"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:95
 msgid "Horseless Carriage - Invitation Received"
-msgstr "Carrozza senza cavalli - Invito ricevuto"
+msgstr "Horseless Carriage - Invito ricevuto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:96
 msgid "Horseless Carriage - Tournament Game Started"
-msgstr "Carrozza senza cavalli - Gioco del torneo iniziato"
+msgstr "Horseless Carriage - Partita del torneo iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:97
 msgid "Horseless Carriage - Mini Tournament Game Started"
-msgstr "Carrozza senza cavalli - Gioco del mini torneo iniziato"
+msgstr "Horseless Carriage - Partita del mini torneo iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:98
 msgid "Horseless Carriage - Tournament Won!"
-msgstr "Carrozza senza cavalli - Torneo vinto!"
+msgstr "Horseless Carriage - Torneo vinto!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:99
 msgid "Horseless Carriage - Mini Tournament Won!"
-msgstr "Carrozza senza cavalli - Mini Torneo vinto!"
+msgstr "Horseless Carriage - Mini Torneo vinto!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:100
 msgid "Your Horseless Carriage game has started"
-msgstr "Il tuo gioco della carrozza senza cavalli è iniziato"
+msgstr "La tua partita a Horseless Carriage è iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:101
 msgid "A player has declined your invitation for Horseless Carriage"
-msgstr "Un giocatore ha rifiutato il tuo invito per Carrozza senza cavalli"
+msgstr "Un giocatore ha rifiutato il tuo invito per Horseless Carriage"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:102
 msgid "Horseless Carriage - Less than 2 hours to move"
-msgstr "Carrozza senza cavalli: meno di 2 ore per spostarsi"
+msgstr "Horseless Carriage: meno di 2 ore per spostarsi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:103
 msgid "Horseless Carriage - Turn Expired"
-msgstr "Carrozza senza cavalli - Turno scaduto"
+msgstr "Horseless Carriage - Turno scaduto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:104
 msgid "Horseless Carriage - Tournament Open for Signup"
-msgstr "Carrozza senza cavalli - Torneo aperto alle iscrizioni"
+msgstr "Horseless Carriage - Torneo aperto alle iscrizioni"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:105
 msgid "Horseless Carriage - Mini Tournament Invitation Received"
-msgstr "Carrozza senza cavalli - Invito al mini torneo ricevuto"
+msgstr "Horseless Carriage - Invito al mini torneo ricevuto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:109
 #: .\Lobby\templates\Lobby\about.html:37
 #: .\Lobby\templates\Lobby\createBUS.html:12
@@ -2725,11 +2807,12 @@ msgstr "Carrozza senza cavalli - Invito al mini torneo ricevuto"
 #: .\Lobby\templates\Lobby\stats.html:28
 #: .\Lobby\templates\Lobby\tournamentsHelp.html:50
 msgid "Bus"
-msgstr "Autobus"
+msgstr "Bus"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:110
 msgid "Your Bus game has finished"
-msgstr "Il tuo gioco Bus è terminato"
+msgstr "La tua partita a Bus è terminata"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:111
 msgid "It is your turn at Bus"
@@ -2739,45 +2822,53 @@ msgstr "È il tuo turno al Bus"
 msgid "Click here to play Bus"
 msgstr "Clicca qui per giocare a Bus"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:113
 msgid "Bus Bug Report"
-msgstr "Segnalazione di bug sugli autobus"
+msgstr "Segnalazione di bug su Bus"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:114
 msgid "Bus - Invitation Received"
-msgstr "Autobus - Invito ricevuto"
+msgstr "Bus- Invito ricevuto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:115
 msgid "Bus - Tournament Game Started"
-msgstr "Bus - Gioco del torneo iniziato"
+msgstr "Bus - Partita del torneo iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:116
 msgid "Bus - Mini Tournament Game Started"
-msgstr "Bus - Gioco del mini torneo iniziato"
+msgstr "Bus - Partita del mini torneo iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:117
 msgid "Bus - Tournament Won!"
-msgstr "Autobus - Torneo vinto!"
+msgstr "Bus- Torneo vinto!"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:118
 msgid "Bus - Mini Tournament Won!"
 msgstr "Bus - Mini Torneo Vinto!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:119
 msgid "Your Bus game has started"
-msgstr "Il tuo gioco Bus è iniziato"
+msgstr "La tua partita a Bus è iniziata"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:120
 msgid "A player has declined your invitation for Bus"
 msgstr "Un giocatore ha rifiutato il tuo invito per il Bus"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:121
 msgid "Bus - Less than 2 hours to move"
-msgstr "Autobus - Meno di 2 ore per spostarsi"
+msgstr "Bus - Meno di 2 ore per spostarsi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:122
 msgid "Bus - Turn Expired"
-msgstr "Autobus - Turno scaduto"
+msgstr "Bus - Turno scaduto"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:123
 msgid "Bus - Tournament Open for Signup"
@@ -2787,6 +2878,7 @@ msgstr "Bus - Torneo aperto alle iscrizioni"
 msgid "Bus - Mini Tournament Invitation Received"
 msgstr "Bus - Invito al mini torneo ricevuto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:128
 #: .\Lobby\sharedFunctions\sharedRefs.py:40
 #: .\Lobby\templates\Lobby\about.html:38
@@ -2801,67 +2893,79 @@ msgstr "Bus - Invito al mini torneo ricevuto"
 #: .\Lobby\templates\Lobby\stats.html:25
 #: .\Lobby\templates\Lobby\tournamentsHelp.html:58
 msgid "The Great Zimbabwe"
-msgstr "Il Grande Zimbabwe"
+msgstr "The Great Zimbabwe"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:129
 msgid "Your The Great Zimbabwe game has finished"
-msgstr "Il tuo gioco The Great Zimbabwe è terminato"
+msgstr "La tua partita a The Great Zimbabwe è terminata"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:130
 msgid "It is your turn in The Great Zimbabwe"
 msgstr "È il tuo turno in The Great Zimbabwe"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:131
 msgid "Click here to play The Great Zimbabwe"
-msgstr "Clicca qui per giocare a Il Grande Zimbabwe"
+msgstr "Clicca qui per giocare a The Great Zimbabwe"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:132
 msgid "TGZ Bug Report"
 msgstr "Segnalazione bug TGZ"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:133
 msgid "The Great Zimbabwe - Invitation Received"
-msgstr "Il Grande Zimbabwe - Invito ricevuto"
+msgstr "The Great Zimbabwe - Invito ricevuto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:134
 msgid "The Great Zimbabwe - Tournament Game Started"
-msgstr "Il Grande Zimbabwe - Gioco del torneo iniziato"
+msgstr "The Great Zimbabwe - Partita del torneo iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:135
 msgid "The Great Zimbabwe - Mini Tournament Game Started"
-msgstr "The Great Zimbabwe - Gioco del mini torneo iniziato"
+msgstr "The Great Zimbabwe - Partita del mini torneo iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:136
 msgid "The Great Zimbabwe - Tournament Won!"
-msgstr "Il Grande Zimbabwe: Torneo vinto!"
+msgstr "The Great Zimbabwe: Torneo vinto!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:137
 msgid "The Great Zimbabwe - Mini Tournament Won!"
-msgstr "Il Grande Zimbabwe - Mini Torneo vinto!"
+msgstr "The Great Zimbabwe - Mini Torneo vinto!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:138
 msgid "Your Great Zimbabwe game has started"
-msgstr "La tua partita del Grande Zimbabwe è iniziata"
+msgstr "La tua partita di The Great Zimbabwe è iniziata"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:139
 msgid "A player has declined your invitation for TGZ"
 msgstr "Un giocatore ha rifiutato il tuo invito per TGZ"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:140
 msgid "The Great Zimbabwe - Less than 2 hours to move"
-msgstr "Il Grande Zimbabwe – Meno di 2 ore per spostarsi"
+msgstr "The Great Zimbabwe – Meno di 2 ore per spostarsi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:141
 msgid "The Great Zimbabwe - Turn Expired"
-msgstr "Il Grande Zimbabwe - Turno scaduto"
+msgstr "The Great Zimbabwe - Turno scaduto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:142
 msgid "The Great Zimbabwe - Tournament Open for Signup"
-msgstr "Il Grande Zimbabwe - Torneo aperto alle iscrizioni"
+msgstr "The Great Zimbabwe - Torneo aperto alle iscrizioni"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:143
 msgid "The Great Zimbabwe - Mini Tournament Invitation Received"
-msgstr "Il Grande Zimbabwe - Invito al mini torneo ricevuto"
+msgstr "The Great Zimbabwe - Invito al mini torneo ricevuto"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:147
 #: .\Lobby\sharedFunctions\sharedRefs.py:41
@@ -2937,6 +3041,7 @@ msgstr "Cannes - Torneo aperto alle iscrizioni"
 msgid "Cannes - Mini Tournament Invitation Received"
 msgstr "Cannes - Invito al mini torneo ricevuto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:166
 #: .\Lobby\sharedFunctions\sharedRefs.py:42
 #: .\Lobby\templates\Lobby\about.html:40
@@ -2949,67 +3054,80 @@ msgstr "Cannes - Invito al mini torneo ricevuto"
 #: .\Lobby\templates\Lobby\stats.html:26
 #: .\Lobby\templates\Lobby\tournamentsHelp.html:38
 msgid "Antiquity"
-msgstr "Antichità"
+msgstr "Antiquity"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:167
 msgid "Your Antiquity game has finished"
-msgstr "Il tuo gioco Antichità è terminato"
+msgstr "La tua partita Antiquity è terminata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:168
 msgid "It is your turn in Antiquity"
-msgstr "È il tuo turno nell'Antichità"
+msgstr "È il tuo turno in Antiquity"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:169
 msgid "Click here to play Antiquity"
-msgstr "Clicca qui per giocare ad Antichità"
+msgstr "Clicca qui per giocare ad Antiquity"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:170
 msgid "AQY Bug Report"
 msgstr "Segnalazione bug AQY"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:171
 msgid "Antiquity - Invitation Received"
-msgstr "Antichità - Invito ricevuto"
+msgstr "Antiquity - Invito ricevuto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:172
 msgid "Antiquity - Tournament Game Started"
-msgstr "Antichità - Gioco del torneo iniziato"
+msgstr "Antiquity - Partita del torneo iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:173
 msgid "Antiquity - Mini Tournament Game Started"
-msgstr "Antichità - Gioco Mini Torneo iniziato"
+msgstr "Antiquity - Gioco Mini Torneo iniziato"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:174
 msgid "Antiquity - Tournament Won!"
-msgstr "Antichità - Torneo vinto!"
+msgstr "Antiquity - Torneo vinto!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:175
 msgid "Antiquity - Mini Tournament Won!"
-msgstr "Antichità - Mini Torneo Vinto!"
+msgstr "Antiquity - Mini Torneo Vinto!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:176
 msgid "Your Antiquity game has started"
-msgstr "Il tuo gioco Antichità è iniziato"
+msgstr "La tua partita a Antiquity è iniziata"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:177
 msgid "A player has declined your invitation for Antiquity"
 msgstr "Un giocatore ha rifiutato il tuo invito per Antiquity"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:178
 msgid "Antiquity - Less than 2 hours to move"
-msgstr "Antichità - Meno di 2 ore per spostarsi"
+msgstr "Antiquity - Meno di 2 ore per spostarsi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:179
 msgid "Antiquity - Turn Expired"
-msgstr "Antichità - Turno scaduto"
+msgstr "Antiquity - Turno scaduto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:180
 msgid "Antiquity - Tournament Open for Signup"
-msgstr "Antichità - Torneo aperto alle iscrizioni"
+msgstr "Antiquity - Torneo aperto alle iscrizioni"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:181
 msgid "Antiquity - Mini Tournament Invitation Received"
-msgstr "Antichità: ricevuto l'invito al mini torneo"
+msgstr "Antiquity: ricevuto l'invito al mini torneo"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:185
 #: .\Lobby\sharedFunctions\sharedRefs.py:43
@@ -3101,9 +3219,10 @@ msgstr "Indonesia - Ricevuto l'invito al mini torneo"
 msgid "Keyflower"
 msgstr "Fiore chiave"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:205
 msgid "Your Keyflower game has finished"
-msgstr "Il tuo gioco Keyflower è terminato"
+msgstr "La tua partita a Keyflower è terminata"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:206
 msgid "It is your turn in Keyflower"
@@ -3121,13 +3240,15 @@ msgstr "Segnalazione bug di Keyflower"
 msgid "Keyflower - Invitation Received"
 msgstr "Keyflower - Invito ricevuto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:210
 msgid "Keyflower - Tournament Game Started"
-msgstr "Keyflower - Gioco del torneo iniziato"
+msgstr "Keyflower - Partita del torneo iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:211
 msgid "Keyflower - Mini Tournament Game Started"
-msgstr "Keyflower - Gioco del mini torneo iniziato"
+msgstr "Keyflower - Partita del mini torneo iniziata"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:212
 msgid "Keyflower - Tournament Won!"
@@ -3137,9 +3258,10 @@ msgstr "Keyflower - Torneo vinto!"
 msgid "Keyflower - Mini Tournament Won!"
 msgstr "Keyflower - Mini Torneo vinto!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:214
 msgid "Your Keyflower game has started"
-msgstr "Il tuo gioco Keyflower è iniziato"
+msgstr "La tua partita a Keyflower è iniziata"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:215
 msgid "A player has declined your invitation for Keyflower"
@@ -3174,9 +3296,10 @@ msgstr "Keyflower - Invito al mini torneo ricevuto"
 msgid "Web"
 msgstr "Rete"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:224
 msgid "Your Web game has finished"
-msgstr "Il tuo gioco sul Web è terminato"
+msgstr "La tua partita a Web è terminata"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:225
 msgid "It is your turn in Web"
@@ -3194,13 +3317,15 @@ msgstr "Segnalazione di bug Web"
 msgid "Web - Invitation Received"
 msgstr "Web - Invito ricevuto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:229
 msgid "Web - Tournament Game Started"
-msgstr "Web - Gioco del torneo iniziato"
+msgstr "Web - Partita del torneo iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:230
 msgid "Web - Mini Tournament Game Started"
-msgstr "Web - Gioco del mini torneo iniziato"
+msgstr "Web - Partita del mini torneo iniziata"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:231
 msgid "Web - Tournament Won!"
@@ -3210,9 +3335,10 @@ msgstr "Web - Torneo vinto!"
 msgid "Web - Mini Tournament Won!"
 msgstr "Web - Mini Torneo vinto!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:233
 msgid "Your Web game has started"
-msgstr "Il tuo gioco sul Web è iniziato"
+msgstr "La tua partita a Web è iniziata"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:234
 msgid "A player has declined your invitation for Web"
@@ -3234,6 +3360,7 @@ msgstr "Web - Torneo aperto per le iscrizioni"
 msgid "Web - Mini Tournament Invitation Received"
 msgstr "Web - Invito al mini torneo ricevuto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:242
 #: .\Lobby\sharedFunctions\sharedRefs.py:46
 #: .\Lobby\templates\Lobby\createRNB.html:126
@@ -3244,75 +3371,90 @@ msgstr "Web - Invito al mini torneo ricevuto"
 #: .\Lobby\templates\Lobby\newGames.html:24
 #: .\Lobby\templates\Lobby\newMiniTournaments.html:19
 msgid "Roads & Boats"
-msgstr "Strade e barche"
+msgstr "Roads & Boats"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:243
 msgid "Your Roads & Boats game has finished"
-msgstr "Il gioco Strade e barche è terminato"
+msgstr "Il gioco Roads & Boats è terminato"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:244
 msgid "It is your turn in Roads & Boats"
-msgstr "È il tuo turno in Strade e Barche"
+msgstr "È il tuo turno in Roads & Boats"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:245
 msgid "Click here to play Roads & Boats"
-msgstr "Clicca qui per giocare a Strade e Barche"
+msgstr "Clicca qui per giocare a Roads & Boats"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:246
 msgid "RNB Bug Report"
 msgstr "Segnalazione bug RNB"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:247
 msgid "Roads & Boats - Invitation Received"
-msgstr "Strade e barche - Invito ricevuto"
+msgstr "Roads & Boats - Invito ricevuto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:248
 msgid "Roads & Boats - Tournament Game Started"
-msgstr "Strade e barche - Gioco del torneo iniziato"
+msgstr "Roads & Boats - Partita del torneo iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:249
 msgid "Roads & Boats - Mini Tournament Game Started"
-msgstr "Strade e barche - Gioco del mini torneo iniziato"
+msgstr "Roads & Boats - Partita del mini torneo iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:250
 msgid "Roads & Boats - Tournament Won!"
-msgstr "Strade e barche: torneo vinto!"
+msgstr "Roads & Boats: torneo vinto!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:251
 msgid "Roads & Boats - Mini Tournament Won!"
-msgstr "Strade e Barche - Mini Torneo vinto!"
+msgstr "Roads & Boats - Mini Torneo vinto!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:252
 msgid "Your Roads & Boats game has started"
-msgstr "Il gioco Strade e barche è iniziato"
+msgstr "La partita a Roads & Boats è iniziata"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:253
 msgid "A player has declined your invitation for R&B"
 msgstr "Un giocatore ha rifiutato il tuo invito per R&B"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:254
 msgid "Roads & Boats - Less than 2 hours to move"
-msgstr "Strade e Barche - Meno di 2 ore per spostarsi"
+msgstr "Roads & Boats - Meno di 2 ore per spostarsi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:255
 msgid "Roads & Boats - Turn Expired"
-msgstr "Strade e barche - Turno scaduto"
+msgstr "Roads & Boats - Turno scaduto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:256
 msgid "Roads & Boats - Tournament Open for Signup"
-msgstr "Strade e barche - Torneo aperto alle iscrizioni"
+msgstr "Roads & Boats - Torneo aperto alle iscrizioni"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:257
 msgid "Roads & Boats - Mini Tournament Invitation Received"
-msgstr "Strade e barche: ricevuto l'invito al mini torneo"
+msgstr "Roads & Boats: ricevuto l'invito al mini torneo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:259
 msgid "You can set a move in Roads & Boats"
-msgstr "Puoi impostare una mossa in Strade e Barche"
+msgstr "Puoi impostare una mossa in Roads & Boats"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:260
 msgid "You need to fix your move in Roads & Boats"
-msgstr "Devi correggere la tua mossa in Strade e barche"
+msgstr "Devi correggere la tua mossa in Roads & Boats"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:264
 #: .\Lobby\sharedFunctions\sharedRefs.py:47
@@ -3327,191 +3469,192 @@ msgstr "Devi correggere la tua mossa in Strade e barche"
 msgid "UR: 1830 BC"
 msgstr "UR: 1830 a.C"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:265
-#, fuzzy
 #| msgid "Your Bus game has finished"
 msgid "Your UR: 1830 BC game has finished"
-msgstr "Il tuo gioco Bus è terminato"
+msgstr "La tua partita a UR: 1830 BC è terminata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:266
-#, fuzzy
 #| msgid "It is your turn in FCM"
 msgid "It is your turn in UR: 1830 BC"
-msgstr "È il tuo turno in FCM"
+msgstr "È il tuo turno in UR: 1830 BC"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:267
-#, fuzzy
 #| msgid "Click here to play FCM"
 msgid "Click here to play UR: 1830 BC"
-msgstr "Clicca qui per giocare a FCM"
+msgstr "Clicca qui per giocare a UR: 1830 BC"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:268
-#, fuzzy
 #| msgid "RNB Bug Report"
 msgid "URR Bug Report"
-msgstr "Segnalazione bug RNB"
+msgstr "Segnalazione bug UR: 1830 BC"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:269
-#, fuzzy
 #| msgid "Bus - Invitation Received"
 msgid "UR: 1830 BC - Invitation Received"
-msgstr "Autobus - Invito ricevuto"
+msgstr "UR: 1830 BC - Invito ricevuto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:270
-#, fuzzy
 #| msgid "Bus - Tournament Game Started"
 msgid "UR: 1830 BC - Tournament Game Started"
-msgstr "Bus - Gioco del torneo iniziato"
+msgstr "UR: 1830 BC - Partita del torneo iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:271
-#, fuzzy
 #| msgid "Bus - Mini Tournament Game Started"
 msgid "UR: 1830 BC - Mini Tournament Game Started"
-msgstr "Bus - Gioco del mini torneo iniziato"
+msgstr "UR: 1830 BC - Partita del mini torneo iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:272
-#, fuzzy
 #| msgid "Bus - Tournament Won!"
 msgid "UR: 1830 BC - Tournament Won!"
-msgstr "Autobus - Torneo vinto!"
+msgstr "UR: 1830 BC - Torneo vinto!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:273
-#, fuzzy
 #| msgid "Bus - Mini Tournament Won!"
 msgid "UR: 1830 BC - Mini Tournament Won!"
-msgstr "Bus - Mini Torneo Vinto!"
+msgstr "UR: 1830 BC - Mini Torneo Vinto!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:274
-#, fuzzy
 #| msgid "Your Bus game has started"
 msgid "Your UR: 1830 BC game has started"
-msgstr "Il tuo gioco Bus è iniziato"
+msgstr "La tua partita a UR: 1830 BC è iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:275
-#, fuzzy
 #| msgid "A player has declined your invitation for R&B"
 msgid "A player has declined your invitation for UR: 1830 BC"
-msgstr "Un giocatore ha rifiutato il tuo invito per R&B"
+msgstr "Un giocatore ha rifiutato il tuo invito per UR: 1830 BC"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:276
-#, fuzzy
 #| msgid "Bus - Less than 2 hours to move"
 msgid "UR: 1830 BC - Less than 2 hours to move"
-msgstr "Autobus - Meno di 2 ore per spostarsi"
+msgstr "UR: 1830 BC - Meno di 2 ore per fare una mossa"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:277
-#, fuzzy
 #| msgid "Bus - Turn Expired"
 msgid "UR: 1830 BC - Turn Expired"
-msgstr "Autobus - Turno scaduto"
+msgstr "UR: 1830 BC - Turno scaduto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:278
-#, fuzzy
 #| msgid "Bus - Tournament Open for Signup"
 msgid "UR: 1830 BC - Tournament Open for Signup"
-msgstr "Bus - Torneo aperto alle iscrizioni"
+msgstr "UR: 1830 BC - Torneo aperto alle iscrizioni"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:279
-#, fuzzy
 #| msgid "Bus - Mini Tournament Invitation Received"
 msgid "UR: 1830 BC - Mini Tournament Invitation Received"
-msgstr "Bus - Invito al mini torneo ricevuto"
+msgstr "UR: 1830 BC - Invito al mini torneo ricevuto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:283
 #: .\Lobby\sharedFunctions\sharedRefs.py:48
 #: .\Lobby\templates\Lobby\createDDL.html:11
 msgid "Duck Dealer"
-msgstr "Commerciante di anatre"
+msgstr "Duck Dealer"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:284
-#, fuzzy
 #| msgid "Your Keyflower game has finished"
 msgid "Your Duck Dealer game has finished"
-msgstr "Il tuo gioco Keyflower è terminato"
+msgstr "La tua partita a Duck Dealer è terminata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:285
-#, fuzzy
 #| msgid "It is your turn in Keyflower"
 msgid "It is your turn in Duck Dealer"
-msgstr "È il tuo turno a Keyflower"
+msgstr "È il tuo turno a Duck Dealer"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:286
-#, fuzzy
 #| msgid "Click here to play Keyflower"
 msgid "Click here to play Duck Dealer"
-msgstr "Clicca qui per giocare a Keyflower"
+msgstr "Clicca qui per giocare a Duck Dealer"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:287
-#, fuzzy
 #| msgid "HLC Bug Report"
 msgid "DDL Bug Report"
-msgstr "Segnalazione bug HLC"
+msgstr "Segnalazione bug DDL"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:288
-#, fuzzy
 #| msgid "Keyflower - Invitation Received"
 msgid "Duck Dealer - Invitation Received"
-msgstr "Keyflower - Invito ricevuto"
+msgstr "Duck Dealer - Invito ricevuto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:289
-#, fuzzy
 #| msgid "Keyflower - Tournament Game Started"
 msgid "Duck Dealer - Tournament Game Started"
-msgstr "Keyflower - Gioco del torneo iniziato"
+msgstr "Duck Dealer - Partita del torneo iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:290
-#, fuzzy
 #| msgid "Keyflower - Mini Tournament Game Started"
 msgid "Duck Dealer - Mini Tournament Game Started"
-msgstr "Keyflower - Gioco del mini torneo iniziato"
+msgstr "Duck Dealer - Partita del mini torneo iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:291
-#, fuzzy
 #| msgid "Keyflower - Tournament Won!"
 msgid "Duck Dealer - Tournament Won!"
-msgstr "Keyflower - Torneo vinto!"
+msgstr "Duck Dealer - Torneo vinto!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:292
-#, fuzzy
 #| msgid "Keyflower - Mini Tournament Won!"
 msgid "Duck Dealer - Mini Tournament Won!"
-msgstr "Keyflower - Mini Torneo vinto!"
+msgstr "Duck Dealer - Mini Torneo vinto!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:293
-#, fuzzy
 #| msgid "Your Keyflower game has started"
 msgid "Your Duck Dealer game has started"
-msgstr "Il tuo gioco Keyflower è iniziato"
+msgstr "La tua partita a Duck Dealer è iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:294
-#, fuzzy
 #| msgid "A player has declined your invitation for Keyflower"
 msgid "A player has declined your invitation for Duck Dealer"
-msgstr "Un giocatore ha rifiutato il tuo invito per Keyflower"
+msgstr "Un giocatore ha rifiutato il tuo invito per Duck Dealer"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:295
-#, fuzzy
 #| msgid "Keyflower - Less than 2 hours to move"
 msgid "Duck Dealer - Less than 2 hours to move"
-msgstr "Keyflower - Meno di 2 ore per spostarsi"
+msgstr "Duck Dealer - Meno di 2 ore per fare una mossa"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:296
-#, fuzzy
 #| msgid "Keyflower - Turn Expired"
 msgid "Duck Dealer - Turn Expired"
-msgstr "Keyflower - Turno scaduto"
+msgstr "Duck Dealer - Turno scaduto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:297
-#, fuzzy
 #| msgid "Keyflower - Tournament Open for Signup"
 msgid "Duck Dealer - Tournament Open for Signup"
-msgstr "Keyflower - Torneo aperto alle iscrizioni"
+msgstr "Duck Dealer Torneo aperto alle iscrizioni"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:298
-#, fuzzy
 #| msgid "Keyflower - Mini Tournament Invitation Received"
 msgid "Duck Dealer - Mini Tournament Invitation Received"
-msgstr "Keyflower - Invito al mini torneo ricevuto"
+msgstr "Duck Dealer - Ricevuto invito al mini torneo"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:303
 #: .\Lobby\sharedFunctions\sharedRefs.py:361
@@ -3527,9 +3670,10 @@ msgstr "Keyflower - Invito al mini torneo ricevuto"
 msgid "Game"
 msgstr "Gioco"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:304
 msgid "Your game has finished"
-msgstr "Il tuo gioco è finito"
+msgstr "La tua partita è finita"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:305
 msgid "It is your turn"
@@ -3549,9 +3693,10 @@ msgstr "Segnalazione di bug"
 msgid "Invitation Received"
 msgstr "Invito ricevuto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:309
 msgid "Tournament Game Started"
-msgstr "Gioco del torneo iniziato"
+msgstr "Partita del torneo iniziata"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:310
 msgid "Mini Tournament Game Started"
@@ -3565,9 +3710,10 @@ msgstr "Torneo vinto!"
 msgid "Mini Tournament Won!"
 msgstr "Mini Torneo vinto!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:313
 msgid "Your game has started"
-msgstr "Il tuo gioco è iniziato"
+msgstr "La tua partita è iniziata"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:314
 msgid "A player has declined your invitation"
@@ -3764,11 +3910,14 @@ msgstr ""
 "Meno di 2 ore di tempo di mossa standard su OnlineBoardGamers!\n"
 "%(boxName)s: %(gameName)s"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:1492
 msgid "You could be kicked out at any time. Please move ASAP"
 msgstr ""
-"Potresti essere espulso in qualsiasi momento. Muoviti il prima possibile."
+"Potresti essere espulso in qualsiasi momento. Fai una mossa IL PRIMA "
+"POSSIBILE"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:1494
 #, python-format
 msgid ""
@@ -3776,16 +3925,17 @@ msgid ""
 "other players can kick you. Please move ASAP"
 msgstr ""
 "Ora stai usando il Flexi-Time. Rimanente: %(flexiTime)s. Quando sarà "
-"esaurito, gli altri giocatori potranno espellerti. Muoviti il prima "
-"possibile."
+"esaurito, gli altri giocatori potranno espellerti. Muoviti IL PRIMA "
+"POSSIBILE"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:1496
 msgid ""
 "Your move time and Flexi-Time are used up. Other players can now kick you. "
 "Please move ASAP"
 msgstr ""
-"Il tuo tempo di mossa e il Flexi-Time sono esauriti. Gli altri giocatori ora "
-"possono espellerti. Muoviti il prima possibile."
+"Il tuo tempo di mossa e il Flexi-Time sono esauriti. Gli altri giocatori ora"
+" possono espellerti. Fai una mossa IL PRIMA POSSIBILE"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:1497
 #, python-format
@@ -3800,12 +3950,13 @@ msgstr ""
 msgid "It is Your Turn at OnlineBoardGamers.com"
 msgstr "È il tuo turno su OnlineBoardGamers.com"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:1558
 msgid ""
 "You have not moved for 24hrs at OnlineBoardGamers!\n"
 "Please make a move to keep the games going! Thanks!"
 msgstr ""
-"Non ti sei mosso per 24 ore su OnlineBoardGamers!\n"
+"Non hai fatto una mossa per 24 ore su OnlineBoardGamers!\n"
 "Per favore, fai una mossa per continuare i giochi! Grazie!"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:1611
@@ -3822,63 +3973,72 @@ msgstr ""
 msgid "Open game"
 msgstr "Apri il gioco"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:1915
 #, python-format
 msgid ""
 "🔥 %(game)s has a shared %(days)s-day streak. Take a turn before midnight "
 "UTC to keep it alive; one turn by any player meets today's goal."
 msgstr ""
-"🔥 %(game)s ha una serie condivisa di %(days)s giorni. Fai un turno prima di "
-"mezzanotte UTC per tenerla viva; un turno di qualsiasi giocatore soddisfa "
-"l'obiettivo di oggi."
+"🔥 %(game)s ha una serie giornaliera condivisa di %(days)s giorni. Fai un "
+"turno prima di mezzanotte UTC per tenerla viva; un turno di qualsiasi "
+"giocatore soddisfa l'obiettivo di oggi."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedNotifications.py:1916
 msgid "Your game's streak is about to expire"
-msgstr "La serie della tua partita sta per scadere"
+msgstr "La serie giornaliera della tua partita sta per scadere"
 
 #: .\Lobby\sharedFunctions\sharedNotifications.py:1928
 msgid "A player asked you to take your turn"
 msgstr "Un giocatore ti ha chiesto di fare la tua mossa"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:39
 msgid "BUS"
-msgstr "AUTOBUS"
+msgstr "BUS"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:49
 #: .\Lobby\templates\Lobby\createROW.html:11
 msgid "Ranchers of the Old West"
 msgstr "Ranchers of the Old West"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:50
 #: .\Lobby\templates\Lobby\createNTR.html:12
 msgid "Napoleon's Triumph"
-msgstr ""
+msgstr "Trionfo di Napoleone"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:51
 #: .\Lobby\templates\Lobby\createLBR.html:12
 msgid "Land Between Rivers"
-msgstr ""
+msgstr "Terra fra i fiumi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:55
 msgid "Discord"
-msgstr "Discordia"
+msgstr "Discord"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:56
 msgid "Slack"
-msgstr "Lento"
+msgstr "Slack"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:57
 msgid "Telegram"
-msgstr "Telegramma"
+msgstr "Telegram"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:58
 #: .\Lobby\templates\Lobby\profile.html:768
 msgid "Other"
 msgstr "Altro"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:85
 msgid "Pending"
-msgstr "In attesa di"
+msgstr "In attesa"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:86
 #: .\Lobby\templates\Lobby\tournaments\MiniTournament.html:73
@@ -3895,11 +4055,12 @@ msgstr "Privato"
 msgid "In Progress"
 msgstr "In corso"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:89
 #: .\Lobby\templates\Lobby\lobby.html:139
 #: .\Lobby\templates\Lobby\tournaments\AllMiniTournaments.html:84
 msgid "Finished"
-msgstr "Concluse"
+msgstr "Finito"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:99
 #: .\Lobby\templates\Lobby\createNTR.html:51
@@ -3908,10 +4069,11 @@ msgstr "Concluse"
 msgid "Rounds"
 msgstr "Turni"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:100
 #: .\Lobby\templates\Lobby\tournamentsHelp.html:91
 msgid "Knockout"
-msgstr "Tramortire"
+msgstr "Espulso"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:101
 #: .\Lobby\templates\Lobby\createNTR.html:52
@@ -3936,9 +4098,10 @@ msgstr "Punti"
 msgid "Multi Game"
 msgstr "Gioco multiplo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:134
 msgid "PENDING"
-msgstr "IN ATTESA DI"
+msgstr "IN ATTESA"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:136
 msgid "OPEN FOR SIGNUP"
@@ -3960,11 +4123,12 @@ msgstr "2°:"
 msgid "3rd:"
 msgstr "3°:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:274
 #: .\Lobby\sharedFunctions\sharedRefs.py:357
 #: .\Lobby\sharedFunctions\sharedRefs.py:692
 msgid "Round"
-msgstr "Girare"
+msgstr "Turno"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:335
 msgid "Points (Lives)"
@@ -3990,18 +4154,21 @@ msgstr "Punti (vite)"
 msgid "Winner"
 msgstr "Vincitore"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:400
 #: .\Lobby\sharedFunctions\sharedRefs.py:405
 msgid "BYES:"
-msgstr "B SÌ:"
+msgstr "PASSAGGIO AUTOMATICO:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:421
 msgid "Setup - Draft Modules"
-msgstr "Configurazione - Bozze di moduli"
+msgstr "Impostazioni - Estrazione Moduli"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:423
 msgid "Setup - Urban Planning"
-msgstr "Impostazione - Urbanistica"
+msgstr "Impostazione - Pianificazione Urbana"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:425
 msgid "Setup - Restaurants"
@@ -4031,9 +4198,10 @@ msgstr "Ora di cena"
 msgid "Payday"
 msgstr "Giorno di paga"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:439
 msgid "Marketing Campaigns"
-msgstr "Campagne di marketing"
+msgstr "Campagne pubblcitarie"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:441
 msgid "Clean up"
@@ -4054,29 +4222,33 @@ msgstr "Ripulire"
 msgid "Game End"
 msgstr "Fine del gioco"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:445
 msgid "Pizza Milestone"
-msgstr "Pietra miliare della pizza"
+msgstr "Traguardo della pizza"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:447
 msgid "Coffee Shop Milestone"
-msgstr "Pietra miliare della caffetteria"
+msgstr "Traguardo della caffetteria"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:449
 msgid "Choose CEO Bonus"
 msgstr "Scegli Bonus CEO"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:455
 msgid "Factory Setup"
-msgstr "Configurazione di fabbrica"
+msgstr "Configurazione della fabbrica"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:457
 msgid "Research"
 msgstr "Ricerca"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:459
 msgid "Set Focus"
-msgstr "Set Focus"
+msgstr "Decidi il Focus"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:461
 msgid "Build Factory"
@@ -4094,25 +4266,29 @@ msgstr "Vendere"
 msgid "Increase Expectations"
 msgstr "Aumentare le aspettative"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:471
 msgid "Grow Demands"
-msgstr "Aumentare le richieste"
+msgstr "Aumentare la domanda"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:478
 msgid "Setup Buildings"
-msgstr "Configurazione degli edifici"
+msgstr "Impostazione degli edifici"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:480
 msgid "Setup Lines"
-msgstr "Linee di installazione"
+msgstr "Impostazione delle Linee"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:482
 msgid "Choose Actions"
 msgstr "Scegli Azioni"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:484
 msgid "Line Expansion"
-msgstr "Espansione di linea"
+msgstr "Espansione della linea"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:486
 msgid "Add a Bus"
@@ -4197,21 +4373,24 @@ msgstr "Posizionare la prima città"
 msgid "All Rise"
 msgstr "Tutti in piedi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:534
 msgid "City Building"
-msgstr "Edificio della città"
+msgstr "Costruzione Città"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:536
 msgid "Turn Order"
 msgstr "Ordine di turno"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:538
 msgid "Countryside Building"
-msgstr "Edificio di campagna"
+msgstr "Costruzione in Campagna"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:540
 msgid "Storage"
-msgstr "Magazzinaggio"
+msgstr "Magazzino"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:542
 msgid "Harvest"
@@ -4233,9 +4412,10 @@ msgstr "Inquinamento"
 msgid "New Era"
 msgstr "Nuova Era"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:560
 msgid "Turn Order Bidding"
-msgstr "Turno di offerte per l'ordine"
+msgstr "Offerta per l'Ordine di Turno"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:562
 msgid "Mergers"
@@ -4269,9 +4449,10 @@ msgstr "Crescita della città"
 msgid "Bidding & Actions"
 msgstr "Offerte e azioni"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:593
 msgid "Collect Boat Resources"
-msgstr "Raccogli risorse per la barca"
+msgstr "Raccogli risorse dalla nave"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:595
 msgid "Village Expansion"
@@ -4290,9 +4471,10 @@ msgstr "Punteggio finale"
 msgid "Bidding & Actions-B"
 msgstr "Offerte e azioni-B"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:616
 msgid "Choose Home Tile"
-msgstr "Scegli Piastrella casa"
+msgstr "Scegli Piastrella di partenza (Home)"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:618
 msgid "Conflict Decision: Production"
@@ -4334,9 +4516,10 @@ msgstr "Preghiera in conflitto: costruire"
 msgid "Conflict Turn Order: Building"
 msgstr "Ordine di turno in conflitto: Costruzione"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:640
 msgid "Building"
-msgstr "Edificio"
+msgstr "Costruire"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:642
 msgid "Conflict Decision: Wonder"
@@ -4370,25 +4553,27 @@ msgstr "Sviluppo"
 msgid "Rainy Season"
 msgstr "Stagione delle piogge"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:672
 #: .\Lobby\sharedFunctions\sharedRefs.py:683
 msgid "Setup"
-msgstr "Impostare"
+msgstr "Impostazioni"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:674
 #: .\Lobby\sharedFunctions\sharedRefs.py:685
 msgid "Main"
 msgstr "Principale"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:694
 msgid "Allied Turn"
-msgstr ""
+msgstr "Turno Alleati"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:696
-#, fuzzy
 #| msgid "Current Turn"
 msgid "French Turn"
-msgstr "Turno in corso"
+msgstr "Turno Francia"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:711
 msgid "12h kickout + 24h Flexi-Time"
@@ -4403,9 +4588,10 @@ msgstr "Espulsione dopo 1 giorno + 24 h di Flexi-Time"
 msgid "%(days)s days kickout + 24h Flexi-Time"
 msgstr "Espulsione dopo %(days)s giorni + 24 h di Flexi-Time"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:723
 msgid "Live"
-msgstr "Vivere"
+msgstr "Dal vivo"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:725
 msgid "Fast<br/>(Several moves/day)"
@@ -4433,25 +4619,30 @@ msgstr "Moduli casuali"
 msgid "Excluded: %(modules)s"
 msgstr "Esclusi: %(modules)s"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:984
 msgid "Use Schism Expansion - Random Mix"
-msgstr "Usa Espansione Scisma - Mix Casuale"
+msgstr "Usa Espansione Schism - Mix Casuale"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:986
 msgid "Use Schism Expansion - 4/4 Mix"
-msgstr "Usa Espansione Scisma - Mix 4/4"
+msgstr "Usa Espansione Schism - Mix 4/4"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:988
 msgid "Use Schism Expansion - All SChism"
-msgstr "Usa l'espansione Scisma - Tutti gli SChismi"
+msgstr "Usa l'espansione Schism - Tutti gli SChismi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:992
 msgid "Custom gods and Specs VR"
-msgstr "Dei personalizzati e specifiche VR"
+msgstr "Divinità personalizzate e specifiche VR"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:994
 msgid "Custom gods"
-msgstr "Dei personalizzati"
+msgstr "Divinità personalizzate"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:996
 msgid "Custom Spec VR"
@@ -4504,19 +4695,22 @@ msgstr "Gioco esperto"
 msgid "Use Expansion"
 msgstr "Usa l'espansione"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:1103
 msgid "Smalll Table"
-msgstr "Tavolino"
+msgstr "Plancia piccola"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:1105
 #: .\Lobby\templates\Lobby\lobby_icons.html:95
 msgid "Medium Table"
-msgstr "Tavolo medio"
+msgstr "Plancia media"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:1107
 #: .\Lobby\templates\Lobby\lobby_icons.html:96
 msgid "Large Table"
-msgstr "Tavolo grande"
+msgstr "Plancia grande"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:1109
 msgid "Low Junk"
@@ -4543,9 +4737,10 @@ msgstr "Solo automobili"
 msgid "Trucks Only"
 msgstr "Solo camion"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:1156
 msgid "Sports Only"
-msgstr "Solo sport"
+msgstr "Solo auto sportive"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:1158
 #: .\Lobby\sharedFunctions\sharedRefs.py:1161
@@ -4557,10 +4752,11 @@ msgstr "Includi automobili"
 msgid "Include Trucks"
 msgstr "Includi camion"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:1162
 #: .\Lobby\sharedFunctions\sharedRefs.py:1165
 msgid "Include Sports"
-msgstr "Includi sport"
+msgstr "Includi auto sportive"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:1167
 msgid "Extra Mainlines"
@@ -4589,11 +4785,12 @@ msgstr "Utilizzare il sussidio alla fusione"
 msgid "Use Shipping Subsidy"
 msgstr "Utilizza il sussidio di spedizione"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:1220
 msgid ""
 "Low Knowledge\n"
 "of Hidden Info"
-msgstr "Scarsa conoscenza delle informazioni nascoste"
+msgstr "Bassa conoscenza delle informazioni nascoste"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:1222
 msgid ""
@@ -4615,12 +4812,12 @@ msgstr "Elevata conoscenza delle informazioni nascoste"
 msgid "Use Merchants Expansion"
 msgstr "Usa l'espansione dei commercianti"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:1233
 #: .\Lobby\templates\Lobby\createKFW.html:201
-#, fuzzy
 #| msgid "Use Merchants Expansion"
 msgid "Use Farmers Expansion"
-msgstr "Usa l'espansione dei commercianti"
+msgstr "Usa l'espansione dei contadini"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:1235
 #: .\Lobby\templates\Lobby\createKFW.html:206
@@ -4638,10 +4835,11 @@ msgstr "Seconda edizione"
 msgid "Rails to the North"
 msgstr "Rails to the North"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:1287
 #: .\Lobby\templates\Lobby\createROW.html:167
 msgid "Simmental cattle"
-msgstr "Simmental cattle"
+msgstr "Mandria Simmental"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:1289
 msgid "Strategic mode"
@@ -4674,9 +4872,10 @@ msgstr "Building 11"
 msgid "Building 13"
 msgstr "Building 13"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:1303
 msgid "Garth automa"
-msgstr "Garth automa"
+msgstr "Automa Garth"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:1337
 #: .\Lobby\templates\Lobby\createRNB2.html:227
@@ -4720,11 +4919,12 @@ msgstr "Aerei"
 msgid "Bombs"
 msgstr "Bombe"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:1351
 #: .\Lobby\templates\Lobby\createRNB2.html:276
 #: .\Lobby\templates\Lobby\lobby_icons.html:127
 msgid "Jump Start"
-msgstr "Salta Inizia"
+msgstr "Salta Inizio"
 
 #: .\Lobby\sharedFunctions\sharedRefs.py:1353
 msgid ""
@@ -4734,25 +4934,27 @@ msgstr ""
 "Regole della miniera in solitario\n"
 "Risolto il problema relativo all'output della miniera"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:1402
 #: .\Lobby\templates\Lobby\createNTR.html:214
 #: .\NTR\templates\NTR\NTRhelp.html:69
 msgid "French Reinforcements"
-msgstr ""
+msgstr "Rinforzi francesi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:1404
 #: .\Lobby\templates\Lobby\createNTR.html:221
 #: .\NTR\templates\NTR\NTRhelp.html:70
 msgid "Santon Fort"
-msgstr ""
+msgstr "Forte Santon"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\sharedFunctions\sharedRefs.py:1406
 #: .\Lobby\templates\Lobby\createNTR.html:229
 #: .\NTR\templates\NTR\NTRhelp.html:71
-#, fuzzy
 #| msgid "Total Players"
 msgid "Team Play"
-msgstr "Giocatori totali"
+msgstr "Gioco di squadra"
 
 #: .\Lobby\templates\Lobby\404.html:12
 msgid "Sorry, the page you are requesting does not exist"
@@ -4803,10 +5005,11 @@ msgid ""
 msgstr ""
 "Sembra essere una pagina corretta, ma il server ha problemi a visualizzarla"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\AQYmapEditor.html:138
 #: .\Lobby\templates\Lobby\newGames.html:47
 msgid "Antiquity Map Editor"
-msgstr "Editor di mappe dell'antichità"
+msgstr "Editor di mappe di Antiquity"
 
 #: .\Lobby\templates\Lobby\AQYmapEditor.html:140
 #: .\Lobby\templates\Lobby\FCMmapEditor.html:16
@@ -4912,11 +5115,12 @@ msgstr "4 giocatori"
 msgid "Map actions"
 msgstr "Azioni sulla mappa"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\AQYmapEditor.html:189
 #: .\Lobby\templates\Lobby\FCMmapEditor.html:42
 #: .\Lobby\templates\Lobby\TGZmapEditor.html:40
 msgid "Complete with random tiles"
-msgstr "Completo di tessere casuali"
+msgstr "Completa con tessere casuali"
 
 #: .\Lobby\templates\Lobby\AQYmapEditor.html:193
 #: .\Lobby\templates\Lobby\FCMmapEditor.html:44
@@ -4924,23 +5128,25 @@ msgstr "Completo di tessere casuali"
 msgid "Shuffle the current board"
 msgstr "Mescola il tabellone attuale"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\AQYmapEditor.html:197
 #: .\Lobby\templates\Lobby\FCMmapEditor.html:45
 #: .\Lobby\templates\Lobby\TGZmapEditor.html:42
 msgid "Clear map"
-msgstr "Mappa chiara"
+msgstr "Svuota la mappa"
 
 #: .\Lobby\templates\Lobby\AQYmapEditor.html:201
 msgid "Tile options"
 msgstr "Opzioni delle tessere"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\AQYmapEditor.html:203
 msgid ""
 "Antiquity had a print run with mirrored tiles. Enable this option to include "
 "them."
 msgstr ""
-"L'antichità aveva una tiratura con piastrelle specchiate. Abilita questa "
-"opzione per includerli."
+"Antiquity aveva una tiratura con piastrelle specchiate. Abilita questa "
+"opzione per includerle."
 
 #: .\Lobby\templates\Lobby\AQYmapEditor.html:206
 msgid ""
@@ -4972,13 +5178,15 @@ msgid "Caution: You cannot make this map from a single physical game"
 msgstr ""
 "Attenzione: non è possibile creare questa mappa da un singolo gioco fisico"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\FCMmapEditor.html:15
 msgid "Food Chain Magnate Map Editor"
-msgstr "Editor di mappe del magnate della catena alimentare"
+msgstr "Editor di mappe di Food Chain Magnate"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\FCMmapEditor.html:43
 msgid "Complete with base-game tiles"
-msgstr "Completo di tessere del gioco base"
+msgstr "Completa con tessere del gioco base"
 
 #: .\Lobby\templates\Lobby\FCMmapEditor.html:51
 msgid ""
@@ -5055,9 +5263,10 @@ msgstr "Birre"
 msgid "Houses"
 msgstr "Case"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\FCMmapEditor.html:80
 msgid "Disconnected Paths"
-msgstr "Percorsi sconnessi"
+msgstr "Percorsi non connessi"
 
 #: .\Lobby\templates\Lobby\FCMmapEditor.html:81
 msgid "Neighbourhoods"
@@ -5071,52 +5280,61 @@ msgstr "Problemi di equilibrio"
 msgid "Note: No map is 100&#37; balanced!"
 msgstr "Nota: nessuna mappa è bilanciata al 100%!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\FCMmapEditor.html:97
 msgid "Show new fan-made tiles"
-msgstr ""
+msgstr "Mostra le nuove tessere realizzate dai fan"
 
 #: .\Lobby\templates\Lobby\FCMmapEditor.html:105
 msgid "How are maps balanced? What do the stats mean?"
 msgstr "Come vengono bilanciate le mappe? Cosa significano le statistiche?"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\TGZmapEditor.html:15
 msgid "The Great Zimbabwe Map Editor"
-msgstr "Il grande editor di mappe dello Zimbabwe"
+msgstr "Il editor di mappe di The Great Zimbabwe"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\TGZtournaments.html:14
 msgid "The Great Zimbabwe Tournaments"
-msgstr "I grandi tornei dello Zimbabwe"
+msgstr "Tornei di The Great Zimbabwe"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\TGZtournaments.html:17
 msgid "The Great Zimbabwe Tournaments are run externally."
-msgstr "I tornei Great Zimbabwe si svolgono esternamente."
+msgstr "I tornei di The Great Zimbabwe si svolgono esternamente."
 
 #: .\Lobby\templates\Lobby\TGZtournaments.html:20
 msgid "Current tournament information can be found"
 msgstr "È possibile trovare informazioni sul torneo attuale"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\TGZtournaments.html:21
 msgid "here"
-msgstr "Qui"
+msgstr "qui"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\TGZtournaments.html:23
 msgid "Summer 25 Tournament Link"
-msgstr "Collegamento al torneo dell'estate 25"
+msgstr "Link al torneo dell'estate 25"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\TGZtournaments.html:24
 msgid "Autumn 24 Tournament Link"
-msgstr "Link del Torneo Autunno 24"
+msgstr "Link al Torneo Autunno 24"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\TGZtournaments.html:25
 msgid "Spring 24 Tournament Link"
-msgstr "Collegamento al Torneo Primavera 24"
+msgstr "Link al Torneo Primavera 24"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\TGZtournaments.html:27
 msgid ""
 "Current Games - for Tournament Moderator info. Check a tournament link for "
 "tournament info"
 msgstr ""
-"Giochi attuali - per informazioni sul moderatore del torneo. Controlla il "
+"Partite attuali - per informazioni sul moderatore del torneo. Controlla il "
 "link del torneo per informazioni sul torneo"
 
 #: .\Lobby\templates\Lobby\TGZtournaments.html:33
@@ -5212,6 +5430,7 @@ msgstr "Creatore"
 msgid "Last Turn"
 msgstr "Ultimo turno"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\TGZtournaments.html:49
 #: .\Lobby\templates\Lobby\indPhpMap.html:65
 #: .\Lobby\templates\Lobby\lobby.html:251
@@ -5219,8 +5438,9 @@ msgstr "Ultimo turno"
 #: .\Lobby\templates\Lobby\schism.html:67
 #: .\Lobby\templates\Lobby\stats.html:1191
 msgid "No Current Games"
-msgstr "Nessun gioco attuale"
+msgstr "Nessuna partita in corso"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\TGZtournaments.html:52
 #: .\Lobby\templates\Lobby\indPhpMap.html:68
 #: .\Lobby\templates\Lobby\playerInfo.html:204
@@ -5228,7 +5448,7 @@ msgstr "Nessun gioco attuale"
 #: .\Lobby\templates\Lobby\stat_games.html:16
 #: .\Lobby\templates\Lobby\stats.html:44
 msgid "Finished Games"
-msgstr "Giochi finiti"
+msgstr "Partite finite"
 
 #: .\Lobby\templates\Lobby\TGZtournaments.html:60
 #: .\Lobby\templates\Lobby\indPhpMap.html:91
@@ -5269,20 +5489,22 @@ msgstr "Creato"
 msgid "Last Activity"
 msgstr "Ultima attività"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\TGZtournaments.html:73
 #: .\Lobby\templates\Lobby\indPhpMap.html:132
 #: .\Lobby\templates\Lobby\playerInfo.html:229
 #: .\Lobby\templates\Lobby\schism.html:134
 #: .\Lobby\templates\Lobby\stats.html:1220
 msgid "No Finished Games"
-msgstr "Nessun gioco finito"
+msgstr "Nessuna partita finita"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\about.html:4 .\Lobby\templates\Lobby\about.html:14
 msgid "About Online Board Gamers"
-msgstr "Informazioni sui giocatori da tavolo online"
+msgstr "Informazioni su Online Board Gamers"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\about.html:7
-#, fuzzy
 #| msgid ""
 #| "Online Board Gamers is a place to play Splotter Spellen board games "
 #| "online against other players."
@@ -5290,8 +5512,9 @@ msgid ""
 "About Online Board Gamers: a free browser platform to play Splotter board "
 "games online with friends or solo."
 msgstr ""
-"Online Board Gamers è un luogo in cui giocare ai giochi da tavolo Splotter "
-"Spelen online contro altri giocatori."
+"Online Board Gamers è una piattaforma gratuita online in cui giocare ai "
+"giochi da tavolo Splotter Spelen online contro altri giocatori o in "
+"solitario."
 
 #: .\Lobby\templates\Lobby\about.html:18
 msgid "What is this?"
@@ -5305,44 +5528,50 @@ msgstr ""
 "Online Board Gamers è un luogo in cui giocare ai giochi da tavolo Splotter "
 "Spelen online contro altri giocatori."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\about.html:24
 msgid ""
 "Games update live — make your move, your opponent sees it immediately. You "
 "can also run a solo practice game where you control all players on your own "
 "device."
 msgstr ""
-"I giochi si aggiornano in tempo reale: fai la tua mossa, il tuo avversario "
-"lo vedrà immediatamente. Puoi anche eseguire un gioco di pratica in "
+"Le partite si aggiornano in tempo reale: fai la tua mossa, il tuo avversario"
+" lo vedrà immediatamente. Puoi anche eseguire una partita di pratica in "
 "solitario in cui controlli tutti i giocatori sul tuo dispositivo."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\about.html:29
 #: .\Lobby\templates\Lobby\playerInfo.html:172
 msgid "Current Games"
-msgstr "Giochi attuali"
+msgstr "Partite attuali"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\about.html:35
 msgid "Food Chain Magnate — with all Ketchup Expansions"
-msgstr "Magnate della catena alimentare: con tutte le espansioni Ketchup"
+msgstr "Food Chain Magnate — con tutte le espansioni Ketchup"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\about.html:44
 msgid "Roads &amp; Boats"
-msgstr "Strade e barche"
+msgstr "Roads & Boats"
 
 #: .\Lobby\templates\Lobby\about.html:50
 msgid "Credits"
 msgstr "Crediti"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\about.html:54
 msgid "Website Design / Game Programming"
-msgstr "Progettazione di siti Web/Programmazione di giochi"
+msgstr "Progettazione del sito Web/Programmazione dei giochi"
 
 #: .\Lobby\templates\Lobby\about.html:57
 msgid "FCM Chief Playtester"
 msgstr "Capo playtester di FCM"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\about.html:60
 msgid "Live-updating Games Support"
-msgstr "Supporto per giochi con aggiornamento in tempo reale"
+msgstr "Supporto le partite con aggiornamento in tempo reale"
 
 #: .\Lobby\templates\Lobby\about.html:63
 msgid "Backend Assistance"
@@ -5360,68 +5589,80 @@ msgstr "Miglioramenti all'abbinamento dei tornei"
 msgid "Chinese (Hans) Lobby &amp; FCM"
 msgstr "Lobby cinese (Hans) e FCM"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\about.html:75
 msgid "Chinese (Hans) HLC"
-msgstr "HLC cinese (Hans)."
+msgstr "HLC cinese (Hans)"
 
 #: .\Lobby\templates\Lobby\about.html:78
 msgid "Cannes Coding Assistance"
 msgstr "Assistenza alla codifica di Cannes"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\about.html:81
 msgid "Antiquity Coding"
-msgstr "Codificazione dell'antichità"
+msgstr "Programmazione di Antiquity"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\about.html:84
 msgid "Antiquity Chief Playtester"
-msgstr "Capo playtester dell'Antichità"
+msgstr "Capo playtester di Antiquity"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\about.html:87
 msgid "Antiquity Additional Playtesters"
-msgstr "Tester aggiuntivi dell'Antichità"
+msgstr "Tester aggiuntivi di Antiquity"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\about.html:90
 msgid "Indonesia Coding Consultant"
-msgstr "Consulente di codifica dell'Indonesia"
+msgstr "Consulente di codifica di Indonesia"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\about.html:93
 msgid "Indonesia Ship Icons"
-msgstr "Icone della nave dell'Indonesia"
+msgstr "Icone delle nave di Indonesia"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\about.html:96
 msgid "Keyflower Additional Coding"
-msgstr "Codifica aggiuntiva Keyflower"
+msgstr "Programmazione aggiuntiva per Keyflower"
 
 #: .\Lobby\templates\Lobby\about.html:99
 msgid "Web playtester"
 msgstr "Tester web"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\about.html:102
 msgid "Roads &amp; Boats Consulting &amp; Coding"
-msgstr "Consulenza e codifica per strade e imbarcazioni"
+msgstr "Consulenza e codifica per Roads & Boats"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\about.html:105
 msgid "Roads &amp; Boats Chief Playtester"
-msgstr "Capo playtester di strade e barche"
+msgstr "Capo playtester di Roads & Boats"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\about.html:108
 msgid "Roads &amp; Boats Additional Playtesters"
-msgstr "Playtester aggiuntivi per strade e barche"
+msgstr "Playtester aggiuntivi per Roads & Boats"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\about.html:111
 msgid "FCM - Fried Chicken &amp; Stadium modules"
-msgstr "FCM - moduli Fried Chicken &amp; Stadium"
+msgstr "FCM - moduli Fried Chicken & Stadium"
 
 #: .\Lobby\templates\Lobby\about.html:115
 msgid "Thanks to all the Playtesters!"
 msgstr "Grazie a tutti i playtester!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\about.html:127
 msgid ""
 "Thank you to everyone for your feedback, comments and suggestions — you have "
 "helped to make this site what it is!"
 msgstr ""
-"Grazie a tutti per il vostro feedback, commenti e suggerimenti: avete "
+"Grazie a tutti per i vostri feedback, commenti e suggerimenti: avete "
 "contribuito a rendere questo sito quello che è!"
 
 #: .\Lobby\templates\Lobby\admin\DBO.html:5
@@ -5433,9 +5674,10 @@ msgstr "Ricerca del gioco"
 msgid "Select a game:"
 msgstr "Seleziona un gioco:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\admin\DBO.html:19
 msgid "Practice games only:"
-msgstr "Solo giochi di pratica:"
+msgstr "Solo partite di pratica:"
 
 #: .\Lobby\templates\Lobby\admin\DBO.html:22
 msgid "Updated within 3 months:"
@@ -5479,9 +5721,10 @@ msgstr "Nuovo messaggio di chat"
 msgid "Click to View Map"
 msgstr "Fare clic per visualizzare la mappa"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\admin\DBO.html:99
 msgid "Delete <br /> Practice <br /> Game"
-msgstr "Elimina <br /> Pratica <br /> Gioco"
+msgstr "Elimina <br /> Partita <br /> di Pratica"
 
 #: .\Lobby\templates\Lobby\admin\DBO.html:110
 msgid "Delete <br /> NORMAL"
@@ -5498,11 +5741,13 @@ msgstr "Statistiche utente"
 msgid "Updates"
 msgstr "Novità"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\changelog.html:6
-#, fuzzy
 #| msgid "This is a test message from Online Board Gamers"
 msgid "Latest updates, new features and fixes on Online Board Gamers."
-msgstr "Questo è un messaggio di prova da parte di Online Board Gamers"
+msgstr ""
+"Ultimi aggiornamenti, nuove funzionalità e correzioni su Online Board "
+"Gamers."
 
 #: .\Lobby\templates\Lobby\changelog.html:20
 msgid "Join Discord for discussion"
@@ -5513,24 +5758,26 @@ msgstr "Unisciti a Discord per la discussione"
 msgid "Add Update"
 msgstr "Aggiungi aggiornamento"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\changelog.html:48
 msgid ""
 "<strong>Site redesign complete.</strong> New visual design — cleaner lobby, "
 "better mobile layout, Outfit font throughout. Feedback welcome on Discord."
 msgstr ""
 "<strong>Riprogettazione del sito completata.</strong> Nuovo design visivo: "
-"lobby più pulita, layout mobile migliore, carattere Outfit ovunque. Feedback "
-"gradito su Discord."
+"lobby più pulita, layout migliore su mobile, carattere Outfit ovunque. "
+"Feedback gradito su Discord."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\changelog.html:56
 msgid ""
 "<strong>Roads &amp; Boats: canals and bridges expansion options added.</"
 "strong> New creation options for the advanced map variants. Thanks to vraid "
 "and Benkyo for the extended playtesting."
 msgstr ""
-"<strong>Strade e Barche: aggiunte opzioni di espansione di canali e ponti.</"
-"strong> Nuove opzioni di creazione per le varianti avanzate della mappa. "
-"Grazie a vraid e Benkyo per il lungo test di gioco."
+"<strong>Roads & Boats: aggiunte opzioni di espansione di canali e "
+"ponti.</strong> Nuove opzioni di creazione per le varianti avanzate della "
+"mappa. Grazie a vraid e Benkyo per il lungo test di gioco."
 
 #: .\Lobby\templates\Lobby\changelog.html:64
 msgid ""
@@ -5591,6 +5838,7 @@ msgstr ""
 "possedeva il massimo consentito in una singola transazione. Questo ora è "
 "bloccato correttamente."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\changelog.html:104
 msgid ""
 "<strong>Antiquity: city growth display.</strong> The city tile adjacency "
@@ -5598,7 +5846,7 @@ msgid ""
 "famine track now stays visible in the sidebar throughout the whole game "
 "rather than disappearing after round 3."
 msgstr ""
-"<strong>Antichità: visualizzazione della crescita della città.</strong> "
+"<strong>Antiquity: visualizzazione della crescita della città.</strong> "
 "L'evidenziazione dell'adiacenza delle tessere della città non veniva "
 "visualizzata correttamente per tutti i semi della mappa. Fisso. Inoltre: il "
 "tracciato della carestia ora rimane visibile nella barra laterale per tutto "
@@ -5612,28 +5860,34 @@ msgstr ""
 "Queste voci sono segnaposto: gli aggiornamenti reali appariranno qui una "
 "volta popolato il registro delle modifiche."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\choose_username.html:7
-#, fuzzy
 #| msgid "Enter username"
 msgid "Choose your username"
-msgstr "Inserisci il nome utente"
+msgstr "Scegli il tuo nome utente"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\choose_username.html:11
 msgid ""
 "Your account was created with Google or Discord, so we generated a username "
 "from it. You can set your own username once, now. Usernames are visible to "
 "other players and are used in games."
 msgstr ""
+"Il tuo account è stato creato tramite Google o Discord; per questo, abbiamo "
+"generato un nome utente da lì. Ora puoi impostare il tuo nome utente, ma "
+"ricorda che potrai farlo una sola volta, adesso. I nomi utente sono visibili"
+" agli altri giocatori e vengono utilizzati all'interno delle partite."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\choose_username.html:18
 msgid "You can keep your current username by submitting it unchanged."
-msgstr ""
+msgstr "Puoi mantenere il tuo nome utente attuale inviandolo senza modifiche."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\choose_username.html:24
-#, fuzzy
 #| msgid "Enter username"
 msgid "Save username"
-msgstr "Inserisci il nome utente"
+msgstr "Salva il nome utente"
 
 #: .\Lobby\templates\Lobby\confirmAddTG.html:5
 msgid "Telegram notifications"
@@ -5662,11 +5916,14 @@ msgstr "Cancellare"
 msgid "Contact"
 msgstr "Contatto"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\contact.html:7
 msgid ""
 "Contact Online Board Gamers for support, bug reports, feedback or questions "
 "about playing board games online."
 msgstr ""
+"Contatta Online Board Gamers per ricevere assistenza, segnalare bug, fornire"
+" feedback o porre domande sui giochi da tavolo online."
 
 #: .\Lobby\templates\Lobby\contact.html:33
 msgid ""
@@ -5718,11 +5975,12 @@ msgstr "Mini tornei"
 msgid "New Game"
 msgstr "Nuova partita"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createAQY.html:23
 msgid "New to Antiquity? For Rules, How to Play, and Game Guide, please see "
 msgstr ""
-"Nuovo nell'antichità? Per le regole, le modalità di gioco e la guida al "
-"gioco, consultare"
+"Novizio di Antiquity? Per le regole, le modalità di gioco e la guida al "
+"gioco, consultare "
 
 #: .\Lobby\templates\Lobby\createAQY.html:23
 #: .\Lobby\templates\Lobby\createBUS.html:23
@@ -5799,6 +6057,7 @@ msgstr "Opzioni di configurazione del mini torneo"
 msgid "Tournament Name"
 msgstr "Nome del torneo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createAQY.html:41
 #: .\Lobby\templates\Lobby\createBUS.html:44
 #: .\Lobby\templates\Lobby\createCNS.html:41
@@ -5812,7 +6071,7 @@ msgstr "Nome del torneo"
 #: .\Lobby\templates\Lobby\createURR.html:39
 #: .\Lobby\templates\Lobby\createWEB.html:41
 msgid "Keep this short! It will form part of every game name"
-msgstr "Sii breve! Farà parte del nome di ogni gioco"
+msgstr "Sii breve! Farà parte del nome di ogni partita"
 
 #: .\Lobby\templates\Lobby\createAQY.html:44
 #: .\Lobby\templates\Lobby\createAQY.html:88
@@ -5932,6 +6191,7 @@ msgstr "Formato"
 msgid "Players Per Game"
 msgstr "Giocatori per partita"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createAQY.html:63
 #: .\Lobby\templates\Lobby\createBUS.html:66
 #: .\Lobby\templates\Lobby\createCNS.html:63
@@ -5948,8 +6208,8 @@ msgid ""
 "Games will use this player count unless there are not enough players to fill "
 "the last game"
 msgstr ""
-"I giochi utilizzeranno questo conteggio dei giocatori a meno che non ci "
-"siano abbastanza giocatori per riempire l'ultimo gioco"
+"Le partite utilizzeranno questo conteggio dei giocatori a meno che non ci "
+"siano abbastanza giocatori per riempire l'ultima partita"
 
 #: .\Lobby\templates\Lobby\createAQY.html:66
 #: .\Lobby\templates\Lobby\createBUS.html:69
@@ -5965,6 +6225,7 @@ msgstr ""
 msgid "Total Tournament Players"
 msgstr "Giocatori totali del torneo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createAQY.html:73
 #: .\Lobby\templates\Lobby\createBUS.html:75
 #: .\Lobby\templates\Lobby\createCNS.html:72
@@ -5980,7 +6241,7 @@ msgid ""
 "be short"
 msgstr ""
 "Questo deve essere un multiplo del numero di giocatori per partita, "
-"altrimenti le ultime partite saranno incomplete."
+"altrimenti le ultime partite saranno incomplete"
 
 #: .\Lobby\templates\Lobby\createAQY.html:77
 #: .\Lobby\templates\Lobby\createBUS.html:79
@@ -6148,6 +6409,7 @@ msgstr "Standard: 1-2+ spostamenti al giorno"
 msgid "Slow: At least one move a day"
 msgstr "Lento: almeno un movimento al giorno"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createAQY.html:98
 #: .\Lobby\templates\Lobby\createBUS.html:110
 #: .\Lobby\templates\Lobby\createCNS.html:97
@@ -6166,8 +6428,9 @@ msgstr "Lento: almeno un movimento al giorno"
 #: .\Lobby\templates\Lobby\createURR.html:96
 #: .\Lobby\templates\Lobby\createWEB.html:97
 msgid "Casual: Just take your time"
-msgstr "Casual: prenditi il ​​tuo tempo"
+msgstr "Casuale: prenditi il ​​tuo tempo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createAQY.html:101
 #: .\Lobby\templates\Lobby\createBUS.html:122
 #: .\Lobby\templates\Lobby\createCNS.html:100
@@ -6184,7 +6447,7 @@ msgstr "Casual: prenditi il ​​tuo tempo"
 #: .\Lobby\templates\Lobby\createURR.html:98
 #: .\Lobby\templates\Lobby\createWEB.html:100
 msgid "Alters kickout options. All games update 'live'"
-msgstr "Modifica le opzioni di kickout. Tutti i giochi si aggiornano \"live\""
+msgstr "Modifica le opzioni di kickout. Tutti le partite si aggiornano \"live\""
 
 #: .\Lobby\templates\Lobby\createAQY.html:102
 #: .\Lobby\templates\Lobby\createBUS.html:125
@@ -6475,13 +6738,15 @@ msgstr "3 giorni"
 msgid "5 days"
 msgstr "5 giorni"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createAQY.html:173
 #: .\Lobby\templates\Lobby\createCommonOptions.html:16
 #: .\Lobby\templates\Lobby\createFCM.html:645
 #: .\Lobby\templates\Lobby\createTGZ.html:223
 msgid "Change Playing Speed for different options"
-msgstr "Cambia la velocità di riproduzione per diverse opzioni"
+msgstr "Cambia la velocità di gioco per diverse opzioni"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createAQY.html:180
 #: .\Lobby\templates\Lobby\createCommonOptions.html:22
 #: .\Lobby\templates\Lobby\createFCM.html:669
@@ -6489,7 +6754,7 @@ msgstr "Cambia la velocità di riproduzione per diverse opzioni"
 #: .\Lobby\templates\Lobby\createTGZ.html:230
 #: .\NTR\templates\NTR\NTRhelp.html:72
 msgid "Practice Game"
-msgstr "Gioco di pratica"
+msgstr "Partita di pratica"
 
 #: .\Lobby\templates\Lobby\createAQY.html:181
 #: .\Lobby\templates\Lobby\createCNS.html:163
@@ -6504,13 +6769,14 @@ msgstr ""
 "Gioca fino a 4 giocatori sullo stesso dispositivo. Vedi <a "
 "href=\"%(the_url)s#navGameType\" target=\"_blank\">Aiuto</a>"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createAQY.html:187
 #: .\Lobby\templates\Lobby\createCommonOptions.html:29
 #: .\Lobby\templates\Lobby\createFCM.html:685
 #: .\Lobby\templates\Lobby\createROW.html:97
 #: .\Lobby\templates\Lobby\createTGZ.html:237
 msgid "Private Game"
-msgstr "Gioco privato"
+msgstr "Partita privata"
 
 #: .\Lobby\templates\Lobby\createAQY.html:188
 #: .\Lobby\templates\Lobby\createCommonOptions.html:30
@@ -6520,13 +6786,14 @@ msgstr "Gioco privato"
 msgid "Players can only join with invite or link"
 msgstr "I giocatori possono partecipare solo tramite invito o collegamento"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createAQY.html:194
 #: .\Lobby\templates\Lobby\createCommonOptions.html:37
 #: .\Lobby\templates\Lobby\createFCM.html:697
 #: .\Lobby\templates\Lobby\createROW.html:104
 #: .\Lobby\templates\Lobby\createTGZ.html:244
 msgid "Request Learning Game"
-msgstr "Richiedi un gioco didattico"
+msgstr "Richiedi una partita per imparare"
 
 #: .\Lobby\templates\Lobby\createAQY.html:195
 #: .\Lobby\templates\Lobby\createCommonOptions.html:38
@@ -6569,13 +6836,15 @@ msgstr "Non hai abbastanza esperienza"
 msgid "Keep the same map"
 msgstr "Mantieni la stessa mappa"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createAQY.html:218
 msgid "Create Antiquity Mini Tournament"
-msgstr "Crea un Mini Torneo di Antichità"
+msgstr "Crea un Mini Torneo di Antiquity"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createAQY.html:218
 msgid "Create Antiquity Game"
-msgstr "Crea un gioco di antichità"
+msgstr "Crea una partita di Antiquity"
 
 #: .\Lobby\templates\Lobby\createAQY.html:233
 #: .\Lobby\templates\Lobby\createBUS.html:300
@@ -6610,15 +6879,17 @@ msgstr "Puoi cambiare il nome di gioco degli altri giocatori"
 msgid "Creating Mini Tournament..."
 msgstr "Creazione del mini torneo..."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createAQY.html:253
 msgid "Creating Antiquty Game..."
-msgstr "Creazione del gioco dell'antichità..."
+msgstr "Creazione del gioco Antiquity..."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createBUS.html:23
 msgid "New to Bus? For Rules, How to Play, and Game Guide, please see "
 msgstr ""
-"Nuovo su autobus? Per le regole, le modalità di gioco e la guida al gioco, "
-"consultare"
+"Novizio a Bus? Per le regole, le modalità di gioco e la guida al gioco, "
+"consultare "
 
 #: .\Lobby\templates\Lobby\createBUS.html:137
 #: .\Lobby\templates\Lobby\createHLC.html:101
@@ -6697,20 +6968,24 @@ msgstr ""
 msgid "Create Bus Mini Tournament"
 msgstr "Crea un Mini Torneo di Bus"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createBUS.html:285
 msgid "Create Bus Game"
-msgstr "Crea un gioco di autobus"
+msgstr "Crea una partita a Bus"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createBUS.html:320
 msgid "Creating Bus Game..."
-msgstr "Creazione del gioco dell'autobus..."
+msgstr "Creazione partita a Bus..."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createCNS.html:23
 msgid "New to Cannes? For Rules, How to Play, and Game Guide, please see "
 msgstr ""
-"Nuovo a Cannes? Per le regole, le modalità di gioco e la guida al gioco, "
-"consultare"
+"Novizio a Cannes? Per le regole, le modalità di gioco e la guida al gioco, "
+"consultare "
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createCNS.html:84
 #: .\Lobby\templates\Lobby\createDDL.html:29
 #: .\Lobby\templates\Lobby\createIND.html:83
@@ -6725,7 +7000,7 @@ msgstr ""
 #: .\Lobby\templates\Lobby\createURR.html:83
 #: .\Lobby\templates\Lobby\createWEB.html:84
 msgid " Game name"
-msgstr "Nome del gioco"
+msgstr " Nome del gioco"
 
 #: .\Lobby\templates\Lobby\createCNS.html:173
 msgid "Limit Table Size"
@@ -6777,19 +7052,22 @@ msgstr ""
 msgid "Create Cannes Mini Tournament"
 msgstr "Crea un Mini Torneo di Cannes"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createCNS.html:205
 msgid "Create Cannes Game"
-msgstr "Crea il gioco di Cannes"
+msgstr "Crea partita a Cannes"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createCNS.html:240
 msgid "Creating Cannes Game..."
-msgstr "Creazione del gioco Cannes..."
+msgstr "Creazione della partita di Cannes..."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createDDL.html:18
 msgid "New to Duck Dealer? For Rules, How to Play, and Game Guide, please see "
 msgstr ""
-"Nuovo su Duck Dealer? Per le regole, le modalità di gioco e la guida al "
-"gioco, consultare"
+"Novizio in Duck Dealer? Per le regole, le modalità di gioco e la guida al "
+"gioco, consultare "
 
 #: .\Lobby\templates\Lobby\createDDL.html:45
 #: .\Lobby\templates\Lobby\createURR.html:100
@@ -6824,25 +7102,28 @@ msgstr ""
 "I giocatori offrono segretamente punti vittoria per l'ordine di turno. Le "
 "offerte vengono sottratte dal punteggio finale."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createDDL.html:101
 msgid "Create Duck Dealer Game"
-msgstr "Crea il gioco Duck Dealer"
+msgstr "Crea partita a Duck Dealer"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createDDL.html:126
 msgid "Creating Duck Dealer Game..."
-msgstr "Creazione del gioco Duck Dealer..."
+msgstr "Creazione della partita a Duck Dealer..."
 
 #: .\Lobby\templates\Lobby\createFCM.html:94
 msgid "Food Chain Magnate — Mini Tournament"
 msgstr "Magnate della catena alimentare – Mini torneo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createFCM.html:102
 #: .\Lobby\templates\Lobby\createFCM.html:468
 msgid ""
 "New to Food Chain Magnate? For Rules, How to Play, and Game Guide, please see"
 msgstr ""
-"Nuovo per il magnate della catena alimentare? Per le regole, le modalità di "
-"gioco e la guida al gioco, consultare"
+"Nuovo a Food Chain Magnate? Per le regole, le modalità di gioco e la guida "
+"al gioco, consultare"
 
 #: .\Lobby\templates\Lobby\createFCM.html:112
 msgid "Tournament Setup"
@@ -6943,14 +7224,15 @@ msgstr "Gioca al gioco base"
 msgid "New milestones"
 msgstr "Nuovi traguardi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createFCM.html:311
 #: .\Lobby\templates\Lobby\createFCM.html:1067
 msgid ""
 "Use only the \"New Milestones\" module. This shakes the strategic space up "
 "quite a bit already!"
 msgstr ""
-"Utilizza solo il modulo \"Nuovi traguardi\". Questo scuote già un bel po’ lo "
-"spazio strategico!"
+"Utilizza solo il modulo \"Nuovi traguardi\". Questo scuote già un bel po’ lo"
+" scenario strategico!"
 
 #: .\Lobby\templates\Lobby\createFCM.html:323
 #: .\Lobby\templates\Lobby\createFCM.html:1079
@@ -6989,10 +7271,11 @@ msgstr "Nuovi traguardi + Responsabili del turno di notte"
 msgid "Sustenance"
 msgstr "Sostentamento"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createFCM.html:360
 #: .\Lobby\templates\Lobby\createFCM.html:1116
 msgid "Coffee + Fry chefs"
-msgstr "Caffè + Frittura chef"
+msgstr "Caffè + Chef di Frittura"
 
 #: .\Lobby\templates\Lobby\createFCM.html:371
 #: .\Lobby\templates\Lobby\createFCM.html:1127
@@ -7017,20 +7300,22 @@ msgstr "Costruttore di città"
 msgid "Lobbyist + New districts + rural marketeers"
 msgstr "Lobbista + Nuovi distretti + operatori del mercato rurale"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createFCM.html:397
 #: .\Lobby\templates\Lobby\createFCM.html:1153
 msgid "Asian Fusion"
-msgstr "Fusione asiatica"
+msgstr "Fusion asiatica"
 
 #: .\Lobby\templates\Lobby\createFCM.html:398
 #: .\Lobby\templates\Lobby\createFCM.html:1154
 msgid "Sushi + Kimchi + Noodles + Ketchup"
 msgstr "Sushi + Kimchi + Noodles + Ketchup"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createFCM.html:409
 #: .\Lobby\templates\Lobby\createFCM.html:1165
 msgid "First mover"
-msgstr "Primo motore"
+msgstr "Primo a muovere"
 
 #: .\Lobby\templates\Lobby\createFCM.html:410
 #: .\Lobby\templates\Lobby\createFCM.html:1166
@@ -7070,13 +7355,15 @@ msgstr ""
 "Stai creando un Mini Torneo. Dovrai attendere che il torneo si riempia prima "
 "dell'inizio di qualsiasi partita."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createFCM.html:452
 msgid "Create Food Chain Magnate Mini Tournament"
-msgstr "Crea il mini torneo del magnate della catena alimentare"
+msgstr "Crea il mini torneo di Food Chain Magnate"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createFCM.html:503
 msgid "Standard: At least one move a day"
-msgstr "Standard: almeno un trasloco al giorno"
+msgstr "Standard: almeno una mossa al giorno"
 
 #: .\Lobby\templates\Lobby\createFCM.html:612
 #: .\Lobby\templates\Lobby\createKFW.html:143
@@ -7192,21 +7479,24 @@ msgstr "Garantire almeno 1 Appartamento"
 msgid "Guarantee the Parks tile"
 msgstr "Garantisci la tessera Parchi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createFCM.html:1200
 msgid "Create Food Chain Magnate Game"
-msgstr "Crea il gioco del magnate della catena alimentare"
+msgstr "Crea partita a Food Chain Magnate"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createFCM.html:1262
 msgid "Creating Food Chain Magnate Game..."
-msgstr "Creazione del gioco del magnate della catena alimentare..."
+msgstr "Creazione partita a Food Chain Magnate..."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createHLC.html:23
 msgid ""
 "New to Horseless Carriage? For Rules, How to Play, and Game Guide, please "
 "see "
 msgstr ""
-"Nuovo nella carrozza senza cavalli? Per le regole, le modalità di gioco e la "
-"guida al gioco, consultare"
+"Novizio in Horseless Carriages? Per le regole, le modalità di gioco e la "
+"guida al gioco, consultare "
 
 #: .\Lobby\templates\Lobby\createHLC.html:178
 msgid "Limit Vehicles"
@@ -7229,21 +7519,24 @@ msgstr "Solo automobili"
 msgid "Only Trucks"
 msgstr "Solo camion"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createHLC.html:183
 msgid "Only Sports"
-msgstr "Solo Sport"
+msgstr "Solo Auto sportive"
 
 #: .\Lobby\templates\Lobby\createHLC.html:184
 msgid "Cars + Trucks"
 msgstr "Auto + camion"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createHLC.html:185
 msgid "Cars + Sports"
-msgstr "Auto + Sport"
+msgstr "Auto + Auto sportive"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createHLC.html:186
 msgid "Trucks + Sports"
-msgstr "Camion + Sport"
+msgstr "Camion + Auto sportive"
 
 #: .\Lobby\templates\Lobby\createHLC.html:193
 #: .\Lobby\templates\Lobby\lobby_icons.html:80
@@ -7408,11 +7701,12 @@ msgstr ""
 msgid "Land Between Rivers is best with 3 or 4 players"
 msgstr ""
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createLBR.html:60
 #, fuzzy
 #| msgid "Bus Board"
 msgid "Board"
-msgstr "Consiglio degli autobus"
+msgstr "Consiglio di Bus"
 
 #: .\Lobby\templates\Lobby\createLBR.html:62
 msgid "Rulebook board"
@@ -7460,17 +7754,17 @@ msgid ""
 "Bend."
 msgstr ""
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createLBR.html:121
-#, fuzzy
 #| msgid "Create Cannes Game"
 msgid "Create Land Between Rivers Game"
-msgstr "Crea il gioco di Cannes"
+msgstr "Crea partita a Land Between Rivers"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createLBR.html:147
-#, fuzzy
 #| msgid "Creating Cannes Game..."
 msgid "Creating Land Between Rivers Game..."
-msgstr "Creazione del gioco Cannes..."
+msgstr "Creazione partita a Land Between Rivers..."
 
 #: .\Lobby\templates\Lobby\createNTR.html:23
 #, fuzzy
@@ -7488,9 +7782,10 @@ msgstr ""
 msgid "Alters kickout options. All games update \"live\""
 msgstr "Modifica le opzioni di kickout. Tutti i giochi si aggiornano \"live\""
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createNTR.html:101
 msgid "Setting speed to \\"
-msgstr ""
+msgstr "Regola la velocità a \\"
 
 #: .\Lobby\templates\Lobby\createNTR.html:102
 #, fuzzy
@@ -7507,20 +7802,21 @@ msgstr ""
 "partita. Con 3 giocatori ogni round dura circa 15 minuti e un gioco completo "
 "prevede molti round, quindi possono comunque essere necessarie circa 8 ore."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createNTR.html:147
-#, fuzzy
 #| msgid "Player 2"
 msgid "Player 7"
-msgstr "Giocatore 2"
+msgstr "Giocatore 7"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createNTR.html:153
-#, fuzzy
 #| msgid "Player 2"
 msgid "Player 8"
-msgstr "Giocatore 2"
+msgstr "Giocatore 8"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createNTR.html:187
-#, fuzzy, python-format
+#, python-format
 #| msgid ""
 #| "Play all seats on the same device. See <a "
 #| "href=\"%(the_url)s#navGameType\" target=\"_blank\">Help</a>"
@@ -7528,8 +7824,8 @@ msgid ""
 "Play solo against AI. See <a href=\"%(the_url)s#navGameType\" "
 "target=\"_blank\">Help</a>"
 msgstr ""
-"Gioca a tutti i posti sullo stesso dispositivo. Vedi <a "
-"href=\"%(the_url)s#navGameType\" target=\"_blank\">Aiuto</a>"
+"Gioca in solitario contro l'IA. Vedi <a href=\"%(the_url)s#navGameType\" "
+"target=\"_blank\">Aiuto</a>"
 
 #: .\Lobby\templates\Lobby\createNTR.html:194
 msgid "Napoleon's Triumph Options"
@@ -7589,13 +7885,14 @@ msgstr "Crea un gioco di carrozze senza cavalli"
 msgid "Creating Napoleon&apos;s Triumph Game..."
 msgstr "Creazione del gioco della carrozza senza cavalli..."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createRNB.html:137
 #: .\Lobby\templates\Lobby\createRNB2.html:132
 msgid ""
 "New to Roads & Boats? For Rules, How to Play, and Game Guide, please see "
 msgstr ""
-"Nuovo su strade e barche? Per le regole, le modalità di gioco e la guida al "
-"gioco, consultare"
+"Novizio in Roads & Boats? Per le regole, le modalità di gioco e la guida al "
+"gioco, consultare "
 
 #: .\Lobby\templates\Lobby\createRNB.html:303
 #: .\Lobby\templates\Lobby\createRNB2.html:220
@@ -7677,20 +7974,24 @@ msgstr ""
 "(verde = corrisponde al numero di giocatori del gioco). Fare clic su una "
 "mappa per selezionarla."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createRNB.html:364
 msgid "Create Roads & Boats Mini Tournament"
-msgstr "Crea un Mini Torneo di Strade e Barche"
+msgstr "Crea un Mini Torneo di Roads & Boats"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createRNB.html:364
 #: .\Lobby\templates\Lobby\createRNB2.html:336
 msgid "Create Roads & Boats Game"
-msgstr "Crea il gioco Strade e barche"
+msgstr "Crea partita Roads & Boats"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createRNB.html:395
 #: .\Lobby\templates\Lobby\createRNB2.html:359
 msgid "Creating Roads & Boats Game..."
-msgstr "Creazione del gioco Strade e barche..."
+msgstr "Creazione della partita a Roads & Boats..."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createRNB2.html:228
 #: .\Lobby\templates\Lobby\createRNB2.html:235
 #: .\Lobby\templates\Lobby\createRNB2.html:242
@@ -7700,7 +8001,7 @@ msgstr "Creazione del gioco Strade e barche..."
 #: .\Lobby\templates\Lobby\createRNB2.html:270
 #: .\Lobby\templates\Lobby\createRNB2.html:277
 msgid "Expansion content"
-msgstr "Contenuti di espansione"
+msgstr "Contenuti espansione"
 
 #: .\Lobby\templates\Lobby\createROW.html:18
 msgid ""
@@ -7925,9 +8226,10 @@ msgstr "Gu (1 VR Artigiani)"
 msgid "Obatala (2 Monuments)"
 msgstr "Obatala (2 monumenti)"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createTGZ.html:342
 msgid "Atete (Use Res Twice)"
-msgstr "Atete (usa la risoluzione due volte)"
+msgstr "Atete (usa risorse due volte)"
 
 #: .\Lobby\templates\Lobby\createTGZ.html:349
 msgid "Tsui-Goab (Any goods)"
@@ -8033,11 +8335,12 @@ msgstr "Crea il mini torneo del Grande Zimbabwe"
 msgid "Create The Great Zimbabwe Game"
 msgstr "Crea il grande gioco dello Zimbabwe"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createURR.html:22
 msgid "New to UR: 1830 BC? For Rules, How to Play, and Game Guide, please see "
 msgstr ""
-"Novità in UR: 1830 a.C.? Per le regole, le modalità di gioco e la guida al "
-"gioco, consultare"
+"Novizio in UR: 1830 a.C.? Per le regole, le modalità di gioco e la guida al "
+"gioco, consultare "
 
 #: .\Lobby\templates\Lobby\createURR.html:176
 #, fuzzy
@@ -8053,11 +8356,12 @@ msgstr "Crea il gioco UR: 1830 a.C"
 msgid "Creating UR: 1830 BC Game..."
 msgstr "Creazione del gioco UR: 1830 BC..."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\createWEB.html:23
 msgid "New to Web? For Rules, How to Play, and Game Guide, please see "
 msgstr ""
-"Nuovo sul Web? Per le regole, le modalità di gioco e la guida al gioco, "
-"consultare"
+"Novizio su Web? Per le regole, le modalità di gioco e la guida al gioco, "
+"consultare "
 
 #: .\Lobby\templates\Lobby\createWEB.html:169
 msgid "Create Web Mini Tournament"
@@ -9202,10 +9506,11 @@ msgstr "Partire"
 msgid "Game ended - Open to view results"
 msgstr "Partita terminata - apri per vedere i risultati"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\gameDisplay\currentGameRow.html:9
 #: .\Lobby\templates\Lobby\gameDisplay\finishedGameRow.html:7
 msgid "Chat"
-msgstr "Chiacchierata"
+msgstr "Chat"
 
 #: .\Lobby\templates\Lobby\gameDisplay\currentGameRow.html:11
 msgid "Daily goal met · UTC"
@@ -9749,13 +10054,14 @@ msgstr "Giochi attivi"
 msgid "Page"
 msgstr "Pagina"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\indPhpMap.html:76
 #: .\Lobby\templates\Lobby\indPhpMap.html:108
 #: .\Lobby\templates\Lobby\schism.html:78
 #: .\Lobby\templates\Lobby\schism.html:110
 #: .\Lobby\templates\Lobby\stat_games.html:41
 msgid "of"
-msgstr "Di"
+msgstr "di"
 
 #: .\Lobby\templates\Lobby\indPhpMap.html:76
 #: .\Lobby\templates\Lobby\indPhpMap.html:108
@@ -9764,19 +10070,19 @@ msgstr "Di"
 msgid "Total Games:"
 msgstr "Giochi totali:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\index.html:114
-#, fuzzy
 #| msgid ""
 #| "Play Splotter & other classics online — free, live, with friends or solo."
 msgid ""
 "Online Board Gamers — play Splotter and other classic board games online, "
 "free, live, with friends or solo."
 msgstr ""
-"Gioca a Splotter e altri classici online: gratuitamente, dal vivo, con gli "
-"amici o da solo."
+"Online Board Gamers — Gioca a Splotter e altri classici giochi da tavolo "
+"online: gratuitamente, dal vivo, con gli amici o da solo."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\index.html:116
-#, fuzzy
 #| msgid ""
 #| "Food Chain Magnate, Horseless Carriage, The Great Zimbabwe, Antiquity, "
 #| "Indonesia, Bus, Cannes, Web, Roads & Boats and Keyflower — live updates, "
@@ -9786,10 +10092,11 @@ msgid ""
 "1830 BC, Indonesia, Bus, Cannes, Web, Roads & Boats and Keyflower — live "
 "updates, replays, stats, and regular tournaments."
 msgstr ""
-"Magnate della catena alimentare, Carrozza senza cavalli, Il Grande Zimbabwe, "
-"Antichità, Indonesia, Autobus, Cannes, Web, Strade e barche e Keyflower: "
-"aggiornamenti in tempo reale, replay, statistiche e tornei regolari."
+"Food Chain Magnate, Horseless Carriage, The Great Zimbabwe, Antiquity, "
+"Indonesia, Bus, Cannes, Web, Roads & Boats e Keyflower: aggiornamenti in "
+"tempo reale, replay, statistiche e tornei regolari."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\index.html:119
 msgid ""
 "Online Board Gamers is a free, browser-based platform for playing turn-based "
@@ -9797,6 +10104,11 @@ msgid ""
 "and password, or sign in with Google or Discord to save your games, join "
 "tournaments and receive turn notifications."
 msgstr ""
+"Online Board Gamers è una piattaforma gratuita, basata su browser, per "
+"giocare a giochi da tavolo strategici a turni, da soli o con gli amici. Crea"
+" un account con nome utente e password, oppure accedi tramite Google o "
+"Discord per salvare le tue partite, partecipare a tornei e ricevere "
+"notifiche sui tuoi turni di gioco."
 
 #: .\Lobby\templates\Lobby\index.html:122 .\Lobby\templates\Lobby\login.html:55
 msgid "Create a free account"
@@ -9864,15 +10176,19 @@ msgstr ""
 "Partecipa a tornei aperti per fascia di abilità o a mini tornei gestiti "
 "dalla community."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\index.html:149
 msgid "Board games you can play online"
-msgstr ""
+msgstr "Giochi da tavolo a cui puoi giocare online"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\index.html:151
 msgid ""
 "Play these heavy strategy board games online for free with friends or solo. "
 "Click a game card to read more about it."
 msgstr ""
+"Gioca online gratuitamente a questi giochi da tavolo, da solo o con gli "
+"amici. Clicca sulla scheda di un gioco per saperne di più."
 
 #: .\Lobby\templates\Lobby\index.html:154
 msgid ""
@@ -9901,10 +10217,13 @@ msgstr ""
 "Fai crescere le città e compiace il tuo santo patrono prima che la terra si "
 "esaurisca."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\index.html:158
 msgid ""
 "Buy land, build irrigation works, and turn Mesopotamia's rivers into wealth."
 msgstr ""
+"Acquista terreni, costruisci opere di irrigazione e trasforma i fiumi della "
+"Mesopotamia in ricchezza."
 
 #: .\Lobby\templates\Lobby\index.html:159
 msgid "Ship goods, merge companies, and dominate an emerging economy."
@@ -9937,21 +10256,24 @@ msgstr ""
 "Fai un'offerta per le tessere del villaggio e utilizza i lavoratori in "
 "quattro stagioni."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\index.html:167
 msgid ""
 "Every game supports a solo practice mode where you control all seats on one "
 "device."
 msgstr ""
+"Ogni gioco offre una modalità di pratica in solitaria, in cui puoi "
+"controllare tutte le postazioni/giocatori da un unico dispositivo."
 
 #: .\Lobby\templates\Lobby\index.html:170
 msgid "About the games"
 msgstr "A proposito dei giochi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\index.html:174
-#, fuzzy
 #| msgid "Food Chain Magnate Map Editor"
 msgid "Food Chain Magnate rules &amp; help"
-msgstr "Editor di mappe del magnate della catena alimentare"
+msgstr "Regolamento di Food Chain Magnate & help"
 
 #: .\Lobby\templates\Lobby\index.html:176
 msgid ""
@@ -10002,11 +10324,12 @@ msgstr ""
 "avvia un gioco di pratica per giocare con tutti i giocatori su un unico "
 "dispositivo."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\index.html:194
 #, fuzzy
 #| msgid "Roads & Boats Help"
 msgid "Roads & Boats rules &amp; help"
-msgstr "Aiuto per strade e barche"
+msgstr "Regole per Roads & Boats"
 
 #: .\Lobby\templates\Lobby\index.html:196
 msgid ""
@@ -10185,11 +10508,12 @@ msgstr ""
 "operazioni (vendita/spedizione di merci) conta doppio, quindi può essere "
 "importante controllare i tempi."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\index.html:262
 #, fuzzy
 #| msgid "Antiquity Help"
 msgid "Antiquity rules &amp; help"
-msgstr "Aiuto sull'antichità"
+msgstr "Aiuto su Antiquity"
 
 #: .\Lobby\templates\Lobby\index.html:263
 msgid ""
@@ -10446,6 +10770,7 @@ msgid ""
 "played asynchronously across days or in a single sitting."
 msgstr ""
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\index.html:371
 #, fuzzy
 #| msgid ""
@@ -10458,10 +10783,11 @@ msgid ""
 "Keyflower online for free. Each game has a dedicated help page covering the "
 "rules and the online interface."
 msgstr ""
-"Magnate della catena alimentare, Carrozza senza cavalli, Il Grande Zimbabwe, "
-"Antichità, Indonesia, Autobus, Cannes, Web, Strade e barche e Keyflower: "
+"Magnate della catena alimentare, Carrozza senza cavalli, Il Grande Zimbabwe,"
+" Antiquity, Indonesia, Bus, Cannes, Web, Roads and Boats e Keyflower: "
 "aggiornamenti in tempo reale, replay, statistiche e tornei regolari."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\index.html:374
 #, fuzzy
 #| msgid ""
@@ -10473,9 +10799,9 @@ msgid ""
 "Great Zimbabwe and other titles, with open brackets and community-run mini "
 "tournaments."
 msgstr ""
-"Giocatori da tavolo online: gioca a Magnate della catena alimentare di "
-"Splotter, Carrozza senza cavalli, Il grande Zimbabwe, Indonesia, Antichità, "
-"Autobus, Cannes e Web online gratuitamente con altri o da solo!"
+"Giocatori da tavolo online: gioca a Food Chain Magnate di Splotter, "
+"Horseless Carriage, Il grande Zimbabwe, Indonesia, Antiquity, Bus, Cannes e "
+"Web online gratuitamente con altri o da solo!"
 
 #: .\Lobby\templates\Lobby\index.html:377
 msgid ""
@@ -10585,17 +10911,20 @@ msgstr "Sostieni"
 msgid "About"
 msgstr "Info"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\layout.html:173
 msgid " Username"
-msgstr "Nome utente"
+msgstr " Nome utente"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\layout.html:178
 msgid " Password"
-msgstr "Password"
+msgstr " Password"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\layout.html:183
 msgid " Login"
-msgstr "Login"
+msgstr " Login"
 
 #: .\Lobby\templates\Lobby\layout.html:188
 msgid "Register New Account"
@@ -10684,10 +11013,11 @@ msgstr ""
 msgid "Click Here to Play!"
 msgstr "Clicca qui per giocare"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\lobby.html:113
 #: .\Lobby\templates\Lobby\lobby.html:133
 msgid "New chat"
-msgstr "Nuova chiacchierata"
+msgstr "Nuova chat"
 
 #: .\Lobby\templates\Lobby\lobby.html:119
 msgid "Current"
@@ -10803,6 +11133,7 @@ msgstr "Nessun gioco finito."
 msgid "Board Game Rules &amp; Help"
 msgstr ""
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\lobbyHelp.html:7
 #, fuzzy
 #| msgid ""
@@ -10814,9 +11145,9 @@ msgid ""
 "Magnate, Horseless Carriage, The Great Zimbabwe, Indonesia, Antiquity and "
 "more."
 msgstr ""
-"Giocatori da tavolo online: gioca a Magnate della catena alimentare di "
-"Splotter, Carrozza senza cavalli, Il grande Zimbabwe, Indonesia, Antichità, "
-"Autobus, Cannes e Web online gratuitamente con altri o da solo!"
+"Giocatori da tavolo online: gioca a Food Chain Magnate di Splotter, "
+"Horseless Carriage, The Great Zimbabwe, Indonesia, Food Chain Magnate, Bus, "
+"Cannes e Web online gratuitamente con altri o da solo!"
 
 #: .\Lobby\templates\Lobby\lobbyHelp.html:11
 msgid "Games Help"
@@ -10965,6 +11296,7 @@ msgstr ""
 "iniziando con un ID utente di 10 cifre. Copialo e incollalo nel tuo profilo, "
 "quindi aggiungi e testa il webhook."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\lobbyHelp.html:142
 #, fuzzy
 #| msgid ""
@@ -10974,8 +11306,8 @@ msgid ""
 "<b>Note:</b> There are no specific starting options for Horseless Carriage, "
 "Bus, Antiquity, and UR: 1830 BC"
 msgstr ""
-"<b>Nota:</b> Non ci sono opzioni di partenza specifiche per Carrozza senza "
-"cavalli, Autobus e Antichità"
+"<b>Nota:</b> Non ci sono opzioni di partenza specifiche per Horseless "
+"Carriage, Bus e Antiquity"
 
 #: .\Lobby\templates\Lobby\lobbyHelp.html:144
 msgid "What are the kickout icons?"
@@ -11195,9 +11527,10 @@ msgstr ""
 msgid "Finished, non-practice games required"
 msgstr "Giochi finiti, non di pratica richiesti"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\lobbyHelp.html:345
 msgid "Roads and Boats"
-msgstr "Strade e barche"
+msgstr "Roads and Boats"
 
 #: .\Lobby\templates\Lobby\lobbyHelp.html:355
 msgid ""
@@ -11332,9 +11665,10 @@ msgid "In HLC, remaining Flexi-Time is also shown under the turn timer."
 msgstr ""
 "In HLC, il Flexi-Time rimanente è mostrato anche sotto il timer di mossa."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\lobbyHelp.html:422
 msgid "What if I don't want to use kickouts"
-msgstr "Cosa succede se non voglio usare i kickout?"
+msgstr "Cosa succede se non voglio usare i kickout"
 
 #: .\Lobby\templates\Lobby\lobbyHelp.html:424
 msgid ""
@@ -11620,9 +11954,10 @@ msgstr "Usa le automobili"
 msgid "Use Trucks"
 msgstr "Usa i camion"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\lobby_icons.html:79
 msgid "Use Sports"
-msgstr "Usa lo sport"
+msgstr "Usa le macchine sportive"
 
 #: .\Lobby\templates\Lobby\lobby_icons.html:80
 msgid "Increase mainlines from removed vehicles"
@@ -12210,10 +12545,11 @@ msgstr ""
 "Fare clic su questi pulsanti per impostare preferenze più dettagliate per i "
 "seguenti giochi:"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\profile.html:417
 #: .\Lobby\templates\Lobby\profileRNB.html:13
 msgid "Roads & Boats Preferences"
-msgstr "Preferenze Strade e Barche"
+msgstr "Preferenze Roads and Boats"
 
 #: .\Lobby\templates\Lobby\profile.html:423
 msgid "Game Preferences"
@@ -12487,9 +12823,10 @@ msgstr ""
 msgid "Disables most animations. Off by default."
 msgstr ""
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\profileAQY.html:163
 msgid "Update Antiquity Preferences"
-msgstr "Aggiorna le preferenze di Antichità"
+msgstr "Aggiorna le preferenze di Antiquity"
 
 #: .\Lobby\templates\Lobby\profileIND.html:16
 #: .\Lobby\templates\Lobby\profileRNB.html:16
@@ -12639,9 +12976,10 @@ msgstr "Trasparente"
 msgid "Full"
 msgstr "Pieno"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\templates\Lobby\profileRNB.html:107
 msgid "Update Roads & Boats Preferences"
-msgstr "Aggiorna le preferenze di Strade e Barche"
+msgstr "Aggiorna le preferenze di Roads and Boats"
 
 #: .\Lobby\templates\Lobby\randomFCMmoduleChoices.html:29
 msgid "Fry Chefs"
@@ -13710,21 +14048,23 @@ msgstr ""
 msgid "Invalid username / password"
 msgstr "Nome utente/password non validi"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\views.py:1760
 #, fuzzy
 #| msgid "Your Bus game has started"
 msgid "Your username has already been set."
-msgstr "Il tuo gioco Bus è iniziato"
+msgstr "La tua partita a Bus è iniziata"
 
 #: .\Lobby\views.py:1771
 msgid "Usernames cannot be changed after joining a game."
 msgstr ""
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\views.py:1780
 #, fuzzy
 #| msgid "Your Bus game has finished"
 msgid "Your username has been set."
-msgstr "Il tuo gioco Bus è terminato"
+msgstr "La tua partita a Bus è terminata"
 
 #: .\Lobby\views.py:1846
 #, fuzzy
@@ -13777,9 +14117,10 @@ msgstr ""
 msgid "Your notification preferences have been updated successfully"
 msgstr "Le tue preferenze di notifica sono state aggiornate con successo"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\Lobby\views.py:2196
 msgid "Your Antiquity preferences have been updated successfully"
-msgstr "Le tue preferenze sull'Antichità sono state aggiornate con successo"
+msgstr "Le tue preferenze per Antiquity sono state aggiornate con successo"
 
 #: .\Lobby\views.py:2245
 msgid "Your Indonesia preferences have been updated successfully"
@@ -14214,11 +14555,12 @@ msgstr "Apri il regolamento completo (PDF)"
 msgid "View on BoardGameGeek"
 msgstr "Giocatori da tavolo online"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\NTR\templates\NTR\NTRhelp.html:24
 #, fuzzy
 #| msgid "Antiquity Preferences"
 msgid "Quick reference:"
-msgstr "Preferenze sull'antichità"
+msgstr "Preferenze su Antiquity"
 
 #: .\NTR\templates\NTR\NTRhelp.html:25
 #, fuzzy
@@ -14432,9 +14774,10 @@ msgstr ""
 msgid "Your Solo Challenge has started"
 msgstr "La tua sfida in solitario è iniziata"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\RNB\templates\RNB\RNBhelp.html:4 .\RNB\templates\RNB\RNBhelp.html:10
 msgid "Roads & Boats Help"
-msgstr "Aiuto per strade e barche"
+msgstr "Aiuto per Roads and Boats"
 
 #: .\RNB\templates\RNB\RNBhelp.html:7
 msgid ""
@@ -14970,9 +15313,10 @@ msgstr "Punto"
 msgid "No highscores recorded for this map yet."
 msgstr "Nessun punteggio ancora registrato per questa mappa."
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\RNB\templates\RNB\RNBmapHelp.html:4 .\RNB\templates\RNB\RNBmapHelp.html:10
 msgid "Roads & Boats Map Editor Help"
-msgstr "Guida dell'editor di mappe per strade e barche"
+msgstr "Guida dell'editor di mappe per Roads and Boats"
 
 #: .\RNB\templates\RNB\RNBmapHelp.html:7
 msgid ""
@@ -15094,9 +15438,10 @@ msgstr ""
 "<br /> <br /> Non esistono 'regole' particolari su come deve 'essere' una "
 "mappa. Qualsiasi mappa che sembri giocabile può essere verificata!"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\RNB\templates\RNB\RNBnotBugs.html:11
 msgid "Not bugs"
-msgstr "Non insetti"
+msgstr "Non errori"
 
 #: .\RNB\templates\RNB\RNBuserHighScores.html:72
 msgid "Search Another Player"
@@ -15401,9 +15746,10 @@ msgstr "Ranchers of the Old West si sta caricando........"
 msgid "Invalid kickout target"
 msgstr "Voce chat non valida"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\TGZ\common.py:257
 msgid "Your Practice game has been started"
-msgstr "Il tuo gioco di allenamento è stato avviato"
+msgstr "La tua partita di allenamento è stata avviata"
 
 #: .\TGZ\templates\TGZ\TGZhelp.html:4 .\TGZ\templates\TGZ\TGZhelp.html:10
 msgid "The Great Zimbabwe Help"
@@ -15974,9 +16320,10 @@ msgstr "Perso %"
 msgid "Won &#37;"
 msgstr "Vinto %"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\TGZ\templates\TGZ\TGZstats.html:363 .\TGZ\templates\TGZ\TGZstats.html:753
 msgid "Win to Loss when picked &#37;"
-msgstr "Vinci o perdi quando viene scelto %"
+msgstr "Vittorie vs. Sconfitte quando vieni scelto %"
 
 #: .\TGZ\templates\TGZ\TGZstats.html:440
 msgid "Starting Position"

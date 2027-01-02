@@ -1,3 +1,5 @@
+# NOTE (Italian): entries marked "manually translated" were confirmed by hand.
+# Do not overwrite them with AI-generated translations.
 # Italian translation for OnlineBoardGamers.
 # Copyright (C) 2026 OnlineBoardGamers
 # This file is distributed under the same license as the project.
@@ -17,9 +19,10 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\HLC\common.py:224
 msgid "Your Practice game has started"
-msgstr "Il tuo gioco di allenamento è iniziato"
+msgstr "La tua partita di allenamento è iniziata"
 
 #: .\HLC\templates\HLC\HLCgameSummary.html:15
 msgid "Horseless Carriage Game Summary"
@@ -56,9 +59,10 @@ msgstr ""
 "Esempio di guida al gioco <a href=\"https://www.youtube.com/watch?"
 "v=It25avQY23A\" target=\"_blank\">qui</a>"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\HLC\templates\HLC\HLChelp.html:30
 msgid "Playing the Game"
-msgstr "Giocare al Gioco"
+msgstr "Giocando il Gioco"
 
 #: .\HLC\templates\HLC\HLChelp.html:33
 msgid "The active player has a yellow highlight"
@@ -267,13 +271,15 @@ msgstr "Ulteriore aiuto"
 msgid "For any questions / comments / suggestions, please contact"
 msgstr "Per eventuali domande/commenti/suggerimenti, si prega di contattare"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\HLC\templates\HLC\HLCtemplate.html:30
 msgid "Home"
-msgstr "Casa"
+msgstr "Home"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\HLC\templates\HLC\HLCtemplate.html:34
 msgid "Chat"
-msgstr "Chiacchierata"
+msgstr "Chat"
 
 #: .\HLC\templates\HLC\HLCtemplate.html:37
 msgid "Bug"
@@ -395,13 +401,15 @@ msgstr "Turno"
 msgid "Phase"
 msgstr "Fase"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\HLC\templates\HLC\HLCtemplate.html:175
 msgid "Current player"
-msgstr "Giocatore attuale"
+msgstr "Giocatore di turno"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\HLC\templates\HLC\HLCtemplate.html:186
 msgid "Your turn"
-msgstr ""
+msgstr "Il tuo turno"
 
 #: .\HLC\templates\HLC\HLCtemplate.html:187
 msgid "Waiting for other players"
@@ -584,9 +592,10 @@ msgstr ""
 msgid "<b>Permissions missing. Please reload the page and check again</b>"
 msgstr "<b>Permessi mancanti. Ricarica la pagina e controlla di nuovo</b>"
 
+# NOTE (Italian): manually translated - do not overwrite with AI-generated translations.
 #: .\HLC\views.py:969
 msgid "Invalid chat entry"
-msgstr ""
+msgstr "Voce chat non valida"
 
 #~ msgid "Logged in as"
 #~ msgstr "Effettuato l'accesso come"
