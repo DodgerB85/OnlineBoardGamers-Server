@@ -4,7 +4,7 @@ Source art for Pax Pamir (1st edition) and the Khyber Knives expansion, all WebP
 The rulebook PDF and `rulebook.md` stay in `PPF/`.
 
 ```
-board/board.webp                    full map board (7087x3544); the frontend draws it under the SVG pieces
+board/board.webp                    full map board (4800x2400, WebP quality 85); the frontend draws it under the SVG pieces
 cards/fronts/NNN.webp               120 card fronts, N = printed card number
 cards/backs/*.webp                  card backs; pairing.txt says which back goes with which card
 icons/                              small icons cut from the board legend, cards and rulebook (see below)

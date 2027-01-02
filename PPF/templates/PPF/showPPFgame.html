@@ -7,7 +7,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=1440, interactive-widget=resizes-content" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
     <meta name="title" content="Online Board Gamers - PPF">
     <meta name="robots" content="noindex, follow">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
@@ -25,25 +25,32 @@
     }
 
     #loadingText {
-      position: absolute;
-      top: 0;
-      left: 50%;
-      transform: translateX(-50%);
-      font-size: 40px;
-      margin-top: 20px;
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      padding: 20px;
+      background: #d4eafd;
+      color: #483923;
       text-align: center;
-      padding: 0 16px;
-      box-sizing: border-box;
-      white-space: nowrap;
-      z-index: 10;
+      font: bold clamp(22px, 4vw, 34px) Georgia, serif;
+    }
+    #loadingText svg { width: min(76vw, 360px); height: auto; margin-bottom: 20px; }
+    .ppfOrbit { transform-origin: 180px 180px; animation: ppfSpin 16s linear infinite; }
+    .ppfSuit { animation: ppfSpin 16s linear infinite reverse; }
+    @keyframes ppfSpin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      #loadingText * { animation: none !important; }
     }
 
     </style>
-    <script data-cfasync="false" src="{% static 'Lobby/common/pakoLib.js' %}"></script>
-    <script data-cfasync="false" src="{% url 'javascript-catalog' %}"></script>
+    <script defer data-cfasync="false" src="{% static 'Lobby/common/pakoLib.js' %}"></script>
+    <script defer data-cfasync="false" src="{% url 'javascript-catalog' %}"></script>
     {% if bgStatsEnabled %}
-    <script data-cfasync="false" src="{% static 'Lobby/common/qrcode.js' %}"></script>
-    <script data-cfasync="false" src="{% static 'Lobby/common/bgStats.js' %}"></script>
+    <script defer data-cfasync="false" src="{% static 'Lobby/common/qrcode.js' %}"></script>
+    <script defer data-cfasync="false" src="{% static 'Lobby/common/bgStats.js' %}"></script>
     {% endif %}
     {% if settingsDEBUG %}
       <script type="module" data-cfasync="false" src="http://localhost:3072/static/@vite/client"></script>
@@ -54,15 +61,57 @@
               crossorigin=""
               data-cfasync="false" src="{% static 'PPF/PPFvuedist/main.js' %}"></script>
     {% endif %}
-    <script data-cfasync="false" src="{% static 'Lobby/common/gamePanelTop.js' %}"></script>
+    <script defer data-cfasync="false" src="{% static 'Lobby/common/gamePanelTop.js' %}"></script>
   </head>
   <body>
     <noscript>
+      <style>#loadingText { display: none; }</style>
       <strong>{% translate "Please enable Javascript to continue." %}</strong>
     </noscript>
-    <div id="app">
-      <div id="loadingText">{% translate "Loading..." %}</div>
+    <div id="loadingText" role="status" aria-live="polite">
+      <svg viewBox="0 0 360 360" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <radialGradient id="ppfPaper"><stop stop-color="#fff8e6"/><stop offset="1" stop-color="#e8dabb"/></radialGradient>
+          <g id="ppfSeal"><circle r="43" fill="currentColor" stroke="#b69b65" stroke-width="2"/><circle r="37" fill="none" stroke="#fff8e6" stroke-opacity=".35"/></g>
+        </defs>
+        <circle cx="180" cy="180" r="169" fill="url(#ppfPaper)" stroke="#b69b65" stroke-width="2"/>
+        <circle cx="180" cy="180" r="116" fill="none" stroke="#b69b65" stroke-dasharray="3 9"/>
+        <path d="M180 144 190 170 216 180 190 190 180 216 170 190 144 180 170 170Z" fill="#b69b65"/>
+        <circle cx="180" cy="180" r="7" fill="#fff8e6"/>
+        <g class="ppfOrbit">
+          <g transform="translate(180 64)"><g class="ppfSuit">
+            <use href="#ppfSeal" color="#8b2525"/>
+            <g fill="white" stroke="white" stroke-linejoin="round">
+              <path d="M-23-15 25-20 27-9-18-5Z"/><path d="M-17-5-27 21H-20L-9-5Z"/>
+              <circle cx="2" cy="12" r="13" fill="none" stroke-width="3"/>
+              <path d="M2-1V25M-11 12H15M-7 3 11 21M-7 21 11 3" fill="none" stroke-width="2"/>
+            </g>
+          </g></g>
+          <g transform="translate(296 180)"><g class="ppfSuit">
+            <use href="#ppfSeal" color="#3181a1"/>
+            <g fill="none" stroke="white" stroke-width="3">
+              <path d="M-31 0Q0-29 31 0Q0 29-31 0Z"/><ellipse rx="13" ry="17"/><path d="M-4-10Q-12 0 0 10"/>
+            </g>
+          </g></g>
+          <g transform="translate(180 296)"><g class="ppfSuit">
+            <use href="#ppfSeal" color="#664481"/>
+            <path d="M-25-13Q-32 1-17 19H17Q32 1 25-13L10-6 7-22 0-13-7-22-10-6Z" fill="white"/>
+            <path d="M0-29V13M-6-25H6M-17 25H17" stroke="white" stroke-width="3"/>
+          </g></g>
+          <g transform="translate(64 180)"><g class="ppfSuit">
+            <use href="#ppfSeal" color="#c99a19"/>
+            <g fill="white" stroke="#c99a19" stroke-width="2">
+              <path d="M-4-17H25V7C25 18-4 18-4 7Z"/><ellipse cx="10.5" cy="-17" rx="14.5" ry="7"/>
+              <path d="M-4-8C-4 3 25 3 25-8M-4 0C-4 11 25 11 25 0" fill="none"/>
+              <path d="M-27 5H3V20C3 31-27 31-27 20Z"/><ellipse cx="-12" cy="5" rx="15" ry="7"/>
+              <path d="M-27 14C-27 25 3 25 3 14" fill="none"/>
+            </g>
+          </g></g>
+        </g>
+      </svg>
+      <div>{% translate "Loading..." %}</div>
     </div>
+    <div id="app"></div>
   <div hidden>{% csrf_token %}</div>
   </body>
   <script data-cfasync="false">

@@ -1,6 +1,6 @@
 # Adding a game with a Rust backend
 
-Use one Rust rules crate with a native Django binding and a WASM build. LBR is the first Rust example (not released yet); PPF and JCS follow it. Use the released FCM game as the reference for positional saves and rewind points, and RNB for compact history and history-rebuilt replay (FCM's split history timestamps are legacy). See LBR's [Django binding](../LBR/rules_engine.py), [turn views](../LBR/views.py), and [browser rules](../LBR/vueLBR/src/js/LBRrules.js). Django owns identity, authorization, saves, and notifications. Keep move highlighting, previews, and casual AI search in the browser.
+Use one Rust rules crate with a native Django binding and a WASM build. LBR is the first released Rust example; PPF and JCS follow it. Use the released FCM game as the reference for positional saves and rewind points, and RNB for compact history and history-rebuilt replay (FCM's split history timestamps are legacy). See LBR's [Django binding](../LBR/rules_engine.py), [turn views](../LBR/views.py), and [browser rules](../LBR/vueLBR/src/js/LBRrules.js). Django owns identity, authorization, saves, and notifications. Keep move highlighting, previews, and casual AI search in the browser.
 
 - **Commit choices.** Accept a batch of actions with a position version, rules version, and retry ID. Resolve the acting seat from the saved game. Apply the batch under the game mutex, save the resulting state in one transaction, and notify after saving.
 - **Commit before showing a draw.** The server owns the seed and draws. Keep the seed, bag composition, and draw log private. End a batch on a draw or a handoff, enforce that boundary on the server, and reject rewind across a hidden reveal. Retries must preserve a committed draw. The engine knows nothing of Undo or End turn: those live in the client, which keeps the player's choices and submits them as one batch on End turn. The engine only applies a batch and reports a boundary (handoff, reveal, game end); a preview past a handoff may return its view, a preview past a reveal must not. Practice games (one human, every seat visible) may rewind past reveals.
@@ -16,7 +16,7 @@ Use one Rust rules crate with a native Django binding and a WASM build. LBR is t
 
 A Rust backend keeps the canonical position on the server and projects it per
 viewer, so these client-owned rules from
-[ADDING_A_NEW_GAME.md](ADDING_A_NEW_GAME.md) do not apply. The unreleased server-engine example is LBR:
+[ADDING_A_NEW_GAME.md](ADDING_A_NEW_GAME.md) do not apply. The released server-engine example is LBR:
 
 - **History rows** use the compact `[event, playerIndex, secondsSincePrevious, params]`
   shape, with numeric event codes and positional params (`LBR/history.py` and
@@ -34,13 +34,13 @@ viewer, so these client-owned rules from
   the engine deals and stores the position; the client only receives
   projections. FCM is the released reference for the compact positional save
   shape and flat compressed rewind points; RNB is the reference for compact
-  history rows and history-rebuilt replay. LBR (unreleased) is
+  history rows and history-rebuilt replay. LBR is
   the server-engine example: it encodes its persisted position as a gzip+base64
   versioned positional tuple at the storage boundary, and stores rewind points
   as a flat array of those compressed strings. The engine's in-memory JSON view
   is expanded from / packed to that tuple by `LBR/rules_engine.py`; it is never
-  the persisted shape. LBR has no legacy stored-format readers because it is unreleased (reset
-  old test games). Its first pass was broken — see the persistence lesson below.
+  the persisted shape. LBR discarded its pre-release formats; future changes
+  must preserve its published format. See the persistence lesson below.
 
 - **Replay data** (client rebuild from history, `RNBreplay.js`): the browser
   has neither the engine nor the hidden state, so the engine rebuilds instead.
@@ -58,10 +58,22 @@ viewer, so these client-owned rules from
 Everything else in that guide (page shell, chat, history panel, replay UI,
 Rocket Loader attributes) applies unchanged.
 
-### Persistence target — released FCM/RNB references and LBR server-engine lesson
+### Persistence from the first save/load implementation
 
-Store the engine position **compactly** — not merely gzipped — keep rewind
-points bounded and flat, and compress large HTTP responses. Released games keep
+Define the compact persisted schema **before implementing the first save/load
+path** and implement it fully then. This is required from the beginning, not a
+later optimization or release task. Audit each saved field: canonical state,
+necessary history or essential metadata only. Compact nested records and
+history params as well as the outer tuple. Reconstruct derived values, seeded
+opening data and reproducible bookkeeping at consumer boundaries, adapting
+replay/display consumers rather than persisting redundant data for them.
+
+Include exact stored-shape and forbidden-field tests, independent reconstruction
+checks, deterministic dump/round-trip tests and a side-by-side decoded payload
+example in the first persistence implementation. Verify timestamps, turn numbers,
+replay-frame alignment, final standings and hidden-information boundaries when
+removing fields/events. Keep rewind points bounded and flat, and compress large
+HTTP responses. Released games keep
 readers for their published shapes; alpha and beta games reset old saves instead
 (see the compatibility policy in
 [ADDING_A_NEW_GAME.md](ADDING_A_NEW_GAME.md#game-stage-and-backwards-compatibility)).
@@ -79,12 +91,16 @@ readers for their published shapes; alpha and beta games reset old saves instead
 - **RNB** is the released reference for compact history and replay:
   oldest-first rows `[event, seatIndex, deltaSeconds, params]` with numeric
   event codes, and `RNBreplay.js` rebuilding each position from history.
-- **LBR** is not released yet. It is the server-engine storage-boundary example
+- **LBR** is the released server-engine storage-boundary example
   (`LBR/rules_engine.py`, `LBR/history.py`, `LBR/gameplay.py`, `LBR/views.py`);
   do not use it as the general UI or history donor. Its earlier full-JSON and
   string-keyed passes are kept below as cautionary examples.
 
-**What went wrong on LBR's first pass, so the next game does not repeat it**
+#### LBR persistence comparison
+
+These are historical intermediate formats and the released result. The released
+design is the required starting standard for a new game's first persistence
+implementation; these steps are not an implementation plan to repeat.
 
 The client-owned game guide had concrete export constants, a positional tuple
 and round-trip tests; the server-engine guide only said "store compactly" and
@@ -101,14 +117,46 @@ readable; put the compact codec at the storage boundary (`rules_engine.dump` /
 `load`), and measure four things separately: stored DB chars, decoded stored
 payload chars, runtime expanded state, and transfer/replay response bytes.
 
-**Server-engine shape** (`STORAGE_VERSION = 3`, 26 positional slots; see
+The December 30 compaction (`8a1871b1d`) fixed those problems, but stopped at a
+30-slot tuple whose nested values were only partly compact. Its guide explicitly
+retained refresh rows for turn numbering and initial hands for native replay.
+The December 31 change (`efa4fce2b`) hid refresh rows in the UI without removing
+them from saves. Roger's January 1 commits (`d2dd96794`, `dd3412ac4`) compacted
+nested values and changed consumers to reconstruct the redundant data. The
+release commit (`73872d100`) removed the unused `followUp` slot and redundant
+start-row seat count, shortened retry receipts, and marked LBR released. The
+intermediate schema and tests accepted remaining redundancy; a round trip and
+size reduction did not establish that each saved field was necessary.
+
+| Area | Intermediate implementation after `8a1871b1d` / `efa4fce2b` | Released implementation; required design from the outset |
+| --- | --- | --- |
+| Save schema | Storage version 1, 30 slots | Storage version 3, 25 slots |
+| Sparse tiles | `[[143,1],[144,2]]` | `[1145,1154]`: `cell*8 + tileCode` |
+| Sparse leaders | `[[107,"K",2]]` | `[1726]`: `cell*16 + colourIndex*4 + seat` |
+| Enums / nested records | Map and monument strings; keyed pending/conflict objects | Numeric codes, masks and positional records |
+| Green tile at cell 7 causing war | `[16,0,0,[2,7,1]]` | `[16,0,0,121]`: position, colour and conflict flags packed together |
+| Swap params (RGBK) | `[1,0,1,0]` | `65537`: four counts packed into one integer |
+| Refresh history | Stored `[1,-1,delta]`, later hidden in UI | Omitted; turns derived from action/follow-up boundaries |
+| Opening history | Seat count and initial hands | `[0,-1,0]`; native replay receives hands regenerated from the seed |
+| Derived state | Stored `bagCount`, `gameOver`, `standings`, `startPlayer` | Reconstructed from canonical state, history and seat records |
+| Unused `followUp` | Occupies a save slot | Omitted |
+| Retry receipt | Full action ID | Fixed 16-character digest |
+| Authorized storage-debug output | Expanded runtime state from `load()` | Actual stored tuple and history slot |
+
+Keep the first implementation's tests specific enough to reject the intermediate
+column: check nested records and permitted strings, forbidden derived fields and
+events, and independent reconstruction of engine actions and seeded opening data.
+Document each packing's codes and bounds; preserve published meanings once released.
+
+**Server-engine shape** (`STORAGE_VERSION = 3`, 25 positional slots;
+`HISTORY_SLOT = 20`; see
 `_pack`/`_unpack` in `LBR/rules_engine.py` for the exact codec):
 
 ```python
 # [version, v, numSeats, map, finishRound,
 #  tiles_sparse, leaders_sparse, treasures_idx, catastrophes_idx, unification,
 #  monuments, availableMonuments, players_compact, bag, activeSeat,
-#  actionsUsed, turnNumber, pending, followUp, war, revolt,
+#  actionsUsed, turnNumber, pending, war, revolt,
 #  history, displayNames, lastActionID, seed, rng]
 #
 # All enums are numeric indexes; default/absent optional records are 0.
@@ -135,12 +183,13 @@ payload chars, runtime expanded state, and transfer/replay response bytes.
 #                          bytes, support count+colour, monument pos+type,
 #                          conflict colour+loser+pos, evict owner+colour+pos);
 #                          over reason is folded into the over event code
-#   followUp/displayNames/lastActionID: 0 when absent (displayNames keeps
-#                          genuine user labels; lastActionID is the retry id)
+#   displayNames/lastActionID: 0 when absent (displayNames keeps genuine user
+#                          labels; lastActionID is a 16-character retry digest)
 #
 # Derived, not stored: bagCount is the sum of bag; gameOver is an over event
 # in history; startPlayer is the first decision seat (else 0); final standings
 # are recomputed from scores, over reason and departed-seat flags.
+# No followUp slot; the start history row has no params (seat count is numSeats).
 ```
 
 - **Deterministic bytes:** `dump()` gzips the compact tuple with
@@ -156,7 +205,7 @@ payload chars, runtime expanded state, and transfer/replay response bytes.
   base64, gzip, JSON and malformed-tuple failures all reach the same
   `EngineError` path instead of escaping as `zlib.error`/HTTP 500. Test corrupt
   compressed input and an unknown tuple version.
-- **No legacy stored-format readers while alpha/beta:** check `<GAME>/.in-dev.txt` (alpha assumes no backwards compatibility for anything; beta is the same but tell the user clearly when saves/formats will break; released games keep readers, migrations and old fixtures — see [ADDING_A_NEW_GAME.md](ADDING_A_NEW_GAME.md#game-stage-and-backwards-compatibility)). LBR is alpha, so `load` accepts only the current compact tuple and rejects anything else, including unknown tuple versions. Reset or delete old test games when the shape changes instead of carrying readers. The keyed history rows accepted by the history codec are the current Rust adapter boundary, not a stored format.
+- **Compatibility follows the game stage:** check `<GAME>/.in-dev.txt` (alpha assumes no backwards compatibility for anything; beta is the same but tell the user clearly when saves/formats will break; released games keep readers, migrations and old fixtures — see [ADDING_A_NEW_GAME.md](ADDING_A_NEW_GAME.md#game-stage-and-backwards-compatibility)). Reset or delete alpha/beta test games when the shape changes instead of carrying readers. LBR is released: its loader rejects discarded pre-release formats and unknown versions, but future changes must support its published 25-slot version-3 format. The keyed history rows accepted by the history codec are the current Rust adapter boundary, not a stored format.
 - **State:** `Game.gameData` is gzip+base64 of the compact tuple, not the
   engine view. Every server path that reads or edits it goes through
   `dump`/`load` (history append, commit/departure saves, rewind load,
@@ -191,9 +240,9 @@ payload chars, runtime expanded state, and transfer/replay response bytes.
   push that too high, add a compact/delta replay format next. Never add
   per-position snapshots to the persisted state.
 
-**Measured before the v2 numeric-slot compaction on LBR game #650 (unreleased server-engine example; 4 seats, turn 3, 31 history rows)**:
+**Historical measurements before numeric compaction, on LBR game #650 while it was unreleased (4 seats, turn 3, 31 history rows). These measure the initial correction, not Roger's released format:**
 
-| measure | first pass (gzip full engine JSON) | compact tuple |
+| measure | first pass (gzip full engine JSON) | intermediate 30-slot tuple |
 |---|---|---|
 | stored `gameData` | 1,320 chars | 592 chars |
 | stored payload decoded JSON | 6,443 chars | 1,079 chars |
@@ -210,8 +259,10 @@ hand removal, packed history params, flat-rewind and gzip-transfer tests. The
 v2 tuple replaced string enum/nested-object slots with numeric and sparse
 forms; v3 removes the derived bagCount/gameOver/standings/startPlayer slots,
 drops refresh rows and start hands, and packs single-value history params
-(including the over reason in the event code). A new 2-player state is about
-262 raw JSON chars and 196 stored base64 chars (v2: 290/208).
+(including the over reason in the event code). The release commit also removes
+the unused `followUp` slot and start-row seat count, leaving 25 slots and history
+at index 20. The historical table above does not measure this final schema;
+compare identical representative positions when measuring a new codec.
 `tests.test_lbr_parity` proves the native and Wasm engines still agree.
 
 Dev tool: [`tools/playtest/rust_game_fixture.py`](../tools/playtest/README.md) saves a game's `gameData` as a fixture and loads it as a new game, and PPF's `find_decision` example finds positions with a given pending decision.

@@ -123,4 +123,12 @@ const flexiTimer = computed(() => {
 #WSstatus.offline { background: darkred; }
 .kickoutTimerBlink { animation: kickoutTimerBlink 1s step-end infinite; }
 @keyframes kickoutTimerBlink { 0%, 100% { color: red; } 50% { color: inherit; } }
+@media (max-width: 800px) {
+	#top { height: auto; flex-wrap: wrap; padding-bottom: 5px; }
+	#menu { flex: 1 1 100%; flex-wrap: wrap; justify-content: center; }
+	.topMenuItem { min-width: 40px; height: 45px; padding: 0 5px; font-size: 11px; }
+	.topMenuItem img { width: 28px; height: 28px; }
+	.menuDivider { flex-basis: 2px; height: 40px; margin: 0 3px; }
+	#topInfos { align-items: flex-start; padding-left: 8px; }
+}
 </style>
