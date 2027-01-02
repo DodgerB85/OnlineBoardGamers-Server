@@ -106,11 +106,18 @@ def parse_ladder(text):
     raise ValueError(f"no ladder stats in output:\n{text}")
 
 
-def metric_value(stats, metric):
+def metric_value(stats, metric, players):
     if metric == "edge":
         return stats["score_edge"]
     if metric == "win":
         return stats["win_rate"]
+    if metric == "combined":
+        expected_rank = (players + 1.0) / 2.0
+        return (
+            stats["win_rate"]
+            + 10.0 * (expected_rank - stats["mean_rank"])
+            + 0.5 * stats["score_edge"]
+        )
     return -stats["mean_rank"]
 
 
@@ -181,7 +188,7 @@ def main():
     parser.add_argument("--seed", type=int, default=1000)
     parser.add_argument("--threads", type=int, default=os.cpu_count() or 1)
     parser.add_argument("--baseline", default="uct:2")
-    parser.add_argument("--metric", choices=["edge", "win", "rank"], default="edge")
+    parser.add_argument("--metric", choices=["edge", "win", "rank", "combined"], default="edge")
     parser.add_argument("--init", type=Path)
     parser.add_argument("--scale-frac", type=float, default=0.25)
     parser.add_argument("--min-scale", type=float, default=0.5)
@@ -203,8 +210,10 @@ def main():
     args.run.mkdir(parents=True, exist_ok=True)
     default = load_defaults(args.tgt_train)
     init = np.array(json.loads(args.init.read_text()), dtype=float) if args.init else default.copy()
-    if init.shape != default.shape:
-        parser.error(f"--init must have {len(default)} values")
+    if init.ndim != 1 or len(init) > len(default):
+        parser.error(f"--init must have at most {len(default)} values")
+    if len(init) < len(default):
+        init = np.pad(init, (0, len(default) - len(init)))
     scales = np.maximum(np.abs(default) * args.scale_frac, args.min_scale)
     candidate_path = args.run / "_candidate.json"
     log_path = args.run / "log.jsonl"
@@ -217,7 +226,7 @@ def main():
         stats = evaluate(args.tgt_train, args, candidate_path, weights_from_z(z))
         if stats is None:
             return 1e9
-        return -metric_value(stats, args.metric)
+        return -metric_value(stats, args.metric, args.players)
 
     log_file = log_path.open("w", encoding="utf-8")
 

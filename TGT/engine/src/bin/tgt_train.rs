@@ -88,6 +88,30 @@ fn load_judge_flag(args: &[String]) -> Result<Option<JudgeWeights>, String> {
     }
 }
 
+#[derive(Clone, Copy, Default)]
+struct JudgeFlags {
+    leaf_mix: f64,
+    prior_mix: f64,
+    rollout_steps: usize,
+}
+
+fn load_judge_flags(args: &[String]) -> Result<JudgeFlags, String> {
+    let leaf_mix = parse_arg_f64(args, "--judge-leaf", 0.0)?;
+    let prior_mix = parse_arg_f64(args, "--judge-prior", 0.0)?;
+    if !leaf_mix.is_finite() || !(0.0..=1.0).contains(&leaf_mix) {
+        return Err("--judge-leaf must be in 0..1".into());
+    }
+    if !prior_mix.is_finite() || !(0.0..=1.0).contains(&prior_mix) {
+        return Err("--judge-prior must be in 0..1".into());
+    }
+    let rollout_steps = parse_arg_u64(args, "--judge-rollout-steps", 0)? as usize;
+    Ok(JudgeFlags {
+        leaf_mix,
+        prior_mix,
+        rollout_steps,
+    })
+}
+
 #[derive(Clone, Debug, PartialEq)]
 enum PoolSpec {
     SelfNet { alpha: Option<f64> },
@@ -277,6 +301,7 @@ fn choose_action(
     net: Option<&Net>,
     alpha: f64,
     judge: Option<&JudgeWeights>,
+    judge_flags: JudgeFlags,
     session: &mut search::SearchSession,
     seen_states: &HashSet<tgt_engine::state_hash::StateKey>,
 ) -> Result<ActionSlots, String> {
@@ -297,11 +322,36 @@ fn choose_action(
                 .ok_or_else(|| "no legal action".to_string())
         }
         Agent::Search { sims } => {
-            let out = search::search_full_session(session, game, actor, sims, move_seed, net, alpha)?;
+            let tuning = search::SearchTuning {
+                judge,
+                judge_leaf_mix: judge_flags.leaf_mix,
+                judge_prior_mix: judge_flags.prior_mix,
+            };
+            let out = search::search_full_session_noisy_tuned(
+                session,
+                game,
+                actor,
+                sims,
+                move_seed,
+                net,
+                alpha,
+                None,
+                0.0,
+                0.0,
+                tuning,
+            )?;
             Ok(search::pick_non_cycling(game, &out.root, seen_states, out.action))
         }
         Agent::Uct { sims, c } => {
-            let out = search::search_uct(game, actor, sims, move_seed, c)?;
+            let out = search::search_uct_with_judge(
+                game,
+                actor,
+                sims,
+                move_seed,
+                c,
+                judge,
+                judge_flags.rollout_steps,
+            )?;
             Ok(search::pick_non_cycling(game, &out.root, seen_states, out.action))
         }
     }
@@ -319,6 +369,7 @@ fn play_game(
     net_b: Option<&Net>,
     alpha_b: f64,
     judge: Option<&JudgeWeights>,
+    judge_flags: JudgeFlags,
 ) -> Result<Outcome, String> {
     let mut game = Game::new(Config {
         players,
@@ -366,6 +417,7 @@ fn play_game(
                 net,
                 alpha,
                 judge,
+                judge_flags,
                 session,
                 &seen_states,
             )?
@@ -458,6 +510,7 @@ fn cmd_duel(args: &[String]) -> Result<(), String> {
     let alpha_a = parse_arg_f64(args, "--alpha", if net_a.is_some() { 1.0 } else { 0.0 })?;
     let alpha_b = parse_arg_f64(args, "--alpha-b", if net_b.is_some() { 1.0 } else { 0.0 })?;
     let judge = load_judge_flag(args)?;
+    let judge_flags = load_judge_flags(args)?;
     if !(2..=5).contains(&players) {
         return Err("--players must be 2..5".into());
     }
@@ -474,6 +527,7 @@ fn cmd_duel(args: &[String]) -> Result<(), String> {
         net_b.as_ref(),
         alpha_b,
         judge.as_ref(),
+        judge_flags,
     )?;
     println!(
         "duel seed={} players={} a={:?} b={:?} alpha={:.2} alpha_b={:.2} winner={:?} actions={} turns={} scores={:?} vr={:?} ranks={:?} elapsed={:.3}s",
@@ -621,6 +675,7 @@ fn run_ladder_for_players(
     net_b: Option<&Net>,
     alpha_b: f64,
     judge: Option<&JudgeWeights>,
+    judge_flags: JudgeFlags,
 ) -> Result<Aggregate, String> {
     let started = Instant::now();
     let next_game = AtomicUsize::new(0);
@@ -651,6 +706,7 @@ fn run_ladder_for_players(
                         net_b,
                         alpha_b,
                         judge,
+                        judge_flags,
                     );
                     local.push((seed, seat, result));
                 }
@@ -692,6 +748,7 @@ fn cmd_ladder(args: &[String]) -> Result<(), String> {
     let alpha_a = parse_arg_f64(args, "--alpha", if net_a.is_some() { 1.0 } else { 0.0 })?;
     let alpha_b = parse_arg_f64(args, "--alpha-b", if net_b.is_some() { 1.0 } else { 0.0 })?;
     let judge = load_judge_flag(args)?;
+    let judge_flags = load_judge_flags(args)?;
     let mut failed = false;
     for players in player_counts {
         let aggregate = run_ladder_for_players(
@@ -707,6 +764,7 @@ fn cmd_ladder(args: &[String]) -> Result<(), String> {
             net_b.as_ref(),
             alpha_b,
             judge.as_ref(),
+            judge_flags,
         )?;
         if aggregate.finished == 0 || aggregate.errors.len() * 50 > aggregate.games {
             failed = true;
@@ -1378,6 +1436,7 @@ fn cmd_smoke() -> Result<(), String> {
         None,
         0.0,
         None,
+        JudgeFlags::default(),
     )?;
     if out.winner.is_none() || out.actions == 0 {
         return Err("smoke game did not finish correctly".into());
@@ -1490,7 +1549,7 @@ fn cmd_judge_default(args: &[String]) -> Result<(), String> {
 }
 
 fn usage() -> &'static str {
-    "usage:\n  tgt_train smoke\n  tgt_train duel [--players N] [--seed S] [--a heuristic|random|judge|search:N|uct:N[:c]] [--b ...] [--net W] [--alpha F] [--net-b W] [--alpha-b F] [--judge FILE] [--verify]\n  tgt_train ladder [--players 2,4] [--games N] [--seed S] [--threads N] [--a ...] [--b ...] [--net W] [--alpha F] [--net-b W] [--alpha-b F] [--judge FILE] [--verify]\n  tgt_train gen --out FILE [--games N] [--players 2,4,5] [--sims N] [--fast-sims N] [--full-prob F] [--seed S] [--threads N] [--net W] [--alpha F] [--temp F] [--temp-actions N] [--pool self,heur,PATH[=alpha],...] [--learner-seats N]\n  tgt_train horizon [--players N] [--games N] [--actions N] [--sims N] [--seed S] [--net W] [--alpha F]\n  tgt_train rollout [--games N] [--players 2,4] [--threads N]\n  tgt_train infer --net W --replay FILE [--index N]\n  tgt_train judge-default [--out FILE]"
+    "usage:\n  tgt_train smoke\n  tgt_train duel [--players N] [--seed S] [--a heuristic|random|judge|search:N|uct:N[:c]] [--b ...] [--net W] [--alpha F] [--net-b W] [--alpha-b F] [--judge FILE] [--judge-leaf F] [--judge-prior F] [--judge-rollout-steps N] [--verify]\n  tgt_train ladder [--players 2,4] [--games N] [--seed S] [--threads N] [--a ...] [--b ...] [--net W] [--alpha F] [--net-b W] [--alpha-b F] [--judge FILE] [--judge-leaf F] [--judge-prior F] [--judge-rollout-steps N] [--verify]\n  tgt_train gen --out FILE [--games N] [--players 2,4,5] [--sims N] [--fast-sims N] [--full-prob F] [--seed S] [--threads N] [--net W] [--alpha F] [--temp F] [--temp-actions N] [--pool self,heur,PATH[=alpha],...] [--learner-seats N]\n  tgt_train horizon [--players N] [--games N] [--actions N] [--sims N] [--seed S] [--net W] [--alpha F]\n  tgt_train rollout [--games N] [--players 2,4] [--threads N]\n  tgt_train infer --net W --replay FILE [--index N]\n  tgt_train judge-default [--out FILE]"
 }
 
 #[cfg(test)]

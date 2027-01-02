@@ -176,6 +176,11 @@ loading so deployed v4/v3 checkpoints keep working with v1 observations.
   `choose_stall_escape` is a last-resort breaker picking an unseen-progress
   action, a bid pass, or a pending confirm/exit/end-turn.
 - Optional wall-clock budget stops further simulations after at least one.
+- Optional judge mixing (`--judge FILE --judge-leaf F --judge-prior F`) blends
+  the tuned `JudgeWeights` evaluation into network leaf values and/or priors;
+  without a network (`alpha = 0`) it uses the judge instead of the default
+  heuristic fallback. `--judge-rollout-steps N` with a `uct:` agent truncates
+  random rollouts at N steps and backs up the judge utility at the leaf.
 
 ### UCT + random rollout baseline (`search_uct`)
 
@@ -236,17 +241,21 @@ The Rust reader still accepts v1 replay files and old v2-feature files.
 ### Heuristic judge weights + CMA-ES (`train/cma_judge.py`)
 
 The one-ply heuristic in `ai.rs` scores legal actions with `evaluate_for_with`
-plus action biases. `JudgeWeights` exposes 44 scalars (progress/score/VR/cows/
+plus action biases. `JudgeWeights` exposes 46 scalars (progress/score/VR/cows/
 income/tech/craftsman and opponent weights, price/pending multipliers, bid
-pass/amount biases, and 31 action-kind biases); its defaults reproduce the
-original heuristic exactly. JSON weight vectors load via `--judge FILE` and
-`tgt_train judge-default [--out FILE]` prints the default vector.
+pass/amount biases, 31 action-kind biases, plus monument-level and turn
+weights); its defaults reproduce the original heuristic exactly (last two
+default 0). Legacy 44-value vectors still load by padding those two zeros. JSON
+weight vectors load via `--judge FILE` and `tgt_train judge-default [--out FILE]`
+prints the default vector.
 
 `cma_judge.py --run DIR` optimises those weights with a small dependency-free
 (only numpy) CMA-ES against fixed paired `tgt_train ladder` seeds, saving
 `best.json` and `log.jsonl`. Defaults are intentionally small (4p, 8 games,
 pop 8, 5 generations, `uct:2` baseline); raise `--games`/`--popsize` and the
-baseline sims once the smoke run looks sensible. `--self-check` verifies the
+baseline sims once the smoke run looks sensible. `--metric
+edge|win|rank|combined` selects the fitness; `combined` is `win_rate +
+10*(expected_rank - mean_rank) + 0.5*score_edge`. `--self-check` verifies the
 optimizer on a sphere test.
 
 First 4p pilot (seed 1000, 16 games, pop 8, 5 generations, `uct:2` baseline)
@@ -269,6 +278,40 @@ for `judge_4p_win.json`. On seed 3000 (120 games) it scored 40.0% wins, rank
 2.06, `+0.45` edge; deployed 4p net search:64 remains higher there (55.0%,
 1.78, `+8.73`), but the judge is far cheaper (tens of games/sec vs ~3). Against
 `uct:2`/`uct:4` it still wins 96.9%/93.8% of 4p games.
+
+Per-count hard runs (seed 5000, pop 16, 10 generations, win objective against
+the default heuristic; 400 games/eval for 2p/3p, 250 for 5p) produced:
+- 2p (`weights/judge_2p_hard.json`): training wins 50.0% -> 100.0%; held-out
+  seeds 22000/23000/25000/26000 (400 games each) 99.0%/99.8%/99.5%/99.0% wins,
+  rank 1.00-1.01, edges +1.16/+1.57/+1.39/+1.66; seed 3000 (120 games) 99.2%,
+  rank 1.01, +1.72 versus deployed 2p net 23.3%, 1.77, -6.91. Copied.
+- 3p (`weights/judge_3p_hard.json`): training 33.2% -> 58.2%; held-out seeds
+  gave 54.0%/59.2%/58.8%/59.5% wins, rank 1.66-1.78, edges
+  +7.52/+9.31/+8.84/+8.72; seed 3000 gave 58.3%, rank 1.68, +8.92 versus
+  deployed 3p net 46.7%, 1.84, +4.09. Copied.
+- 5p: training 20.0% -> 54.0%; held-out seeds 22000/23000 gave 38.0%/48.5%
+  wins, rank 2.36/2.04, edges +6.02/+6.32; seed 3000 gave 38.3%, rank 2.12,
+  +5.95 versus deployed 5p net 57.5%, 2.02, +9.93; fresh seeds 22000/23000
+  net 400-game checks were 66.0%/59.2%, rank 1.79/1.89, +9.61/+9.47. Net is
+  clearly stronger, so `judge_5p_hard.json` was not copied.
+
+Combined-objective 4p continuation (seed 5000, 400 games/eval, pop 16, 10
+generations from the hard checkpoint, then 8 generations with the extra
+monument/turn fields) updated `weights/judge_4p_hard.json` (46-value vector):
+held-out 400-game seeds 22000/23000/25000/26000 gave 54.2%/52.2%/54.0%/55.5%
+wins, rank 1.70/1.76/1.72/1.74, edges +0.80/-0.37/+0.27/+0.87; seed-3000 120g
+43.3% wins, rank 1.89, +0.66. It still trails the deployed 4p net on that
+benchmark (55.0%, 1.78, +8.73) but is much cheaper.
+
+4p search experiments: net+judge leaf/prior blends at 0.25 on seed 3000 120g
+were roughly neutral (win 50.0-53.3%, rank 1.76-1.82, edge +8.59-9.01 versus
+net-only 55.0%/1.78/+8.73); judge-only PUCT (`alpha=0`) was poor (~1% wins),
+and judge-guided truncated UCT (`uct:8`, 8-step rollouts) also trailed (~14%
+wins). The net-v6 4p retrain from a 400-game 64-sim teacher shard (110,652
+samples, `--search-value-mix 0.25`, 8 pretrain passes) reached 60.0% wins /
+rank 1.77 / +9.96 edge on seed 3000 120g, but a 60-game fresh head-to-head
+gate versus deployed `best_4p.bin` was `-0.28` edge (within CI, not promoted).
+No deployed `.bin` or `best_*` files changed.
 
 ### Legacy trainers
 
@@ -358,7 +401,7 @@ trainer logs but never promote by themselves.
 | `TGT/engine/weights/` | `best_2p/3p/4p/5p.bin` + `benchmark.json` |
 
 ```powershell
-# Rust tests (40 tests: rules, search/tree reuse/stall escape, UCT baseline, judge weights, v3 obs/snapshots/history/geometry, v6 graph, horizon, legacy nn)
+# Rust tests (41 tests: rules, search/tree reuse/stall escape, UCT baseline, judge weights/tuned search, v3 obs/snapshots/history/geometry, v6 graph, horizon, legacy nn)
 cargo test --manifest-path TGT\engine\Cargo.toml
 
 # Rebuild native server binding, Wasm assets and Vue bundle
