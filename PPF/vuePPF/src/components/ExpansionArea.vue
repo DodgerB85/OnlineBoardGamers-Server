@@ -18,7 +18,7 @@ defineEmits(["peek", "pick"]);
 			<h2>{{ t("Wazirs") }}</h2>
 			<div class="wazirs">
 				<article v-for="card in view.wazirs" :key="card.id">
-					<GameCard :card="card" :legal="targets.has('card:' + card.id)" :glow="glow?.includes('card:' + card.id)" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
+					<GameCard :card="card" :targets="targets" :legal="targets.has('card:' + card.id)" :glow="glow?.includes('card:' + card.id)" @pick="$emit('pick', $event)" @peek="$emit('peek', $event)" />
 					<span>{{ card.owner == null ? t("No ruler") : playerName(card.owner) }}</span>
 					<small v-if="card.host != null">{{ t("Host") }} · {{ cards.get(card.host)?.name }}</small>
 				</article>

@@ -14,7 +14,7 @@ import BattleGroupChoice from "./components/BattleGroupChoice.vue";
 import GameOverPanel from "./components/GameOverPanel.vue";
 import TurnNudge from "./components/TurnNudge.vue";
 import { backURL, icons } from "./art.js";
-import { cardIndex, contextCard, decisionTitle, describeOption, empireColours, endsTurn, empireName, empires, historyLabel, historyName, historyTargets, optionTarget, playSlots, readable, seatColours } from "./labels.js";
+import { cardIndex, contextCard, decisionTitle, describeOption, empireColours, endsTurn, empireName, empires, historyLabel, historyName, historyTargets, pickTargets, playSlots, readable, seatColours } from "./labels.js";
 import { makeMove, readChat, replayURL, sendJSON, t, tf } from "./protocol.js";
 import { createReplay, previousOwnTurnStep } from "./replay.js";
 import { readableTextColour } from "@common/statusBannerLabels.js";
@@ -180,12 +180,16 @@ const formatDuration = (total) => {
 };
 const labelledOptions = computed(() => {
 	if (!myTurn.value || pendingChoiceLabel.value) return [];
-	return view.value.options.map((option, index) => ({
-		option,
-		index,
-		target: optionTarget(option, view.value),
-		label: describeOption(option, view.value, playerName, cards.value, true),
-	}));
+	return view.value.options.flatMap((option, index) => {
+		const picks = pickTargets(option, view.value);
+		return (picks.length ? picks : [{}]).map(({ target, follow }, part) => ({
+			option,
+			follow,
+			index: `${index}.${part}`,
+			target,
+			label: describeOption(follow ?? option, view.value, playerName, cards.value, true),
+		}));
+	});
 });
 // Options grouped by the thing clicked for them; whatever has no target stays a button.
 const targets = computed(() => {
@@ -193,7 +197,7 @@ const targets = computed(() => {
 	for (const entry of labelledOptions.value) if (entry.target) map.set(entry.target, [...(map.get(entry.target) ?? []), entry]);
 	return map;
 });
-const buttonOptions = computed(() => pickKey.value ? [] : labelledOptions.value.filter(({ option, target }) => !target && !option.side));
+const buttonOptions = computed(() => pickKey.value ? [] : labelledOptions.value.filter(({ option, target }) => !target && !option.side && !option.step));
 const pickKey = ref(null);
 // "Light what you name": say so when every highlighted target is below the visible page
 const targetsBelow = ref(false);
@@ -215,6 +219,14 @@ let pickAnchor = null;
 // The follow-up choices float by the clicked card, so the page never jumps up to the action strip.
 const pickAll = computed(() => pickKey.value === "amounts" ? labelledOptions.value.filter(({ target }) => !target)
 	: pickKey.value ? targets.value.get(pickKey.value) ?? [] : []);
+// The turn menu's unavailable printed actions, as { card: { ability: reason } }.
+const blocked = computed(() => {
+	const map = {};
+	if (myTurn.value && !pendingChoiceLabel.value) for (const [card, ability, reason] of view.value.blockedAbilities ?? []) (map[card] ??= {})[ability] = reason;
+	return map;
+});
+const movingSpy = computed(() => myTurn.value && kind.value === "travelStep"
+	? { card: view.value.context.card, zone: view.value.context.zone, seat: actor.value } : null);
 // A hand card's play options become drop slots at the ends of the tableau; the popover keeps the rest.
 // A bribed card has only its side left to choose, so its slots show at once.
 const pickSlots = computed(() => playSlots(pickKey.value
@@ -228,12 +240,12 @@ const anchorAt = (rect) => rect ? { x: rect.left + rect.width / 2, y: rect.top }
 async function pick(key) {
 	if (disabled.value) return;
 	pickAnchor = document.activeElement;
-	const rect = pickAnchor?.getBoundingClientRect(); // the clicked card or button holds focus
+	const rect = (document.querySelector(`[data-target="${key}"]`) ?? pickAnchor)?.getBoundingClientRect();
 	const entries = targets.value.get(key) ?? [];
 	pickKey.value = null;
 	pickAt.value = anchorAt(rect);
-	// a lone yes/no/done means nothing by itself, so name it in a bauble before committing
-	if (entries.length === 1 && typeof entries[0].option !== "string") return act(entries[0]);
+	// the only way to use a bought Capability is still named in a bubble before committing
+	if (entries.length === 1 && (typeof entries[0].option !== "string" || kind.value !== "expansionPurchase")) return act(entries[0]);
 	if (entries.length) openPick(key);
 }
 async function openPick(key) {
@@ -242,29 +254,33 @@ async function openPick(key) {
 	pickAt.value.y = Math.max(pickAt.value.y, (choices.value?.offsetHeight ?? 0) + 16);
 	choices.value?.querySelector("button")?.focus({ preventScroll: true });
 }
-// Cancelling a price draft restores the seller's preceding choice.
+// Cancelling a menu that opened by itself takes back the choice that led to it.
 function cancelPick() {
-	if (pickKey.value === "amounts") undo();
+	if (pickKey.value === autoKey.value && draft.value) undo();
 	else {
 		pickKey.value = null;
 		pickAnchor?.focus({ preventScroll: true });
 	}
 }
 function act(entry) {
-	choose(entry.option);
+	choose(entry.option, entry.follow);
 }
 const battleGroupPick = computed(() => pickAll.value.some(({ option }) => option.battleGroup));
-// A battle group is chosen at the campaign location, so its popover opens there on its own.
-// battle groups are named by context.kind; the decision kind is the generic expansion step
-watch(() => myTurn.value && [kind.value, view.value?.context?.kind].join(), async (now) => {
+// When every answer belongs to one place (amounts to tax a player, a battle group), its menu opens there on its own,
+// so nobody has to click the same thing twice.
+const autoKey = computed(() => {
+	if (!myTurn.value || pendingChoiceLabel.value || kind.value === "turn") return null;
+	if (kind.value === "handSalePrice") return "amounts";
+	const [key] = targets.value.keys();
+	return targets.value.size === 1 && targets.value.get(key).length > 1 && labelledOptions.value.every(({ option, target }) => target || option === "no") ? key : null;
+});
+watch(() => autoKey.value && JSON.stringify([autoKey.value, kind.value, view.value.context]), async (now) => {
 	if (!now) return;
-	const [decisionKind, contextKind] = now.split(",");
-	if (decisionKind === "handSalePrice") openPick("amounts");
-	if (contextKind !== "battleGroup" && contextKind !== "joinGroup") return;
-	const key = `location:${view.value.context.location}`;
+	const key = autoKey.value;
 	await nextTick();
 	const anchor = document.querySelector(`[data-target="${key}"]`);
-	anchor?.scrollIntoView({ block: "center" }); // the popover is fixed, so bring its location on screen first
+	const box = anchor?.getBoundingClientRect();
+	if (box && (box.top < 120 || box.bottom > window.innerHeight)) anchor.scrollIntoView({ block: "center" }); // the popover is fixed, so bring its place on screen first
 	pickAt.value = anchorAt(anchor?.getBoundingClientRect());
 	openPick(key);
 }, { immediate: true }); // also for a decision already pending at page load
@@ -305,6 +321,7 @@ async function loadHistory() {
 
 function discardDraft() {
 	draft.value = null;
+	clickStarts.value = [];
 	pendingChoiceLabel.value = "";
 	view.value = committedView.value;
 	pickKey.value = null;
@@ -579,20 +596,31 @@ function commitDraft(payload = draft.value) {
 	submitTurn(payload);
 }
 
-function choose(option) {
+// How many actions the draft held before each click, so Undo takes back a whole click.
+const clickStarts = ref([]);
+async function choose(option, follow) {
 	if (disabled.value || !myTurn.value || pendingChoiceLabel.value) return;
 	pickKey.value = null;
 	peek.value = null;
 	const actionID = draft.value?.actionID ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
-	previewActions([...(draft.value?.actions ?? []), option], actionID, option === "done" && kind.value === "turn");
+	const actions = [...(draft.value?.actions ?? []), option];
+	if (!await previewActions(actions, actionID, option === "done" && kind.value === "turn")) return;
+	clickStarts.value.push(actions.length - 1);
+	if (pendingChoiceLabel.value) return;
+	// Send the answer this click already gave, or the only amount or placement there is.
+	const { options } = view.value;
+	const forced = options.length === 1 && ((options[0].amount != null && kind.value !== "handSalePrice") || (options[0] === "yes" && view.value.context?.kind === "placement"));
+	const next = follow ? options.find((other) => JSON.stringify(other) === JSON.stringify(follow))
+		: forced ? options[0] : null;
+	if (next) await previewActions([...actions, next], actionID);
 }
 
-function undo() {
+async function undo() {
 	if (disabled.value || !draft.value) return;
 	pickKey.value = null;
-	const actions = draft.value.actions.slice(0, -1);
-	if (actions.length) previewActions(actions, draft.value.actionID);
-	else discardDraft();
+	const actions = draft.value.actions.slice(0, clickStarts.value.at(-1) ?? -1);
+	if (!actions.length) discardDraft();
+	else if (await previewActions(actions, draft.value.actionID)) clickStarts.value.pop();
 }
 
 async function previewActions(actions, actionID, endingTurn = false) {
@@ -601,6 +629,7 @@ async function previewActions(actions, actionID, endingTurn = false) {
 	gameRevision += 1;
 	error.value = "";
 	let shouldCommit = false;
+	let shown = false;
 	try {
 		const data = await post("turn", { ...payload, action: "preview" });
 		if (data.reload) reloadRequired.value = true;
@@ -618,6 +647,7 @@ async function previewActions(actions, actionID, endingTurn = false) {
 			if (data.gameData) view.value = JSON.parse(data.gameData);
 			pendingEndsTurn.value = mustConfirm && endsTurn(before, view.value);
 			shouldCommit = mustConfirm && endingTurn;
+			shown = true;
 		}
 	} catch (failure) {
 		error.value = failure.message;
@@ -626,6 +656,7 @@ async function previewActions(actions, actionID, endingTurn = false) {
 	}
 	if (shouldCommit) commitDraft(payload);
 	if (refreshNeeded.value) poll();
+	return shown;
 }
 
 async function resignGame() {
@@ -848,7 +879,7 @@ onBeforeUnmount(() => {
 							<button v-if="offeredCard" type="button" class="actionsLineButton"
 								@mouseenter="peek = offeredCard" @mouseleave="peek = null" @focus="peek = offeredCard" @blur="peek = null">{{ offeredCard.name }}</button>
 							<div v-else-if="kind === 'expansionPurchase' && cards.get(detailCard)" class="purchasedCard">
-								<GameCard :card="cards.get(detailCard)" :legal="targets.has('card:' + detailCard)" @peek="peek = $event" @pick="pick('card:' + $event.id)" />
+								<GameCard :card="cards.get(detailCard)" :legal="targets.has('card:' + detailCard)" @peek="peek = $event" @pick="pick" />
 							</div>
 							<span v-else-if="detailCard != null">
 								{{ cards.get(detailCard)?.name ?? '#' + (detailCard + 1) }}
@@ -863,7 +894,7 @@ onBeforeUnmount(() => {
 							<span v-if="view.context.defender">{{ empireName(view.context.defender) }}</span>
 						</div>
 						<div v-if="myTurn && !pendingChoiceLabel" :key="latestUpdate" class="choiceList">
-							<span v-if="(targets.size || placing) && !pickKey" class="targetHint">{{ kind === "playPay" ? (buttonOptions.some(({ option }) => option === "done") ? t("Pay in full, or click a player to offer them less.") : t("You cannot afford the full price. Click a player to offer them less.")) : placing ? t("Click a highlighted end of your tableau.") : t("Click a highlighted card, region, road or player.") }}{{ targetsBelow ? " " + t("Scroll down: the highlighted targets are below.") : "" }}</span>
+							<span v-if="(targets.size || placing) && !pickKey" class="targetHint">{{ kind === "playPay" ? (buttonOptions.some(({ option }) => option === "done") ? t("Pay in full, or click a player to offer them less.") : t("You cannot afford the full price. Click a player to offer them less.")) : placing ? t("Click a highlighted end of your tableau.") : kind === "turn" ? t("Click something highlighted. Hover over a dimmed action to see why you cannot use it.") : t("Click what is highlighted.") }}{{ targetsBelow ? " " + t("Scroll down: the highlighted targets are below.") : "" }}</span>
 							<button v-for="entry in buttonOptions" :key="entry.index" type="button" class="actionsLineButton"
 								:disabled="disabled" @click="choose(entry.option)"><img v-for="src in optionIcons(entry.option)" :key="src" :src="src" alt="" class="abilityIcon" />{{ entry.label }}</button>
 						</div>
@@ -902,12 +933,13 @@ onBeforeUnmount(() => {
 					<BoardArea :view="view" :zoom="zoom" :card-map="cardMap" :unit-art="unitArt" :player-name="playerName" :targets="targets" :glow="glowTargets" @pick="pick" />
 				</div>
 				<ExpansionArea :view="view" :cards="cards" :player-name="playerName" :targets="targets" :glow="glowTargets" @peek="peek = $event" @pick="pick" />
-				<PlayerArea :view="view" :unit-art="unitArt" :player-name="playerName" :spies="spies" :targets="targets" :glow="glowTargets" :slots="pickSlots"
+				<PlayerArea :view="view" :unit-art="unitArt" :player-name="playerName" :spies="spies" :targets="targets" :glow="glowTargets" :blocked="blocked" :moving-spy="movingSpy" :slots="pickSlots"
 					:pending-loyalty="kind === 'setupLoyalty' && pendingChoiceLabel ? draft.actions.at(-1).loyalty : ''" :busy="disabled" @confirm="commitDraft()" @undo="undo" @peek="peek = $event" @pick="pick" @slot="choose" />
 			</template>
 			<p v-else class="errorText" role="alert">{{ t("The position could not be loaded.") }}</p>
 		</div>
 		<div v-if="pickAll.length" ref="choices" class="pickChoices" role="group" :style="pickStyle" :aria-label="t('Choose an action')" @keydown.esc.stop="cancelPick">
+			<span v-if="pickKey === autoKey" class="pickHint">{{ title }}</span>
 			<BattleGroupChoice v-if="battleGroupPick" :key="pickKey" :entries="pickAll" :disabled="disabled" :unit-art="unitArt"
 				:army-colour="empireColours[empires.indexOf(view.players[view.decision.player].loyalty)]" :tribe-colour="seatColours[view.decision.player]" @choose="choose" />
 			<span v-if="!battleGroupPick && pickEntries.length < pickAll.length" class="pickHint">{{ t("Select a location") }}</span>

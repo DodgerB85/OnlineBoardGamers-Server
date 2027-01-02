@@ -1,7 +1,7 @@
 ﻿import assert from "node:assert/strict";
 import test from "node:test";
 import { chatTimes, makeMove, replayURL, tf } from "./protocol.js";
-import { contextCard, describeOption, endsTurn, historyLabel, optionCard, optionTarget } from "./labels.js";
+import { contextCard, describeOption, endsTurn, historyLabel, optionCard, optionTarget, pickTargets } from "./labels.js";
 
 test("Travel context shows the selected spy's source or destination after one is chosen", () => {
 	const context = { card: 5, dest: 18 };
@@ -134,4 +134,39 @@ test("a preview says when saving the choice ends the turn", () => {
 	assert.equal(endsTurn(at(0, 0, "cleanupDiscard"), at(0, 0, "cleanupDiscard", [{ card: 1 }])), true);
 	assert.equal(endsTurn(mine, at(0, 1, "handSaleCard")), false);
 	assert.equal(endsTurn(at(0, 1, "discountResponse"), at(0, 0, "turn")), false);
+});
+
+test("one click on a spy or unit answers both the target and the piece", () => {
+	const view = {
+		market: [], players: [{ loyalty: "russia" }, { loyalty: "afghan" }], decision: { kind: "counterTarget", player: 0 },
+		spies: [{ card: 7, patriot: [0, 0], center: [1, 2], prize: [0, 1] }], context: {},
+	};
+	assert.deepEqual(pickTargets({ card: 7 }, view), [
+		{ target: "spy:7:center:1", follow: { removeSpy: { player: 1, zone: "center" } } },
+		{ target: "spy:7:prize:1", follow: { removeSpy: { player: 1, zone: "prize" } } },
+	]);
+	assert.deepEqual(pickTargets({ card: 7 }, { ...view, decision: { kind: "assassinTarget", player: 0 } }), [
+		{ target: "spy:7:center:0", follow: { spy: { card: 7, zone: "center" } } },
+	]);
+	const campaign = (attacks) => ({ ...view, decision: { kind: "campaignDefender", player: 0 }, context: { location: 3, attacks: { afghan: attacks } } });
+	assert.deepEqual(pickTargets({ empire: "afghan" }, campaign([{ attack: "army" }, { attack: { road: 2 } }, "done"])), [
+		{ target: "army:3:afghan", follow: { attack: "army" } },
+		{ target: "road:2:afghan", follow: { attack: { road: 2 } } },
+	]);
+	// a rank boost has to be paid before the attack, so the click must not attack yet
+	assert.deepEqual(pickTargets({ empire: "afghan" }, campaign([{ attack: { tribe: 1 } }, "yes", "done"])), [{ target: "tribe:3:1" }]);
+});
+
+test("printed actions, bands and returned pieces are their own targets", () => {
+	const view = { market: [], players: [{ loyalty: "russia" }], decision: { kind: "travelBand", player: 0 }, context: { dest: 9 } };
+	const target = (option) => pickTargets(option, view).map((pick) => pick.target);
+	assert.deepEqual(target({ ability: { card: 4, ability: "tax" } }), ["action:4:tax"]);
+	assert.deepEqual(target({ wazir: { card: 151, action: 1 } }), ["action:151:1"]);
+	assert.deepEqual(target({ band: "prize" }), ["zone:9:prize"]);
+	assert.deepEqual(target("done"), ["zone:9:center"]);
+	assert.deepEqual(target({ recycle: { army: 2 } }), ["army:2:russia"]);
+	assert.deepEqual(target({ recycle: { tribe: 2 } }), ["tribe:2:0"]);
+	assert.deepEqual(target({ removeUnit: { road: { empire: "britain", connection: 5 } } }), ["road:5:britain"]);
+	assert.deepEqual(target({ purchasePlayer: 2 }), ["hand:2"]);
+	assert.deepEqual(target({ step: 1 }), []);
 });

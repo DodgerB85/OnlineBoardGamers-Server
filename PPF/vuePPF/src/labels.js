@@ -78,14 +78,14 @@ export function decisionTitle(kind, context) {
 		cleanupDiscard: t("Discard for cleanup"),
 		purgeCard: t("Choose a card for the purge"),
 		cullDiscard: t("Discard any hand cards for free, or finish"),
-		travelStart: t("Choose a spy to move"),
-		travelStep: t("Move your spy"),
-		travelBand: t("Choose a band for your spy"),
-		counterTarget: t("Choose a card for counter-espionage"),
+		travelStart: t("Choose one of your spies to move"),
+		travelStep: t("Choose a card to move your spy to"),
+		travelBand: t("Choose where on the card your spy goes"),
+		counterTarget: t("Choose a spy to remove"),
 		counterSpy: t("Choose a spy to remove"),
 		bribeTarget: t("Choose a card to bribe"),
 		bribeSide: t("Place the bribed card"),
-		assassinTarget: t("Choose a card to assassinate"),
+		assassinTarget: t("Choose the spy to give up (2 ₹): its card is assassinated"),
 		assassinSpy: t("Choose a spy for the assassination"),
 		takePrize: t("Take this loyalty prize?"),
 		commerceTake: t("Take a rupee from the market"),
@@ -97,7 +97,7 @@ export function decisionTitle(kind, context) {
 		campaignCount: t("Choose which units to move"),
 		battleGroup: t("Choose the armies and tribes for this Campaign"),
 		casualty: t("Choose a Campaign casualty"),
-		campaignDefender: t("Choose an empire to attack"),
+		campaignDefender: t("Choose a unit to attack"),
 		campaignAttack: t("Choose a unit to attack"),
 		overthrow: t("Choose a card to overthrow"),
 		badalSpend: t("Spend Badal tokens"),
@@ -188,11 +188,88 @@ export function optionTarget(option, view) {
 	return null;
 }
 
+// The exact pieces a player can click for an option, as [{ target, follow }]. `follow` is the answer to the next
+// question that the same click already gives (which spy, which unit); it is sent only if the engine then offers it.
+// Options without an exact piece fall back to optionTarget; an empty list keeps the option a button.
+export function pickTargets(option, view) {
+	const { context, decision } = view;
+	const me = decision?.player;
+	const kind = decision?.kind;
+	if (option === "yes" && context?.kind === "persianArmies") return [{ target: `location:${context.location}` }];
+	if (option === "done" && kind === "travelBand") return [{ target: `zone:${context.dest}:center` }];
+	if (typeof option === "object") {
+		if (option.step) return []; // the neighbouring cards themselves are the targets
+		if (option.ability) return [{ target: `action:${option.ability.card}:${option.ability.ability}` }];
+		if (option.wazir) return [{ target: `action:${option.wazir.card}:${option.wazir.action}` }];
+		if (option.purchasePlayer != null) return [{ target: `hand:${option.purchasePlayer}` }];
+		if (option.band) return [{ target: `zone:${context.dest}:${option.band}` }];
+		if (kind === "counterTarget" && option.card != null) return spiesOn(option.card, view)
+			.filter(({ seat }) => seat !== me)
+			.map(({ zone, seat }) => ({ target: `spy:${option.card}:${zone}:${seat}`, follow: { removeSpy: { player: seat, zone } } }));
+		if (kind === "assassinTarget" && option.card != null) return spiesOn(option.card, view)
+			.filter(({ seat }) => seat === me)
+			.map(({ zone }) => ({ target: `spy:${option.card}:${zone}:${me}`, follow: { spy: { card: option.card, zone } } }));
+		if (kind === "campaignDefender" && option.empire) {
+			const attacks = context.attacks?.[option.empire] ?? [];
+			// A rank boost must be paid before the attack, so then the click only picks the defender.
+			const boost = attacks.includes("yes");
+			const units = attacks.filter((attack) => attack.attack)
+				.map((follow) => ({ target: attackTarget(follow.attack, context.location, option.empire), ...(boost ? {} : { follow }) }));
+			if (units.length) return units;
+		}
+		const spy = option.spy ?? option.recycle?.spy;
+		if (spy) return [{ target: `spy:${spy.card}:${spy.zone}:${me}` }];
+		if (option.removeSpy) return [{ target: `spy:${context.card}:${option.removeSpy.zone}:${option.removeSpy.player}` }];
+		if (option.capture) return [{ target: `spy:${option.capture.card}:${option.capture.zone}:${option.capture.player}` }];
+		if (option.recycle) {
+			const [[source, id]] = Object.entries(option.recycle);
+			if (source === "gift") return [{ target: `gift:${id}` }];
+			return [{ target: unitTarget(source, id, source === "tribe" ? me : view.players[me].loyalty) }];
+		}
+		if (option.removeUnit) {
+			const [[source, unit]] = Object.entries(option.removeUnit);
+			return [{ target: unitTarget(source, unit.connection ?? unit.location, unit.player ?? unit.empire) }];
+		}
+		if (option.attack) return [{ target: attackTarget(option.attack, context.location, context.defender) }];
+	}
+	const target = optionTarget(option, view);
+	return target ? [{ target }] : [];
+}
+
+const unitTarget = (unit, place, owner) => `${unit}:${place}:${owner}`; // owner: a seat for tribes, an empire for armies and roads
+const attackTarget = (attack, location, empire) => attack === "army" ? unitTarget("army", location, empire)
+	: attack.tribe != null ? unitTarget("tribe", location, attack.tribe) : unitTarget("road", attack.road, empire);
+
+const spiesOn = (card, view) => {
+	const spies = view.spies.find((entry) => entry.card === card);
+	return ["patriot", "center", "prize"].flatMap((zone) => (spies?.[zone] ?? []).flatMap((count, seat) => count ? [{ zone, seat }] : []));
+};
+
+// Why a printed action cannot be taken now, in the engine's words for it.
+export const blockReason = (code) => ({
+	used: t("this card was already used this turn"),
+	noActions: t("you have used both paid actions, and the regime does not make this one free"),
+	noSpies: t("you have no spies on any court card"),
+	noEnemySpies: t("no other player has a spy on a card where you have one"),
+	noBribeTarget: t("you have no spy on another player's court card"),
+	bribeProtected: t("Propaganda protects the cards your spies are on"),
+	noMoney: t("you cannot afford it"),
+	noMarketRupees: t("there are no rupees on market cards"),
+	famine: t("Famine in India suspends it"),
+	notRuler: t("you need a tribe and the most units in this card's region"),
+	nothingToTax: t("nobody with a card of this region has unsheltered rupees, and its market cards hold none"),
+	weather: t("Bad Weather suspends campaigns"),
+	noArmies: t("your empire has no armies on the map"),
+})[code] ?? t("not available now");
+
 // Where an amount is spent on screen; null (a button or the amounts popover) when it has no place.
 function amountTarget({ decision, context, market }) {
 	if (decision?.kind === "campaignCount") return `location:${context.dest}`;
 	if (context?.kind === "consolidateCount") return `location:${context.location}`;
 	if (decision?.kind === "giftAmount") return `player:${context.recipient}`;
+	if (decision?.kind === "discountAmount") return `player:${context.target}`;
+	if (decision?.kind === "badalSpend") return `card:${context.card}`;
+	if (context?.kind === "wazirBoost") return `card:${context.host}`;
 	if (decision?.kind !== "taxAmount") return null;
 	if (context.target < 5) return `player:${context.target}`; // seats 0-4; higher values are market slots, six per row
 	const slot = market[Math.floor((context.target - 5) / 6)]?.[(context.target - 5) % 6];
@@ -242,7 +319,7 @@ export function describeOption(option, view, playerName, cards, onCard = false) 
 			case "location": return location(value);
 			case "connection": return connection(value);
 			case "player": return playerName(value);
-			case "purchasePlayer": return fill(t("Buy a hand card from {0}"), playerName(value));
+			case "purchasePlayer": return fill(onCard ? t("Ask {0} to sell you a hand card. They choose the card and price.") : t("Buy a hand card from {0}"), playerName(value));
 			case "activate": return onCard ? t("Activate") : fill(t("Activate {0}"), card(value));
 			case "capability": return onCard ? t("Use Capability") : fill(t("Use {0}"), card(value));
 			case "augment": return fill(t("Augment {0}"), card(value));
@@ -259,13 +336,15 @@ export function describeOption(option, view, playerName, cards, onCard = false) 
 			case "capture": return fill(t("Capture {0}’s spy ({1})"), playerName(value.player), readable(value.zone));
 			case "amount":
 				if (view.decision.kind === "campaignCount" || view.context?.kind === "consolidateCount") return fill(value === 1 ? t("{0} unit") : t("{0} units"), value);
-				if (["taxAmount", "giftAmount", "handSalePrice"].includes(view.decision.kind)) return fill(t("{0} ₹"), value);
+				if (view.decision.kind === "badalSpend" || view.context?.kind === "wazirBoost") return fill(t("Rank +{0}"), value);
+				if (["taxAmount", "giftAmount", "handSalePrice", "discountAmount"].includes(view.decision.kind)) return fill(t("{0} ₹"), value);
 				return String(value);
 			case "battleGroup": return fill(t("{0} armies and {1} tribes"), value.armies, value.tribes);
 			case "slot":
 			case "gift": return fill(t("Gift ({0} ₹)"), view.giftCosts[value]);
 			case "spy": return onCard ? fill(t("Spy ({0})"), readable(value.zone)) : fill(t("Spy on {0} ({1})"), card(value.card), readable(value.zone));
 			case "removeSpy": return fill(t("{0}’s spy ({1})"), playerName(value.player), readable(value.zone));
+			case "band": return value === "patriot" ? t("Patriot band") : t("Prize band");
 			case "side": return value === "left" ? t("Place on the left") : t("Place on the right");
 			case "step": return value < 0 ? t("Move left") : t("Move right");
 			case "attack": {
@@ -299,11 +378,16 @@ export function describeOption(option, view, playerName, cards, onCard = false) 
 	if (typeof option === "string") {
 		if (option === "done" && view.decision.kind === "travelBand") return t("Stay in the center");
 		if (view.decision.kind === "playPay") return option === "done" ? fill(t("Pay {0} ₹"), playCost(view.context)) : t("Cancel play");
+		if (option === "done" && view.decision.kind === "campaignMove") return fill(t("Stay in {0}"), location(view.context.location));
+		if (option === "yes" && view.decision.kind === "campaignAttack") return t("Pay 1 ₹ for one more attack");
 		if (option === "done") return view.decision.kind === "turn" ? t("End turn") : t("Done");
+		if (option === "no" && view.decision.kind === "discountAmount") return t("Cancel play");
 		if (option === "no" && view.decision.kind === "headline") return t("Sabotage");
 		if (option === "yes" && view.decision.kind === "headline") return t("Resolve Headline");
 		if (view.decision.kind === "expansionPurchase") return option === "yes" ? t("Play as a Capability") : t("Use as an augment");
 		if (option === "yes" && view.context?.kind === "overhead") return fill(t("Pay {0} ₹"), view.context.amount);
+		if (option === "yes" && view.context?.kind === "persianArmies") return describe("placeUnit", { army: view.context.location });
+		if (option === "no" && view.context?.kind === "persianArmies") return t("Done");
 		if (option === "yes" && view.context?.kind === "placement") return describe("placeUnit", view.context.source);
 		return option === "yes" ? t("Yes") : option === "no" ? t("No") : readable(option);
 	}
