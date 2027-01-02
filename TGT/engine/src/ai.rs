@@ -25,6 +25,8 @@ pub struct JudgeWeights {
     pub bid_pass: f64,
     pub bid_amount: f64,
     pub action_bias: [f64; ACTION_KINDS.len()],
+    pub monuments: f64,
+    pub turn: f64,
 }
 
 impl Default for JudgeWeights {
@@ -70,6 +72,8 @@ impl Default for JudgeWeights {
             bid_pass: 2.0,
             bid_amount: -0.2,
             action_bias,
+            monuments: 0.0,
+            turn: 0.0,
         }
     }
 }
@@ -92,14 +96,18 @@ impl JudgeWeights {
             self.bid_amount,
         ];
         out.extend_from_slice(&self.action_bias);
+        out.push(self.monuments);
+        out.push(self.turn);
         out
     }
 
     pub fn from_vec(values: &[f64]) -> Result<Self, String> {
-        if values.len() != 13 + ACTION_KINDS.len() {
+        let base = 13 + ACTION_KINDS.len();
+        if values.len() != base && values.len() != base + 2 {
             return Err(format!(
-                "judge weights need {} values, got {}",
-                13 + ACTION_KINDS.len(),
+                "judge weights need {} or {} values, got {}",
+                base,
+                base + 2,
                 values.len()
             ));
         }
@@ -120,7 +128,13 @@ impl JudgeWeights {
         weights.pending = values[10];
         weights.bid_pass = values[11];
         weights.bid_amount = values[12];
-        weights.action_bias = values[13..].try_into().map_err(|_| "bad action bias length")?;
+        weights.action_bias = values[13..base]
+            .try_into()
+            .map_err(|_| "bad action bias length")?;
+        if values.len() == base + 2 {
+            weights.monuments = values[base];
+            weights.turn = values[base + 1];
+        }
         Ok(weights)
     }
 
@@ -329,13 +343,16 @@ impl Game {
             let score = self.get_score(seat) as f64;
             let vr = self.get_vr(seat).max(1) as f64;
             let income = self.get_turn_end_cows(seat, 9) as f64;
+            let monuments: f64 = p.monuments.iter().map(|(_, level)| *level as f64).sum();
             progress.push(score / vr);
             base.push(
                 score * weights.score - vr * weights.vr
                     + p.cows as f64 * weights.cows
                     + income * weights.income
                     + p.techs.len() as f64 * weights.techs
-                    + p.craftsmen.len() as f64 * weights.craftsmen,
+                    + p.craftsmen.len() as f64 * weights.craftsmen
+                    + monuments * weights.monuments
+                    + self.turn as f64 * weights.turn,
             );
         }
         self.add_price_value(&progress, &mut base, weights);

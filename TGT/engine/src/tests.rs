@@ -236,7 +236,50 @@ fn judge_weights_round_trip_preserves_default_choice() {
         g.ai_choose_slots_with(actor, &default).unwrap(),
         g.ai_choose_slots_with(actor, &loaded).unwrap()
     );
+    let mut legacy = default.to_vec();
+    legacy.truncate(legacy.len() - 2);
+    assert!(crate::ai::JudgeWeights::from_vec(&legacy).is_ok());
     assert!(crate::ai::JudgeWeights::from_vec(&[0.0; 3]).is_err());
+}
+
+#[test]
+fn judge_tuned_search_and_uct_return_legal_actions() {
+    let g = base_game(2);
+    let actor = g.current_actor().unwrap();
+    let judge = crate::ai::JudgeWeights::default();
+    let legal = g.legal_action_slots();
+    let tuning = crate::search::SearchTuning {
+        judge: Some(&judge),
+        judge_leaf_mix: 0.25,
+        judge_prior_mix: 0.25,
+    };
+    let mut session = crate::search::SearchSession::new();
+    let out = crate::search::search_full_session_noisy_tuned(
+        &mut session,
+        &g,
+        actor,
+        4,
+        7,
+        None,
+        0.0,
+        None,
+        0.0,
+        0.0,
+        tuning,
+    )
+    .unwrap();
+    assert!(legal.contains(&out.action));
+    let uct = crate::search::search_uct_with_judge(
+        &g,
+        actor,
+        4,
+        7,
+        crate::search::DEFAULT_UCT_C,
+        Some(&judge),
+        4,
+    )
+    .unwrap();
+    assert!(legal.contains(&uct.action));
 }
 
 #[test]

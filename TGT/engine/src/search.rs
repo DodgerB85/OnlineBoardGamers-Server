@@ -121,12 +121,22 @@ impl SearchSession {
     }
 }
 
+#[derive(Clone, Copy, Default)]
+pub struct SearchTuning<'a> {
+    pub judge: Option<&'a crate::ai::JudgeWeights>,
+    pub judge_leaf_mix: f64,
+    pub judge_prior_mix: f64,
+}
+
 struct Context<'a> {
     net: Option<&'a Net>,
     use_net: bool,
     scratch: Option<NetScratch>,
     root_noise_alpha: f64,
     root_noise_mix: f64,
+    judge: Option<&'a crate::ai::JudgeWeights>,
+    judge_leaf_mix: f64,
+    judge_prior_mix: f64,
     rng: Rng,
 }
 
@@ -253,12 +263,16 @@ fn terminal_utility(game: &Game) -> [f64; 5] {
     out
 }
 
-fn heuristic_utility(game: &Game) -> [f64; 5] {
+fn heuristic_utility_with(game: &Game, judge: Option<&crate::ai::JudgeWeights>) -> [f64; 5] {
     let mut out = [0.5; 5];
     if game.over {
         return terminal_utility(game);
     }
-    for (seat, value) in game.evaluate_all().into_iter().enumerate().take(5) {
+    let values = match judge {
+        Some(weights) => game.evaluate_all_with(weights),
+        None => game.evaluate_all(),
+    };
+    for (seat, value) in values.into_iter().enumerate().take(5) {
         out[seat] = 0.5 + 0.5 * (value / 120.0).tanh();
     }
     out
@@ -270,11 +284,11 @@ fn leaf_values(state: &Game, ctx: &mut Context) -> [f64; 5] {
         return if state.over {
             terminal_utility(state)
         } else {
-            heuristic_utility(state)
+            heuristic_utility_with(state, ctx.judge)
         };
     }
     let Some(net) = ctx.net else {
-        return heuristic_utility(state);
+        return heuristic_utility_with(state, ctx.judge);
     };
     let Some(actor) = state.current_actor() else {
         return terminal_utility(state);
@@ -282,7 +296,7 @@ fn leaf_values(state: &Game, ctx: &mut Context) -> [f64; 5] {
     let mut feats = Vec::new();
     ctx.reuse(state, actor, &mut feats);
     let Some(scratch) = ctx.scratch.as_mut() else {
-        return heuristic_utility(state);
+        return heuristic_utility_with(state, ctx.judge);
     };
     let value = net.value_only_into(&feats, scratch).0;
     let mut out = [0.5; 5];
@@ -299,7 +313,51 @@ fn leaf_values(state: &Game, ctx: &mut Context) -> [f64; 5] {
             out[seat] = (0.5 + 0.5 * value[offset].clamp(-1.0, 1.0)) as f64;
         }
     }
+    let mix = if ctx.judge.is_some() {
+        ctx.judge_leaf_mix.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    if mix > 0.0 {
+        let judge_values = heuristic_utility_with(state, ctx.judge);
+        for index in 0..5 {
+            out[index] = (1.0 - mix) * out[index] + mix * judge_values[index];
+        }
+    }
     out
+}
+
+fn score_priors(
+    state: &Game,
+    actor: usize,
+    actions: &[ActionSlots],
+    judge: Option<&crate::ai::JudgeWeights>,
+) -> Vec<f64> {
+    let mut scores = Vec::with_capacity(actions.len());
+    for option in actions {
+        let mut next = state.clone();
+        next.apply_slots_for_ai(option);
+        let score = match judge {
+            Some(weights) => {
+                next.evaluate_for_with(actor, weights)
+                    + crate::ai::action_bias_with(option, weights)
+            }
+            None => next.evaluate_for(actor) + crate::ai::action_bias(option),
+        };
+        scores.push(score);
+    }
+    let max_score = scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let temperature = if matches!(state.pending, Pending::SetPrices { .. }) {
+        1.0
+    } else {
+        45.0
+    };
+    let weights: Vec<f64> = scores
+        .iter()
+        .map(|score| ((score - max_score) / temperature).exp().max(1e-9))
+        .collect();
+    let total: f64 = weights.iter().sum::<f64>().max(1e-9);
+    weights.into_iter().map(|w| w / total).collect()
 }
 
 fn priors_for(
@@ -313,24 +371,7 @@ fn priors_for(
         return vec![1.0];
     }
     let Some(net) = ctx.net.filter(|_| ctx.use_net) else {
-        let mut scores = Vec::with_capacity(actions.len());
-        for option in actions {
-            let mut next = state.clone();
-            next.apply_slots_for_ai(option);
-            scores.push(next.evaluate_for(actor) + crate::ai::action_bias(option));
-        }
-        let max_score = scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        let temperature = if matches!(state.pending, Pending::SetPrices { .. }) {
-            1.0
-        } else {
-            45.0
-        };
-        let weights: Vec<f64> = scores
-            .iter()
-            .map(|score| ((score - max_score) / temperature).exp().max(1e-9))
-            .collect();
-        let total: f64 = weights.iter().sum::<f64>().max(1e-9);
-        return weights.into_iter().map(|w| w / total).collect();
+        return score_priors(state, actor, actions, ctx.judge);
     };
     let mut feats = Vec::new();
     ctx.reuse(state, actor, &mut feats);
@@ -341,6 +382,23 @@ fn priors_for(
     let mut priors = softmax(&logits);
     if priors.len() != actions.len() || priors.iter().any(|p| !p.is_finite()) {
         priors = vec![1.0 / actions.len() as f64; actions.len()];
+    }
+    let mix = if ctx.judge.is_some() {
+        ctx.judge_prior_mix.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    if mix > 0.0 {
+        let judge_priors = score_priors(state, actor, actions, ctx.judge);
+        for (prior, judge_prior) in priors.iter_mut().zip(judge_priors) {
+            *prior = (1.0 - mix) * (*prior) + mix * judge_prior;
+        }
+        let total: f64 = priors.iter().sum();
+        if total > 0.0 {
+            for prior in &mut priors {
+                *prior /= total;
+            }
+        }
     }
     if is_root {
         mix_root_dirichlet(
@@ -415,6 +473,7 @@ fn search_impl(
     alpha: f64,
     time_budget_ms: Option<f64>,
     root_noise: Option<(f64, f64)>,
+    tuning: SearchTuning,
 ) -> Result<SearchOutput, String> {
     let actor = game.current_actor().ok_or("no current actor")?;
     if actor != seat {
@@ -442,6 +501,9 @@ fn search_impl(
         scratch: net.filter(|_| use_net).map(|n| n.scratch()),
         root_noise_alpha: noise_alpha,
         root_noise_mix: noise_mix,
+        judge: tuning.judge,
+        judge_leaf_mix: tuning.judge_leaf_mix,
+        judge_prior_mix: tuning.judge_prior_mix,
         rng: Rng::new(seed | 1),
     };
     let state_key = game.state_key();
@@ -499,6 +561,10 @@ fn search_impl(
             }
             let choice = if let Some(end) = legal.iter().find(|a| a.kind == KIND_END_TURN) {
                 *end
+            } else if let Some(weights) = ctx.judge {
+                state
+                    .ai_choose_slots_with(leaf_actor, weights)
+                    .unwrap_or(legal[0])
             } else {
                 state.ai_choose_slots(leaf_actor).unwrap_or(legal[0])
             };
@@ -671,9 +737,19 @@ pub fn random_action_slots(legal: &[ActionSlots], rng: &mut Rng) -> Option<Actio
     legal.last().copied()
 }
 
-fn random_rollout_values(mut state: Game, rng: &mut Rng) -> [f64; 5] {
+fn random_rollout_values(
+    mut state: Game,
+    rng: &mut Rng,
+    max_steps: usize,
+    judge: Option<&crate::ai::JudgeWeights>,
+) -> [f64; 5] {
+    let limit = if max_steps > 0 {
+        max_steps
+    } else {
+        ROLLOUT_STEP_LIMIT
+    };
     let mut steps = 0usize;
-    while !state.over && steps < ROLLOUT_STEP_LIMIT {
+    while !state.over && steps < limit {
         let legal = state.legal_action_slots();
         let Some(action) = random_action_slots(&legal, rng) else {
             break;
@@ -683,6 +759,8 @@ fn random_rollout_values(mut state: Game, rng: &mut Rng) -> [f64; 5] {
     }
     if state.over {
         terminal_utility(&state)
+    } else if let Some(weights) = judge {
+        heuristic_utility_with(&state, Some(weights))
     } else {
         [0.5; 5]
     }
@@ -743,6 +821,20 @@ pub fn search_uct(
     seed: u64,
     c: f64,
 ) -> Result<SearchOutput, String> {
+    search_uct_with_judge(game, seat, sims, seed, c, None, 0)
+}
+
+/// UCT with optional truncated random rollouts evaluated by the tuned judge.
+/// `rollout_steps == 0` keeps full random rollouts to terminal.
+pub fn search_uct_with_judge(
+    game: &Game,
+    seat: usize,
+    sims: u32,
+    seed: u64,
+    c: f64,
+    judge: Option<&crate::ai::JudgeWeights>,
+    rollout_steps: usize,
+) -> Result<SearchOutput, String> {
     let actor = game.current_actor().ok_or("no current actor")?;
     if actor != seat {
         return Err("notYourTurn".into());
@@ -797,7 +889,7 @@ pub fn search_uct(
         let values = if state.over {
             terminal_utility(&state)
         } else {
-            random_rollout_values(state, &mut rng)
+            random_rollout_values(state, &mut rng, rollout_steps, judge)
         };
         for &idx in &path {
             let n = &mut nodes[idx];
@@ -872,8 +964,19 @@ pub fn search_slots(
     seed: u64,
 ) -> Result<(ActionSlots, Vec<(ActionSlots, u32, f64)>), String> {
     let mut session = SearchSession::new();
-    search_impl(&mut session, game, seat, sims, seed, None, 0.0, None, None)
-        .map(|out| (out.action, out.root))
+    search_impl(
+        &mut session,
+        game,
+        seat,
+        sims,
+        seed,
+        None,
+        0.0,
+        None,
+        None,
+        SearchTuning::default(),
+    )
+    .map(|out| (out.action, out.root))
 }
 
 pub fn search_full(
@@ -885,7 +988,18 @@ pub fn search_full(
     alpha: f64,
 ) -> Result<SearchOutput, String> {
     let mut session = SearchSession::new();
-    search_impl(&mut session, game, seat, sims, seed, net, alpha, None, None)
+    search_impl(
+        &mut session,
+        game,
+        seat,
+        sims,
+        seed,
+        net,
+        alpha,
+        None,
+        None,
+        SearchTuning::default(),
+    )
 }
 
 pub fn search_full_session(
@@ -897,7 +1011,18 @@ pub fn search_full_session(
     net: Option<&Net>,
     alpha: f64,
 ) -> Result<SearchOutput, String> {
-    search_impl(session, game, seat, sims, seed, net, alpha, None, None)
+    search_impl(
+        session,
+        game,
+        seat,
+        sims,
+        seed,
+        net,
+        alpha,
+        None,
+        None,
+        SearchTuning::default(),
+    )
 }
 
 pub fn search_full_session_timed(
@@ -910,7 +1035,18 @@ pub fn search_full_session_timed(
     alpha: f64,
     time_budget_ms: Option<f64>,
 ) -> Result<SearchOutput, String> {
-    search_impl(session, game, seat, sims, seed, net, alpha, time_budget_ms, None)
+    search_impl(
+        session,
+        game,
+        seat,
+        sims,
+        seed,
+        net,
+        alpha,
+        time_budget_ms,
+        None,
+        SearchTuning::default(),
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -926,12 +1062,52 @@ pub fn search_full_session_noisy(
     root_noise_alpha: f64,
     root_noise_mix: f64,
 ) -> Result<SearchOutput, String> {
+    search_full_session_noisy_tuned(
+        session,
+        game,
+        seat,
+        sims,
+        seed,
+        net,
+        alpha,
+        time_budget_ms,
+        root_noise_alpha,
+        root_noise_mix,
+        SearchTuning::default(),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn search_full_session_noisy_tuned(
+    session: &mut SearchSession,
+    game: &Game,
+    seat: usize,
+    sims: u32,
+    seed: u64,
+    net: Option<&Net>,
+    alpha: f64,
+    time_budget_ms: Option<f64>,
+    root_noise_alpha: f64,
+    root_noise_mix: f64,
+    tuning: SearchTuning,
+) -> Result<SearchOutput, String> {
     let noise = if root_noise_alpha > 0.0 && root_noise_mix > 0.0 {
         Some((root_noise_alpha, root_noise_mix))
     } else {
         None
     };
-    search_impl(session, game, seat, sims, seed, net, alpha, time_budget_ms, noise)
+    search_impl(
+        session,
+        game,
+        seat,
+        sims,
+        seed,
+        net,
+        alpha,
+        time_budget_ms,
+        noise,
+        tuning,
+    )
 }
 
 /// Emergency stall breaker: after many repeated board states, choose a legal
