@@ -45,6 +45,8 @@ Version 21 gates these fixes; older saves keep their previous rules:
 - The Manager of Shipping may spend or keep the last £2.
 - A defence without a choice exhausts no more than it needs, and the Elephant marches on when a secondary
   Rebellion frees the region it stands in.
+From version 22, after a refused emergency merger everyone may invest again, and the firm may ask each
+other partner once. Older saves dissolve the firm at the first refusal.
 `batch` also passes for every seat asked about blackmail without an armed pause (its `pauses` argument)
 and returns those answers in `entries`; `history`/`replay` fold them into the row before
 (`docs/JCS_ASYNC_REQUESTS.md`). `src/python.rs` tests need `cargo test --features python --lib`.

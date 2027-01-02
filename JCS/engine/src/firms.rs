@@ -1191,12 +1191,13 @@ impl State {
         self.ctx.list[self.ctx.i..].contains(&(o as u32))
     }
 
-    /// Other firms that can pay their own expenses (if still unpaid) and what `m` owes.
+    /// Other firms that can pay their own expenses (if still unpaid) and what `m` owes, and have
+    /// not refused `m` yet.
     fn merge_partners(&self, m: u8) -> Vec<u8> {
         let mine = self.manager_of(m).map_or(0, |f| f.london + f.india);
         let owed = self.firm_expenses(m);
         (0..self.n())
-            .filter(|&o| o != m)
+            .filter(|&o| o != m && !self.ctx.tried.contains(&(m, Action::Merge { with: o })))
             .filter(|&o| {
                 let Some(f) = self.manager_of(o) else {
                     return false;
@@ -1230,6 +1231,12 @@ impl State {
             self.merge_returns.clear();
             self.merge_primary = None;
             self.firm_ask = self.firm_consent_seats(&a, m);
+            if self.rules_v22() {
+                // after a refusal everyone may invest again, then the firm may ask another partner
+                self.ctx.tried.push((m, a.clone()));
+                self.ctx.seat = 0;
+                self.ctx.flag2 = false;
+            }
             self.firm_prop = Some((a, m));
             self.firm_yes = 0;
             self.ctx.cur = 5;
@@ -1908,6 +1915,60 @@ mod tests {
                 assert_eq!(f.value, 5);
             }
         }
+    }
+
+    #[test]
+    fn a_refused_emergency_merger_leaves_investments_and_the_other_partners() {
+        // rulebook "Emergency Mergers": a negotiation with one other firm, whichever agrees
+        let mut s = State::new(Config { players: 4, scenario: Scenario::S1813, seed: 1, ..Config::default() })
+            .unwrap();
+        s.court.clear();
+        s.ws_owner = [None; WORKSHOPS];
+        s.ws_owner[0] = Some(3); // the only possible investor
+        let mut poor = firm_of(vec![0]);
+        poor.value = 6;
+        let rich = |m: u8| {
+            let mut f = firm_of(vec![m]);
+            f.london = 30;
+            f
+        };
+        s.firms = vec![Some(poor), Some(rich(1)), Some(rich(2)), None];
+        s.phase = Phase::Revenue;
+        s.ctx = Ctx { n: 1, list: vec![0, 1, 2], ..Ctx::default() };
+        let next = |s: &mut State| {
+            assert!(s.firm_revenue_wait());
+            (s.decision.seat.unwrap(), s.decision.kind)
+        };
+        let refuse_merger = |s: &mut State, with: u8| {
+            assert_eq!(next(s), (3, Kind::FirmEmergency));
+            s.do_firm_emergency(Action::Done);
+            assert_eq!(next(s), (0, Kind::FirmMerge));
+            s.do_firm_merge(Action::Merge { with });
+            assert_eq!(next(s), (with, Kind::FirmConsent));
+            s.do_firm_consent(Action::No);
+        };
+
+        let mut older = s.clone();
+        older.config.version = Some(21);
+        refuse_merger(&mut older, 1);
+        assert!(!older.firm_revenue_wait());
+        assert!(older.firms[0].is_none(), "older games dissolve the firm at the first refusal");
+
+        refuse_merger(&mut s, 1);
+        let mut given_up = s.clone();
+        next(&mut given_up);
+        given_up.do_firm_emergency(Action::Done);
+        next(&mut given_up);
+        assert_eq!(given_up.legal_firm_merge(), vec![Action::Done, Action::Merge { with: 2 }]);
+        given_up.do_firm_merge(Action::Done);
+        assert!(!given_up.firm_revenue_wait());
+        assert!(given_up.firms[0].is_none(), "the manager lets it go");
+
+        refuse_merger(&mut s, 2);
+        assert_eq!(next(&mut s), (3, Kind::FirmEmergency), "the last chance");
+        s.do_firm_emergency(Action::Done);
+        assert!(!s.firm_revenue_wait());
+        assert!(s.firms[0].is_none(), "nobody is left to ask");
     }
 
     #[test]
