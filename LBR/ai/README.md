@@ -55,7 +55,8 @@ nets are the donor's `runs/<map>/best.bin` files trained at engine commit
 The game and models are first-party. The engine and its `minimax-local` crate
 are MIT-licensed (`LBR/engine/LICENSE`). The four model files under
 `LBR/static/LBR/ai/` are not committed; run `sh tools/fetch_ai_nets.sh` after
-cloning or pulling to download them from the private nets repo.
+cloning or pulling to download them from the private nets repo (needs access).
+Without them the rest of the game runs normally; LBR AI seats fail.
 
 ## Rebuilding the policy
 

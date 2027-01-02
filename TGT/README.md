@@ -64,12 +64,13 @@ production image builds them automatically (`Dockerfile.prod`, `tgt-wasm`
 stage). The development image uses the checkout mounted at `/app` and does not
 build Wasm; run `sh TGT/engine/build_wasm.sh` (or `TGT\Compile_Wasm.cmd` on
 Windows) in the checkout before using AI seats. The weight files are not
-committed; run `sh tools/fetch_ai_nets.sh` after cloning or pulling to install
-them from the private nets repo. The Wasm build requires
-`TGT/engine/weights/best_2p.bin`, `best_3p.bin`, `best_4p.bin` and
-`best_5p.bin`, copying each to `TGT/static/TGT/ai/tgt_weights_<N>p.bin`; there
-is no shared fallback weight file. A missing count checkpoint means that count
-uses the heuristic path.
+committed. The Wasm build works without them: any missing
+`TGT/engine/weights/best_<N>p.bin` is skipped, and that count uses the
+heuristic path. To install the neural checkpoints, run
+`sh tools/fetch_ai_nets.sh` (needs access to the private nets repo); existing
+`TGT/engine/weights/best_<N>p.bin` files are copied to
+`TGT/static/TGT/ai/tgt_weights_<N>p.bin`. There is no shared fallback weight
+file.
 
 Or run the Vite dev server from `TGT/vueTGT` (`npm run dev`, port 3007) with
 `TGT_USE_SOURCE_CODE=True` in the environment.
@@ -101,7 +102,7 @@ cargo test --manifest-path TGT/engine/Cargo.toml
   the hand evaluator is the no-weights fallback (and one horizon completion
   line). All legal actions stay available with no candidate cap. Locally, run
   `TGT\Compile_Wasm.cmd` before playing against bots so
-  `TGT/static/TGT/ai/` is rebuilt with the current Wasm and weights.
+  `TGT/static/TGT/ai/` is rebuilt with the current Wasm and any local weights.
 - `WATERTOLL` god id 99 is not selectable by any create-page setup option and is not
   implemented.
 - Finished legacy TGZ saves are not imported into TGT. They store compressed legacy

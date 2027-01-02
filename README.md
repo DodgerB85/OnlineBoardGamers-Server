@@ -30,6 +30,8 @@ Requirements:
 
 The quick routes use SQLite, so you don't need a MySQL server. The Docker route runs MySQL 8.4 in a container.
 
+The private AI nets are optional: a fresh clone builds and runs without them. Neural AI seats need `tools/fetch_ai_nets.sh` with access to the private nets repo; without them those AI seats are unavailable, while human games work normally.
+
 ## Quick setup (Windows)
 
 1. Clone the repo and open a terminal in its root:
@@ -76,7 +78,7 @@ Useful commands (or use the TUI directly):
 This stack is for local development: it runs all 15 Vite servers with hot reload. For a server, use the [Docker production stack](#docker-production-stack).
 
 1. Install Docker Desktop (Windows/macOS) or Docker Engine + Compose (Linux).
-2. Clone the repo and open a terminal in its root.
+2. Clone the repo with the LBR submodule (`--recurse-submodules`, or run `git submodule update --init` once after cloning) and open a terminal in its root.
 3. Copy `.env.docker` to `.env` (`copy .env.docker .env` in cmd, `cp .env.docker .env` elsewhere). If you already have a `.env`, copy the new keys across instead of overwriting it.
 4. Start everything:
 

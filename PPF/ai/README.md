@@ -37,8 +37,9 @@ Known limits:
 `PPF/static/PPF/ai/`: `ppf_ai.mjs` and `ppf_ai_bg.wasm` come from
 `tools/build_ppf_engine.sh` (Docker, pinned toolchain; never build them by hand).
 `best.bin` is a policy net. To ship a new net, replace `best.bin`.
-`best.bin` is not committed; run `sh tools/fetch_ai_nets.sh` after cloning or
-pulling to download it from the private nets repo.
+`best.bin` is not committed. Run `sh tools/fetch_ai_nets.sh` after cloning or
+pulling to download it from the private nets repo (needs access). Without it
+the rest of the game runs normally; PPF AI seats fail.
 
 Speed in Node, one core, mid-game: about 1 ms a simulation at any player
 count (50 sims 0.05 s, 400 sims 0.4 s, 1600 sims 1.5 s per decision).
