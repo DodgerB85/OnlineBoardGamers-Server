@@ -271,7 +271,11 @@ fn standard_capability_actions_can_be_used_twice() {
     }
     assert_eq!(state.tribes[p as usize][2], 1);
     assert_eq!(state.tribes[p as usize][4], 1);
-    assert_ne!(state.current_player(), p, "both paid actions used and nothing free left: the turn ends");
+    assert_ne!(
+        state.current_player(),
+        p,
+        "both paid actions used and nothing free left: the turn ends"
+    );
 }
 
 #[test]
@@ -845,9 +849,15 @@ fn losing_loyalty_to_a_jihad_casualty_ends_the_campaign() {
     state.tribes[i] = [0; LOCATIONS];
     state.tribes[i][5] = 1;
     for action in [
-        Action::Ability { card: 41, ability: Ability::Campaign },
+        Action::Ability {
+            card: 41,
+            ability: Ability::Campaign,
+        },
         Action::Location(5),
-        Action::BattleGroup { armies: 2, tribes: 1 },
+        Action::BattleGroup {
+            armies: 2,
+            tribes: 1,
+        },
         Action::Done,
         Action::Empire(Empire::Afghan),
         Action::Attack(Target::Army),
@@ -1504,7 +1514,10 @@ fn koh_i_noor_is_not_offered_mid_action_when_paying_would_strand_the_action() {
     let p = state.current_player();
     let id = capability(&mut state, p, 35, false);
     // Gift recipient chosen; the gift itself needs one more rupee.
-    state.pending = Pending::Gift { rank: 2, recipient: Some(1 - p) };
+    state.pending = Pending::Gift {
+        rank: 2,
+        recipient: Some(1 - p),
+    };
     state.set_decision(p, DecisionKind::GiftAmount);
     state.rupees[p as usize] = 2;
     state.check_capability_activation();
@@ -1518,11 +1531,17 @@ fn koh_i_noor_is_not_offered_mid_action_when_paying_would_strand_the_action() {
     let mut state = game(2);
     let p = state.current_player();
     capability(&mut state, p, 35, false);
-    state.expansion.pending = ExpansionPending::WazirHost { wazir: WAZIR_FIRST, action: 0 };
+    state.expansion.pending = ExpansionPending::WazirHost {
+        wazir: WAZIR_FIRST,
+        action: 0,
+    };
     state.set_decision(p, DecisionKind::WazirHost);
     state.rupees[p as usize] = 2;
     state.check_capability_activation();
-    assert!(matches!(state.expansion.pending, ExpansionPending::WazirHost { .. }));
+    assert!(matches!(
+        state.expansion.pending,
+        ExpansionPending::WazirHost { .. }
+    ));
 
     // A hand-sale buyer has offered a price the seller may still accept.
     let mut state = game(2);
@@ -1530,7 +1549,11 @@ fn koh_i_noor_is_not_offered_mid_action_when_paying_would_strand_the_action() {
     capability(&mut state, p, 35, false);
     let id = state.hands[1 - p as usize].first().copied().unwrap_or(0);
     give_hand(&mut state, 1 - p, id);
-    state.pending = Pending::HandSale { seller: 1 - p, price: 1, card: None };
+    state.pending = Pending::HandSale {
+        seller: 1 - p,
+        price: 1,
+        card: None,
+    };
     state.set_decision(1 - p, DecisionKind::HandSaleCard);
     state.rupees[p as usize] = 2;
     state.check_capability_activation();
@@ -1540,18 +1563,30 @@ fn koh_i_noor_is_not_offered_mid_action_when_paying_would_strand_the_action() {
     let mut state = game(2);
     let p = state.current_player();
     capability(&mut state, p, 35, false);
-    state.expansion.pending = ExpansionPending::Capability { asset: 26, stage: 0, source: 0 };
+    state.expansion.pending = ExpansionPending::Capability {
+        asset: 26,
+        stage: 0,
+        source: 0,
+    };
     state.set_decision(p, DecisionKind::CapabilityAction);
     state.rupees[p as usize] = 3;
     state.check_capability_activation();
-    assert!(matches!(state.expansion.pending, ExpansionPending::Capability { .. }));
+    assert!(matches!(
+        state.expansion.pending,
+        ExpansionPending::Capability { .. }
+    ));
 
     // Battle groups wait until a campaign that began without them is over.
     let mut state = game(2);
     let p = state.current_player();
     let id = capability(&mut state, p, 51, false);
     assert!(state.activation_leaves_a_choice(id, p));
-    state.pending = Pending::CampaignAttack { card: 0, location: 0, defender: Empire::Russia, left: 1 };
+    state.pending = Pending::CampaignAttack {
+        card: 0,
+        location: 0,
+        defender: Empire::Russia,
+        left: 1,
+    };
     state.set_decision(p, DecisionKind::CampaignAttack);
     assert!(!state.activation_leaves_a_choice(id, p));
 
@@ -1559,7 +1594,11 @@ fn koh_i_noor_is_not_offered_mid_action_when_paying_would_strand_the_action() {
     let mut state = game(2);
     let p = state.current_player();
     capability(&mut state, p, 35, false);
-    state.pending = Pending::Ability { card: 0, ability: Ability::Gifts, rank: 1 };
+    state.pending = Pending::Ability {
+        card: 0,
+        ability: Ability::Gifts,
+        rank: 1,
+    };
     state.set_decision(p, DecisionKind::BadalSpend);
     state.rupees[p as usize] = 2;
     state.check_capability_activation();

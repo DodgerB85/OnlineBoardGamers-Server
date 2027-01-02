@@ -38,7 +38,10 @@ fn main() {
             let v = s.legal_actions();
             tl += t0.elapsed().as_secs_f64();
             if v.is_empty() {
-                eprintln!("game {g}: no legal action before the end at {:?}", s.decision);
+                eprintln!(
+                    "game {g}: no legal action before the end at {:?}",
+                    s.decision
+                );
                 std::process::exit(1);
             }
             rng ^= rng << 13;
@@ -59,7 +62,12 @@ fn main() {
     }
     let e = t.elapsed().as_secs_f64();
     let ns = |x: f64| x * 1e9 / steps as f64;
-    println!("legal {:.0} ns/step, apply {:.0} ns/step, clone {:.0} ns/step", ns(tl), ns(ta), ns(tc));
+    println!(
+        "legal {:.0} ns/step, apply {:.0} ns/step, clone {:.0} ns/step",
+        ns(tl),
+        ns(ta),
+        ns(tc)
+    );
     println!(
         "{games} games ({done} finished), {:.0} steps/game, {:.0} games/s, {:.0} ns/step total",
         steps as f64 / games as f64,

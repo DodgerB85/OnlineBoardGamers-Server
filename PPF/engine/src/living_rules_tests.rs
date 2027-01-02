@@ -18,7 +18,11 @@ fn hand_sale_refusal_spends_nothing_and_hides_seller_choices() {
     assert_eq!(state.rupees[buyer as usize], 4);
     assert!(state.hands[seller as usize].contains(&44));
     // A refused seller cannot be asked again this turn; another seat can.
-    assert!(!state.legal_actions().contains(&Action::PurchasePlayer(seller)));
+    assert!(
+        !state
+            .legal_actions()
+            .contains(&Action::PurchasePlayer(seller))
+    );
     let other = (buyer + 2) % state.players;
     give_hand(&mut state, other, 45);
     state.apply(Action::PurchasePlayer(other)).unwrap();
@@ -66,7 +70,12 @@ fn the_observation_shows_who_a_gift_goes_to() {
     let p = state.current_player();
     give_tableau(&mut state, p, 70);
     state.gifts[p as usize] = [true; 3];
-    state.apply(Action::Ability { card: 70, ability: Ability::Gifts }).unwrap();
+    state
+        .apply(Action::Ability {
+            card: 70,
+            ability: Ability::Gifts,
+        })
+        .unwrap();
     let seen = |to: u8| {
         let mut s = state.clone();
         s.apply(Action::Player(to)).unwrap();
@@ -423,11 +432,19 @@ fn the_ai_never_gives_rupees_away_but_players_may() {
     let p = state.current_player();
     give_tableau(&mut state, p, 54); // a Gifts card
     state.rupees[p as usize] = 1; // too little for any gift cube
-    let gift = Action::Ability { card: 54, ability: Ability::Gifts };
+    let gift = Action::Ability {
+        card: 54,
+        ability: Ability::Gifts,
+    };
     assert!(state.legal_actions().contains(&gift));
     let mut human = state.clone();
     human.apply(gift).unwrap();
-    assert!(human.legal_actions().iter().any(|a| matches!(a, Action::Player(_))));
+    assert!(
+        human
+            .legal_actions()
+            .iter()
+            .any(|a| matches!(a, Action::Player(_)))
+    );
     state.ai_rules = true;
     assert!(!state.legal_actions().contains(&gift));
 }

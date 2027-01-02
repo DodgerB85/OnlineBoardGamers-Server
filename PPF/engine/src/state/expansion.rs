@@ -121,17 +121,67 @@ impl std::hash::Hash for Expansion {
     fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
         // Exhaustive: a new field fails to compile until it is listed here.
         let Expansion {
-            force_pools, force_limits, capabilities, active, augments, prisoners, famine,
-            isolated, weather, pots, wazir_hosts, wazir_used, pending, resume,
-            activation_offered, loyalty_changed, campaign_removals, cruelty_discards,
-            cleanup_row, cleanup_resolving, release_offered, commerce_earned, campaign_group,
-            deferred_action, reaction_checked,
+            force_pools,
+            force_limits,
+            capabilities,
+            active,
+            augments,
+            prisoners,
+            famine,
+            isolated,
+            weather,
+            pots,
+            wazir_hosts,
+            wazir_used,
+            pending,
+            resume,
+            activation_offered,
+            loyalty_changed,
+            campaign_removals,
+            cruelty_discards,
+            cleanup_row,
+            cleanup_resolving,
+            release_offered,
+            commerce_earned,
+            campaign_group,
+            deferred_action,
+            reaction_checked,
             scores: _,
         } = self;
-        (force_pools, force_limits, capabilities, active, augments, prisoners, famine).hash(h);
-        (isolated, weather, pots, wazir_hosts, wazir_used, pending, resume).hash(h);
-        (activation_offered, loyalty_changed, campaign_removals, cruelty_discards).hash(h);
-        (cleanup_row, cleanup_resolving, release_offered, commerce_earned).hash(h);
+        (
+            force_pools,
+            force_limits,
+            capabilities,
+            active,
+            augments,
+            prisoners,
+            famine,
+        )
+            .hash(h);
+        (
+            isolated,
+            weather,
+            pots,
+            wazir_hosts,
+            wazir_used,
+            pending,
+            resume,
+        )
+            .hash(h);
+        (
+            activation_offered,
+            loyalty_changed,
+            campaign_removals,
+            cruelty_discards,
+        )
+            .hash(h);
+        (
+            cleanup_row,
+            cleanup_resolving,
+            release_offered,
+            commerce_earned,
+        )
+            .hash(h);
         (campaign_group, deferred_action, reaction_checked).hash(h);
     }
 }
@@ -194,7 +244,11 @@ impl State {
     }
 
     pub(super) fn augments_of(&self, host: u8) -> impl Iterator<Item = u8> + '_ {
-        self.expansion.augments.iter().filter(move |a| a.0 == host).map(|a| a.1)
+        self.expansion
+            .augments
+            .iter()
+            .filter(move |a| a.0 == host)
+            .map(|a| a.1)
     }
 
     pub(super) fn ruler(&self, location: u8) -> Option<u8> {
@@ -206,8 +260,13 @@ impl State {
         for &id in &self.tableaus[player as usize] {
             stars[card(id).mode as usize] += self.effective_rank(id);
         }
-        let [m, i, p, e] = [Mode::Military, Mode::Intelligence, Mode::Political, Mode::Economic]
-            .map(|mode| stars[mode as usize]);
+        let [m, i, p, e] = [
+            Mode::Military,
+            Mode::Intelligence,
+            Mode::Political,
+            Mode::Economic,
+        ]
+        .map(|mode| stars[mode as usize]);
         match asset {
             23 => i >= 2 && m >= 1,
             24 | 26 | 45 => e >= 3,
@@ -545,7 +604,9 @@ impl State {
                 }
                 if (self.paid_actions < 2 || self.regime == Mode::Political)
                     && self.can_pay_rightmost(p, 2)
-                    && self.tableaus[p as usize].iter().any(|&host| self.consolidate_host(p, host))
+                    && self.tableaus[p as usize]
+                        .iter()
+                        .any(|&host| self.consolidate_host(p, host))
                 {
                     out.push(Action::Wazir {
                         card: id,
@@ -773,16 +834,20 @@ impl State {
         // A Wazir action is chosen with its price in hand but paid for later.
         let owed = match self.expansion.pending {
             ExpansionPending::WazirHost { wazir, action }
-            | ExpansionPending::WazirBoost { wazir, action, .. } => match (action, wazir - WAZIR_FIRST) {
-                (0, _) => 2,
-                (_, 0 | 3) => 0,
-                _ => 6,
-            },
+            | ExpansionPending::WazirBoost { wazir, action, .. } => {
+                match (action, wazir - WAZIR_FIRST) {
+                    (0, _) => 2,
+                    (_, 0 | 3) => 0,
+                    _ => 6,
+                }
+            }
             _ => 0,
         };
         // A hand-sale buyer has offered a price paid on the seller's acceptance.
         let buyer_can_pay = match self.pending {
-            Pending::HandSale { price, .. } => after.rupees[self.current_player() as usize] >= price,
+            Pending::HandSale { price, .. } => {
+                after.rupees[self.current_player() as usize] >= price
+            }
             _ => true,
         };
         // Battle groups change how a campaign counts its force and casualties;
@@ -800,7 +865,9 @@ impl State {
         }
         // An ability waiting on its Badal boost must still have a target after paying.
         let ability_still_usable = match self.pending {
-            Pending::Ability { card, ability, .. } => after.ability_available(self.current_player(), card, ability),
+            Pending::Ability { card, ability, .. } => {
+                after.ability_available(self.current_player(), card, ability)
+            }
             _ => true,
         };
         !after.legal_actions().is_empty()
