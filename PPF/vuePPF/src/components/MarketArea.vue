@@ -58,7 +58,7 @@ defineEmits(["peek", "pick"]);
 			<template v-for="(row, rowIndex) in view.market" :key="rowIndex">
 				<div v-for="(slot, col) in row" :key="col" class="marketSlot">
 					<GameCard v-if="slot" :card="slot.card" :legal="targets.has('card:' + slot.card.id)" :glow="glow?.includes('card:' + slot.card.id)" :rupees="slot.rupees"
-						@peek="$emit('peek', $event)" @pick="$emit('pick', 'card:' + $event.id)">
+						@peek="$emit('peek', $event)" @pick="$emit('pick', $event)">
 						<span v-if="slot.blocked && !view.over && view.decision.kind === 'turn'" class="blockedBadge"
 							:title="t('You put rupees here this turn: you cannot buy it')" :aria-label="t('You put rupees here this turn: you cannot buy it')" role="img">
 							<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="#b3261e" stroke="#fff" stroke-width="1.5" /><path d="M3.8 12.2l8.4-8.4" stroke="#fff" stroke-width="2" /></svg>

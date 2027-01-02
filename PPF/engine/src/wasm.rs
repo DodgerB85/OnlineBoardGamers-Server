@@ -77,11 +77,21 @@ impl Ai {
     /// `[seat, action]`), searched with `sims` simulations. The search samples
     /// what `seat` cannot see, so the AI plays from its own information.
     /// `aggressive`: it also plays to pull the leader back (`search::AGGRESSIVE`).
-    pub fn choose(&self, config_json: &str, log_json: &str, seat: u8, sims: u32, seed: u64, aggressive: bool) -> Result<String, JsValue> {
+    pub fn choose(
+        &self,
+        config_json: &str,
+        log_json: &str,
+        seat: u8,
+        sims: u32,
+        seed: u64,
+        aggressive: bool,
+    ) -> Result<String, JsValue> {
         use crate::search::{Params, Search, choose};
         let err = |e: String| JsValue::from_str(&e);
-        let config: Config = serde_json::from_str(config_json).map_err(|e| err(format!("config: {e}")))?;
-        let log: Vec<(u8, Action)> = serde_json::from_str(log_json).map_err(|e| err(format!("log: {e}")))?;
+        let config: Config =
+            serde_json::from_str(config_json).map_err(|e| err(format!("config: {e}")))?;
+        let log: Vec<(u8, Action)> =
+            serde_json::from_str(log_json).map_err(|e| err(format!("log: {e}")))?;
         let mut state = State::new(config).map_err(|e| err(e.to_string()))?;
         let mut seen = std::collections::HashSet::from([state.state_hash()]);
         for (who, action) in log {
@@ -104,7 +114,11 @@ impl Ai {
             let mut search = Search::new(Some(&self.net), seed);
             search.rollout_mix = 0.3;
             search.gamma = params.gamma;
-            search.standing_weight = if aggressive { crate::search::AGGRESSIVE } else { 0.0 };
+            search.standing_weight = if aggressive {
+                crate::search::AGGRESSIVE
+            } else {
+                0.0
+            };
             let (visits, _) = search.decide(&state, sims, &params);
             choose(&state, &visits, None, &seen)
         };

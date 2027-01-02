@@ -2,9 +2,9 @@ pub mod action;
 pub mod cards;
 pub mod map;
 pub mod net;
-pub mod search;
 #[cfg(feature = "python")]
 mod python;
+pub mod search;
 pub mod state;
 #[cfg(feature = "wasm")]
 mod wasm;

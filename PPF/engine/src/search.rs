@@ -58,7 +58,17 @@ struct Node {
 }
 
 fn new_node(action: Action, player: u8, prior: f32) -> Node {
-    Node { action, player, prior, visits: 0, value: [0.0; PLAYERS_MAX], standing: [0.0; PLAYERS_MAX], expanded: false, first_child: 0, child_count: 0 }
+    Node {
+        action,
+        player,
+        prior,
+        visits: 0,
+        value: [0.0; PLAYERS_MAX],
+        standing: [0.0; PLAYERS_MAX],
+        expanded: false,
+        first_child: 0,
+        child_count: 0,
+    }
 }
 
 pub struct Search<'a> {
@@ -100,8 +110,14 @@ impl<'a> Search<'a> {
     /// search's win share per seat. `real` must have a decision pending.
     // ponytail: a fresh tree per decision; keep trees between a seat's own
     // sub-decisions if search time ever matters more than simplicity.
-    pub fn decide(&mut self, real: &State, sims: u32, params: &Params) -> (Vec<(Action, u32)>, [f32; PLAYERS_MAX]) {
-        let mut out: Vec<(Action, u32)> = real.legal_actions().into_iter().map(|a| (a, 0)).collect();
+    pub fn decide(
+        &mut self,
+        real: &State,
+        sims: u32,
+        params: &Params,
+    ) -> (Vec<(Action, u32)>, [f32; PLAYERS_MAX]) {
+        let mut out: Vec<(Action, u32)> =
+            real.legal_actions().into_iter().map(|a| (a, 0)).collect();
         let mut value = [0.0; PLAYERS_MAX];
         let worlds = params.worlds.max(1);
         for w in 0..worlds {
@@ -129,7 +145,11 @@ impl<'a> Search<'a> {
     }
 
     fn standing(&self, s: &State) -> [f32; PLAYERS_MAX] {
-        if self.standing_weight > 0.0 { s.standing() } else { [0.0; PLAYERS_MAX] }
+        if self.standing_weight > 0.0 {
+            s.standing()
+        } else {
+            [0.0; PLAYERS_MAX]
+        }
     }
 
     /// What `seat` maximises, summed over the node's visits.
@@ -161,7 +181,11 @@ impl<'a> Search<'a> {
             s.apply_legal(self.nodes[node].action);
             path.push(node as u32);
         }
-        let value = if s.over { s.outcome() } else { self.expand(node, &s) };
+        let value = if s.over {
+            s.outcome()
+        } else {
+            self.expand(node, &s)
+        };
         let standing = self.standing(&s);
         self.backup(&path, value, standing);
         self.path = path;
@@ -179,8 +203,15 @@ impl<'a> Search<'a> {
             1.0 / players as f32
         };
         let mut best = (first, f32::NEG_INFINITY);
-        for (i, c) in self.nodes[first..][..n.child_count as usize].iter().enumerate() {
-            let q = if c.visits == 0 { fpu } else { self.utility(c, c.player as usize) / c.visits as f32 };
+        for (i, c) in self.nodes[first..][..n.child_count as usize]
+            .iter()
+            .enumerate()
+        {
+            let q = if c.visits == 0 {
+                fpu
+            } else {
+                self.utility(c, c.player as usize) / c.visits as f32
+            };
             let score = q + params.c_puct * c.prior * sqrt_n / (1.0 + c.visits as f32);
             if score > best.1 {
                 best = (first + i, score);
@@ -260,7 +291,12 @@ impl<'a> Search<'a> {
 /// An action that brings the game back to a position in `seen` (starting an
 /// action and cancelling it) is skipped while there is another: a best-move
 /// player would otherwise repeat it forever.
-pub fn choose(s: &State, visits: &[(Action, u32)], mut pick: Option<u64>, seen: &HashSet<u64>) -> Action {
+pub fn choose(
+    s: &State,
+    visits: &[(Action, u32)],
+    mut pick: Option<u64>,
+    seen: &HashSet<u64>,
+) -> Action {
     let mut v = visits.to_vec();
     loop {
         let a = match pick {
@@ -310,13 +346,21 @@ mod tests {
 
     #[test]
     fn choose_skips_a_move_back_to_a_seen_position() {
-        let s = State::new(Config { players: 2, seed: 3, ..Config::default() }).unwrap();
+        let s = State::new(Config {
+            players: 2,
+            seed: 3,
+            ..Config::default()
+        })
+        .unwrap();
         let legal = s.legal_actions();
         let visits = vec![(legal[0], 9), (legal[1], 1)];
         let mut after = s.clone();
         after.apply_legal(legal[0]);
         assert_eq!(choose(&s, &visits, None, &HashSet::new()), legal[0]);
-        assert_eq!(choose(&s, &visits, None, &HashSet::from([after.state_hash()])), legal[1]);
+        assert_eq!(
+            choose(&s, &visits, None, &HashSet::from([after.state_hash()])),
+            legal[1]
+        );
     }
 
     #[test]

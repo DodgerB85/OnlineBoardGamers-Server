@@ -148,8 +148,26 @@ const ATTRS: usize = 33;
 /// Per location: ruler, each seat's ruling strength, viewer minus best rival;
 /// per connection: rulers of its ends, armies at its ends; per mode: units and supremacy.
 const MAP_FEATURES: usize = L * (2 * P + 1) + N * (P + 3) + 4 * 6;
-const GLOBAL_FEATURES: usize =
-    3 * L + 3 * N + 4 + 1 + 1 + 3 + DECISION_KINDS + 4 + 4 + 1 + 1 + L + 1 + 1 + 12 + 3 + 12 * ATTRS + ATTRS + PENDING_FEATURES + MAP_FEATURES;
+const GLOBAL_FEATURES: usize = 3 * L
+    + 3 * N
+    + 4
+    + 1
+    + 1
+    + 3
+    + DECISION_KINDS
+    + 4
+    + 4
+    + 1
+    + 1
+    + L
+    + 1
+    + 1
+    + 12
+    + 3
+    + 12 * ATTRS
+    + ATTRS
+    + PENDING_FEATURES
+    + MAP_FEATURES;
 
 /// Adds what is printed on card `id` to `out` (`ATTRS` long), so the net can
 /// share what it learns between cards alike: rank, mode, location, Patriot
@@ -202,7 +220,14 @@ const PENDING_FEATURES: usize = PENDING_KINDS + 2 * ATTRS + P + 2 * L + 3 + 2;
 /// `(kind, cards, seat, locations, empire, counts)` of a pending sub-step.
 /// ponytail: cards by printed attributes, not identity; add a per-card flag
 /// if two alike cards on one tableau ever matter.
-type PendingView = (usize, [Option<u8>; 2], Option<u8>, [Option<u8>; 2], Option<Empire>, [u8; 2]);
+type PendingView = (
+    usize,
+    [Option<u8>; 2],
+    Option<u8>,
+    [Option<u8>; 2],
+    Option<Empire>,
+    [u8; 2],
+);
 
 fn pending_view(p: &Pending) -> PendingView {
     use Pending as X;
@@ -211,35 +236,124 @@ fn pending_view(p: &Pending) -> PendingView {
         X::None => (0, [n, n], n, [n, n], None, [0, 0]),
         X::Roads { card, remaining } => (1, [Some(card), n], n, [n, n], None, [remaining, 0]),
         X::Cleanup => (2, [n, n], n, [n, n], None, [0, 0]),
-        X::Travel { card, steps, dest, moved, .. } => (3, [Some(card), Some(dest)], n, [n, n], None, [steps, u8::from(moved)]),
+        X::Travel {
+            card,
+            steps,
+            dest,
+            moved,
+            ..
+        } => (
+            3,
+            [Some(card), Some(dest)],
+            n,
+            [n, n],
+            None,
+            [steps, u8::from(moved)],
+        ),
         X::Counter { card, left } => (4, [Some(card), n], n, [n, n], None, [left, 0]),
         X::Bribe { card, owner } => (5, [Some(card), n], Some(owner), [n, n], None, [0, 0]),
         X::Assassinate { card } => (6, [Some(card), n], n, [n, n], None, [0, 0]),
         X::Commerce { card, left } => (7, [Some(card), n], n, [n, n], None, [left, 0]),
-        X::Tax { card, left, target } => {
-            (8, [Some(card), n], (target < PLAYERS_MAX as u8).then_some(target), [n, n], None, [left, 0])
+        X::Tax { card, left, target } => (
+            8,
+            [Some(card), n],
+            (target < PLAYERS_MAX as u8).then_some(target),
+            [n, n],
+            None,
+            [left, 0],
+        ),
+        X::CampaignMove { card, location } => {
+            (9, [Some(card), n], n, [Some(location), n], None, [0, 0])
         }
-        X::CampaignMove { card, location } => (9, [Some(card), n], n, [Some(location), n], None, [0, 0]),
-        X::CampaignCount { card, location, dest } => (10, [Some(card), n], n, [Some(location), Some(dest)], None, [0, 0]),
-        X::CampaignAttack { card, location, defender, left } => {
-            (11, [Some(card), n], n, [Some(location), n], Some(defender), [left, 0])
-        }
-        X::Overthrow { card, location, defender, left, victim } => {
-            (12, [Some(card), n], Some(victim), [Some(location), n], Some(defender), [left, 0])
-        }
+        X::CampaignCount {
+            card,
+            location,
+            dest,
+        } => (
+            10,
+            [Some(card), n],
+            n,
+            [Some(location), Some(dest)],
+            None,
+            [0, 0],
+        ),
+        X::CampaignAttack {
+            card,
+            location,
+            defender,
+            left,
+        } => (
+            11,
+            [Some(card), n],
+            n,
+            [Some(location), n],
+            Some(defender),
+            [left, 0],
+        ),
+        X::Overthrow {
+            card,
+            location,
+            defender,
+            left,
+            victim,
+        } => (
+            12,
+            [Some(card), n],
+            Some(victim),
+            [Some(location), n],
+            Some(defender),
+            [left, 0],
+        ),
         X::Purge { index, card } => (13, [card, n], n, [n, n], None, [index, 0]),
         X::Ability { card, rank, .. } => (14, [Some(card), n], n, [n, n], None, [rank, 0]),
         X::PlayPlace { card, stage } => (15, [Some(card), n], n, [n, n], None, [stage, 0]),
-        X::PlayRecycle { card, needed, count, .. } => (16, [Some(card), n], n, [n, n], None, [needed, count]),
-        X::CoupRecycle { card, owner, needed, count } => (17, [Some(card), n], Some(owner), [n, n], None, [needed, count]),
+        X::PlayRecycle {
+            card,
+            needed,
+            count,
+            ..
+        } => (16, [Some(card), n], n, [n, n], None, [needed, count]),
+        X::CoupRecycle {
+            card,
+            owner,
+            needed,
+            count,
+        } => (
+            17,
+            [Some(card), n],
+            Some(owner),
+            [n, n],
+            None,
+            [needed, count],
+        ),
         X::GiftRecycle { slot, needed } => (18, [n, n], n, [n, n], None, [needed, slot]),
         X::Honeymoon { index, card } => (19, [card, n], n, [n, n], None, [index, 0]),
         X::CampaignConsent { location } => (20, [n, n], n, [Some(location), n], None, [0, 0]),
-        X::Consent { location, owner } => (21, [n, n], Some(owner), [Some(location), n], None, [0, 0]),
-        X::HandSale { seller, price, card } => (22, [card, n], Some(seller), [n, n], None, [price, 0]),
+        X::Consent { location, owner } => {
+            (21, [n, n], Some(owner), [Some(location), n], None, [0, 0])
+        }
+        X::HandSale {
+            seller,
+            price,
+            card,
+        } => (22, [card, n], Some(seller), [n, n], None, [price, 0]),
         X::Gift { rank, recipient } => (23, [n, n], recipient, [n, n], None, [rank, 0]),
-        X::CullDiscard { index, honeymoon } => (24, [n, n], n, [n, n], None, [index, u8::from(honeymoon)]),
-        X::PlayCost { card, target, offered, .. } => (25, [Some(card), n], Some(target), [n, n], None, [offered, 0]),
+        X::CullDiscard { index, honeymoon } => {
+            (24, [n, n], n, [n, n], None, [index, u8::from(honeymoon)])
+        }
+        X::PlayCost {
+            card,
+            target,
+            offered,
+            ..
+        } => (
+            25,
+            [Some(card), n],
+            Some(target),
+            [n, n],
+            None,
+            [offered, 0],
+        ),
     }
 }
 
@@ -264,7 +378,9 @@ impl State {
             return v;
         }
         let best = (0..self.players).map(|p| self.result_key(p)).max().unwrap();
-        let top: Vec<u8> = (0..self.players).filter(|&p| self.result_key(p) == best).collect();
+        let top: Vec<u8> = (0..self.players)
+            .filter(|&p| self.result_key(p) == best)
+            .collect();
         for &p in &top {
             v[p as usize] = 1.0 / top.len() as f32;
         }
@@ -279,7 +395,12 @@ impl State {
             return n; // loyalties are still secret
         }
         let mut next = self.clone();
-        for mode in [Mode::Military, Mode::Intelligence, Mode::Political, Mode::Economic] {
+        for mode in [
+            Mode::Military,
+            Mode::Intelligence,
+            Mode::Political,
+            Mode::Economic,
+        ] {
             next.regime = mode;
             let empire = next.supremacy(mode);
             if empire.is_none() && self.topples_left > 1 {
@@ -306,9 +427,16 @@ impl State {
     /// rival's (0.5 = level). Unlike the win share, it rises when the leader is
     /// blocked, even for a seat that is not winning. After the game: 1 for the winner, else 0.
     pub fn standing(&self) -> [f32; PLAYERS_MAX] {
-        let share = if self.over { self.outcome() } else { self.threats().map(|n| f32::from(n) / 4.0) };
+        let share = if self.over {
+            self.outcome()
+        } else {
+            self.threats().map(|n| f32::from(n) / 4.0)
+        };
         std::array::from_fn(|p| {
-            let rival = (0..self.players as usize).filter(|&q| q != p).map(|q| share[q]).fold(0.0, f32::max);
+            let rival = (0..self.players as usize)
+                .filter(|&q| q != p)
+                .map(|q| share[q])
+                .fold(0.0, f32::max);
             (1.0 + share[p] - rival) / 2.0
         })
     }
@@ -385,7 +513,8 @@ impl State {
         for p in 0..self.players {
             let i = p as usize;
             let f = &mut seats[rel(p) * SEAT_FEATURES..][..SEAT_FEATURES];
-            let loyalty_visible = self.setup_done == self.players || (p == viewer && p < self.setup_done);
+            let loyalty_visible =
+                self.setup_done == self.players || (p == viewer && p < self.setup_done);
             f[0] = 1.0;
             f[1] = self.rupees[i] as f32 / 20.0;
             f[2] = self.vp[i] as f32 / 20.0;
@@ -406,7 +535,9 @@ impl State {
             f[17] = self.badal[i] as f32 / 5.0;
             f[18] = self.military_stars(p) as f32 / 10.0;
             f[19] = f32::from(u8::from(self.decision.player == p));
-            f[20] = f32::from(u8::from(self.setup_done == self.players && self.current_player() == p));
+            f[20] = f32::from(u8::from(
+                self.setup_done == self.players && self.current_player() == p,
+            ));
             f[21] = self.loyalty_card_number(p) as f32 / 5.0;
             for e in 0..3 {
                 f[25] += f32::from(u8::from(self.favor[e] == Some(p))) * (e + 1) as f32 / 3.0;
@@ -446,12 +577,19 @@ impl State {
         put(self.topples_left as f32 / 4.0);
         put(self.deck.len() as f32 / 90.0);
         for e in 0..3 {
-            put(f32::from(u8::from(self.last_supremacy.map(|x| x as usize) == Some(e))));
+            put(f32::from(u8::from(
+                self.last_supremacy.map(|x| x as usize) == Some(e),
+            )));
         }
         for k in 0..DECISION_KINDS {
             put(f32::from(u8::from(self.decision.kind as usize == k)));
         }
-        for on in [self.nation_building, self.badal_enabled, self.wazirs_enabled, self.khyber_knives] {
+        for on in [
+            self.nation_building,
+            self.badal_enabled,
+            self.wazirs_enabled,
+            self.khyber_knives,
+        ] {
             put(f32::from(u8::from(on)));
         }
         for players in 2..=5 {
@@ -530,22 +668,38 @@ impl State {
                 for p in 0..self.players {
                     m[at + P + rel(p)] = strength(p, l) as f32 / 5.0;
                 }
-                let rival = (0..self.players).filter(|&p| p != viewer).map(|p| strength(p, l)).max().unwrap_or(0);
+                let rival = (0..self.players)
+                    .filter(|&p| p != viewer)
+                    .map(|p| strength(p, l))
+                    .max()
+                    .unwrap_or(0);
                 m[at + 2 * P] = (strength(viewer, l) as f32 - rival as f32) / 5.0;
                 at += 2 * P + 1;
             }
             for &(a, b) in &CONNECTION_ENDS {
-                for r in [rulers[a as usize], rulers[b as usize]].into_iter().flatten() {
+                for r in [rulers[a as usize], rulers[b as usize]]
+                    .into_iter()
+                    .flatten()
+                {
                     m[at + rel(r)] += 0.5;
                 }
                 for e in 0..3 {
-                    m[at + P + e] = (self.armies[e][a as usize] + self.armies[e][b as usize]) as f32 / 5.0;
+                    m[at + P + e] =
+                        (self.armies[e][a as usize] + self.armies[e][b as usize]) as f32 / 5.0;
                 }
                 at += P + 3;
             }
-            for mode in [Mode::Military, Mode::Intelligence, Mode::Political, Mode::Economic] {
+            for mode in [
+                Mode::Military,
+                Mode::Intelligence,
+                Mode::Political,
+                Mode::Economic,
+            ] {
                 let top = self.supremacy(mode);
-                for (e, empire) in [Empire::Britain, Empire::Russia, Empire::Afghan].into_iter().enumerate() {
+                for (e, empire) in [Empire::Britain, Empire::Russia, Empire::Afghan]
+                    .into_iter()
+                    .enumerate()
+                {
                     m[at + e] = self.empire_units(empire, mode) as f32 / 10.0;
                     m[at + 3 + e] = f32::from(u8::from(top == Some(empire)));
                 }
@@ -568,11 +722,19 @@ impl State {
         // A hand-sale card the seller has named, or a card whose play cost is
         // being negotiated, is public and stays in its owner's hand.
         let pinned = match self.pending {
-            Pending::HandSale { seller, card: Some(c), .. } if seller != viewer => Some(c),
+            Pending::HandSale {
+                seller,
+                card: Some(c),
+                ..
+            } if seller != viewer => Some(c),
             Pending::PlayCost { card, .. } => Some(card),
             _ => None,
         };
-        let pool_end = if self.khyber_knives { WAZIR_FIRST } else { EXPANSION_FIRST };
+        let pool_end = if self.khyber_knives {
+            WAZIR_FIRST
+        } else {
+            EXPANSION_FIRST
+        };
         let mut unseen: Vec<u8> = (0..GAME_CARDS)
             .chain(EXPANSION_FIRST..pool_end)
             .filter(|&id| Some(id) != pinned)
@@ -591,7 +753,10 @@ impl State {
             *slot = next.next().unwrap();
         }
         for p in (0..self.players).filter(|&p| p != viewer) {
-            for slot in self.hands[p as usize].iter_mut().filter(|id| Some(**id) != pinned) {
+            for slot in self.hands[p as usize]
+                .iter_mut()
+                .filter(|id| Some(**id) != pinned)
+            {
                 *slot = next.next().unwrap();
                 self.place[*slot as usize] = Place::Hand(p);
             }
@@ -617,26 +782,142 @@ impl Hash for State {
     fn hash<H: Hasher>(&self, h: &mut H) {
         // Exhaustive: a new field fails to compile until it is listed here.
         let State {
-            players, rng, deck, discard, market, market_rupees, hands, tableaus, prizes, place,
-            spies, loyalty, starting_loyalty, loyalty_card, seat_number, setup_done, rupees,
-            gifts, tribes, armies, roads, regime, turn, order, paid_actions, standard_discards,
-            used_cards, blocked, campaign_boosted, campaign_acting, topples_left,
-            nation_building, khyber_knives, wazirs_enabled, vp, expansion, badal_enabled, badal,
-            badal_bank, badal_taken_this_turn, sale_refused, badal_queue, leveraged_queue,
-            leveraged_favor_queue, payment_queue, interrupt_resume, badal_give, last_supremacy,
-            campaign_rank, campaign_intel, campaign_consent_asked, over, winner, end_reason,
-            winning_empire, decision, pending, favor,
-            events: _, open_hands: _, ai_rules: _,
+            players,
+            rng,
+            deck,
+            discard,
+            market,
+            market_rupees,
+            hands,
+            tableaus,
+            prizes,
+            place,
+            spies,
+            loyalty,
+            starting_loyalty,
+            loyalty_card,
+            seat_number,
+            setup_done,
+            rupees,
+            gifts,
+            tribes,
+            armies,
+            roads,
+            regime,
+            turn,
+            order,
+            paid_actions,
+            standard_discards,
+            used_cards,
+            blocked,
+            campaign_boosted,
+            campaign_acting,
+            topples_left,
+            nation_building,
+            khyber_knives,
+            wazirs_enabled,
+            vp,
+            expansion,
+            badal_enabled,
+            badal,
+            badal_bank,
+            badal_taken_this_turn,
+            sale_refused,
+            badal_queue,
+            leveraged_queue,
+            leveraged_favor_queue,
+            payment_queue,
+            interrupt_resume,
+            badal_give,
+            last_supremacy,
+            campaign_rank,
+            campaign_intel,
+            campaign_consent_asked,
+            over,
+            winner,
+            end_reason,
+            winning_empire,
+            decision,
+            pending,
+            favor,
+            events: _,
+            open_hands: _,
+            ai_rules: _,
         } = self;
-        (players, rng, deck, discard, market, market_rupees, hands, tableaus).hash(h);
-        (prizes, place, spies, loyalty, starting_loyalty, loyalty_card, seat_number).hash(h);
-        (setup_done, rupees, gifts, tribes, armies, roads, regime, turn, order).hash(h);
-        (paid_actions, standard_discards, used_cards, blocked, campaign_boosted).hash(h);
-        (campaign_acting, topples_left, nation_building, khyber_knives, wazirs_enabled).hash(h);
-        (vp, expansion, badal_enabled, badal, badal_bank, badal_taken_this_turn, sale_refused).hash(h);
-        (badal_queue, leveraged_queue, leveraged_favor_queue, payment_queue).hash(h);
-        (interrupt_resume, badal_give, last_supremacy, campaign_rank, campaign_intel).hash(h);
-        (campaign_consent_asked, over, winner, end_reason, winning_empire).hash(h);
+        (
+            players,
+            rng,
+            deck,
+            discard,
+            market,
+            market_rupees,
+            hands,
+            tableaus,
+        )
+            .hash(h);
+        (
+            prizes,
+            place,
+            spies,
+            loyalty,
+            starting_loyalty,
+            loyalty_card,
+            seat_number,
+        )
+            .hash(h);
+        (
+            setup_done, rupees, gifts, tribes, armies, roads, regime, turn, order,
+        )
+            .hash(h);
+        (
+            paid_actions,
+            standard_discards,
+            used_cards,
+            blocked,
+            campaign_boosted,
+        )
+            .hash(h);
+        (
+            campaign_acting,
+            topples_left,
+            nation_building,
+            khyber_knives,
+            wazirs_enabled,
+        )
+            .hash(h);
+        (
+            vp,
+            expansion,
+            badal_enabled,
+            badal,
+            badal_bank,
+            badal_taken_this_turn,
+            sale_refused,
+        )
+            .hash(h);
+        (
+            badal_queue,
+            leveraged_queue,
+            leveraged_favor_queue,
+            payment_queue,
+        )
+            .hash(h);
+        (
+            interrupt_resume,
+            badal_give,
+            last_supremacy,
+            campaign_rank,
+            campaign_intel,
+        )
+            .hash(h);
+        (
+            campaign_consent_asked,
+            over,
+            winner,
+            end_reason,
+            winning_empire,
+        )
+            .hash(h);
         (decision, pending, favor).hash(h);
     }
 }
@@ -713,7 +994,12 @@ mod tests {
 
     #[test]
     fn threats_name_the_winner_of_a_topple_and_standing_rises_when_the_leader_is_blocked() {
-        let modes = [Mode::Military, Mode::Intelligence, Mode::Political, Mode::Economic];
+        let modes = [
+            Mode::Military,
+            Mode::Intelligence,
+            Mode::Political,
+            Mode::Economic,
+        ];
         let (mut led, mut blocked) = (0, 0);
         for config in configs().take(32) {
             let mut s = State::new(config).unwrap();
@@ -735,14 +1021,19 @@ mod tests {
                 }
                 let now = s.threats();
                 if s.nation_building {
-                    assert!(now.iter().zip(want).all(|(n, w)| *n >= w), "{now:?} {want:?}");
+                    assert!(
+                        now.iter().zip(want).all(|(n, w)| *n >= w),
+                        "{now:?} {want:?}"
+                    );
                 } else {
                     assert_eq!(now, want);
                 }
                 led += u32::from(now != [0; PLAYERS_MAX]);
                 // Only one seat had threats and it lost some: every other seat stands better.
                 for l in 0..s.players as usize {
-                    if before.0[l] > now[l] && (0..PLAYERS_MAX).all(|p| p == l || before.0[p] == 0 && now[p] == 0) {
+                    if before.0[l] > now[l]
+                        && (0..PLAYERS_MAX).all(|p| p == l || before.0[p] == 0 && now[p] == 0)
+                    {
                         let after = s.standing();
                         assert!((0..s.players as usize).all(|p| p == l || after[p] > before.1[p]));
                         blocked += 1;
@@ -773,7 +1064,8 @@ mod tests {
                     let slots = &map[l * (2 * P + 1)..][..P];
                     match s.ruler(l as u8) {
                         Some(r) => {
-                            let rel = (r as usize + s.players as usize - viewer as usize) % s.players as usize;
+                            let rel = (r as usize + s.players as usize - viewer as usize)
+                                % s.players as usize;
                             assert_eq!(slots[rel], 1.0);
                             checked += 1;
                         }
@@ -835,7 +1127,12 @@ mod tests {
 
     #[test]
     fn state_hash_tracks_play_not_logs() {
-        let mut s = State::new(Config { players: 3, seed: 5, ..Config::default() }).unwrap();
+        let mut s = State::new(Config {
+            players: 3,
+            seed: 5,
+            ..Config::default()
+        })
+        .unwrap();
         let h = s.state_hash();
         assert_eq!(s.clone().state_hash(), h);
         s.events.push("log only".into());

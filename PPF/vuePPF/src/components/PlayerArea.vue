@@ -5,10 +5,11 @@ import { empireColours, empireName, empireNames, empires, seatColours } from "..
 import { t } from "../protocol.js";
 import { regionalLeader, tieReason } from "../regionalLeader.js";
 
-const props = defineProps({ view: Object, playerName: Function, spies: Map, targets: Map, glow: { type: Array, default: () => [] }, slots: { type: Object, default: () => ({}) }, pendingLoyalty: { type: String, default: "" }, busy: Boolean, unitArt: { type: String, default: "icons" } });
+const props = defineProps({ view: Object, playerName: Function, spies: Map, targets: Map, glow: { type: Array, default: () => [] }, slots: { type: Object, default: () => ({}) }, blocked: Object, movingSpy: Object, pendingLoyalty: { type: String, default: "" }, busy: Boolean, unitArt: { type: String, default: "icons" } });
 const isGlow = (key) => props.glow?.includes(key);
 defineEmits(["peek", "pick", "slot", "confirm", "undo"]);
 
+const handLabel = (seat) => `${t("Hand")} · ${props.view.players[seat].hand.length ?? props.view.players[seat].hand} / ${limit(props.view.players[seat].handSize)}`;
 const limit = (size) => size == null ? "∞" : size;
 // Starting loyalties stay hidden until every seat has chosen.
 const loyaltyLabel = (seat) => props.view.players[seat].loyalty ? empireName(props.view.players[seat].loyalty)
@@ -25,7 +26,7 @@ const favors = [
 <template>
 	<section class="courts" :aria-label="t('Player courts')">
 		<article v-for="seat in view.turnOrder" :key="seat" class="court" :style="{ '--seat': seatColours[seat] }">
-			<h2 :class="{ legal: targets?.has('player:' + seat), historyGlow: isGlow('player:' + seat) }" :role="targets?.has('player:' + seat) ? 'button' : null" :tabindex="targets?.has('player:' + seat) ? 0 : null" :aria-label="targets?.get('player:' + seat)?.[0].label" @click="targets?.has('player:' + seat) && $emit('pick', 'player:' + seat)" @keydown.enter.prevent="targets?.has('player:' + seat) && $emit('pick', 'player:' + seat)" @keydown.space.prevent="targets?.has('player:' + seat) && $emit('pick', 'player:' + seat)">
+			<h2 :data-target="'player:' + seat" :class="{ legal: targets?.has('player:' + seat), historyGlow: isGlow('player:' + seat) }" :role="targets?.has('player:' + seat) ? 'button' : null" :tabindex="targets?.has('player:' + seat) ? 0 : null" :aria-label="targets?.get('player:' + seat)?.[0].label" @click="targets?.has('player:' + seat) && $emit('pick', 'player:' + seat)" @keydown.enter.prevent="targets?.has('player:' + seat) && $emit('pick', 'player:' + seat)" @keydown.space.prevent="targets?.has('player:' + seat) && $emit('pick', 'player:' + seat)">
 				<span class="seatMarker" :style="{ backgroundColor: seatColours[seat] }" aria-hidden="true"></span>
 				{{ playerName(seat) }}
 			</h2>
@@ -61,7 +62,7 @@ const favors = [
 					<i class="badge" :style="{ background: empireColours[i] }"></i>{{ view.players[seat].influence[i] }}
 				</span>
 				<template v-for="(owned, i) in view.players[seat].gifts" :key="'g' + i">
-					<button v-if="targets?.has('gift:' + i)" type="button" class="gift legal" :class="{ historyGlow: isGlow('gift:' + i) }" :aria-label="targets.get('gift:' + i)[0].label" :title="targets.get('gift:' + i)[0].label" @click="$emit('pick', 'gift:' + i)">
+					<button v-if="seat === view.decision?.player && targets?.has('gift:' + i)" type="button" class="gift legal" :class="{ historyGlow: isGlow('gift:' + i) }" :aria-label="targets.get('gift:' + i)[0].label" :title="targets.get('gift:' + i)[0].label" @click="$emit('pick', 'gift:' + i)">
 						<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="#fff" stroke="#333" stroke-width="1.5"/></svg>{{ view.giftCosts[i] }} ₹
 					</button>
 					<span v-else class="gift" :class="{ historyGlow: isGlow('gift:' + i) }" role="img" :title="t('Gifts') + ' · ' + view.giftCosts[i] + ' ₹'" :aria-label="t('Gifts') + ' · ' + view.giftCosts[i] + ' ₹' + (owned ? '' : ' –')">
@@ -94,7 +95,8 @@ const favors = [
 			<div v-if="view.players[seat].tableau.length || (seat === view.decision?.player && (slots.left || slots.right))" class="cardFan">
 				<div v-if="slots['left'] && seat === view.decision?.player"><button type="button" class="slot legal" :aria-label="slots.left.label" :title="slots.left.label" @click="$emit('slot', slots.left.option)"></button></div>
 				<div v-for="card in view.players[seat].tableau" :key="card.id" :class="{ augmented: card.attachments?.length }" :style="{ '--n': card.attachments?.length }">
-					<GameCard class="host" :card="card" :spies="spies.get(card.id)" :player-name="playerName" :legal="targets?.has('card:' + card.id)" :glow="isGlow('card:' + card.id)" :unit-art="unitArt" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
+					<GameCard class="host" :card="card" :targets="targets" :blocked="blocked?.[card.id]" :spies="spies.get(card.id)"
+						:moving-zone="movingSpy?.card === card.id ? movingSpy.zone : undefined" :moving-seat="movingSpy?.seat" :player-name="playerName" :legal="targets?.has('card:' + card.id)" :glow="isGlow('card:' + card.id)" :unit-art="unitArt" @pick="$emit('pick', $event)" @peek="$emit('peek', $event)" />
 					<button v-for="(augment, i) in card.attachments" :key="augment.id" type="button" class="augment" :style="{ '--i': i + 1 }" :aria-label="augment.name" :title="augment.name"
 						@mouseenter="$emit('peek', augment)" @mouseleave="$emit('peek', null)" @focus="$emit('peek', augment)" @blur="$emit('peek', null)"><img :src="cardArt(augment)" alt="" loading="lazy" decoding="async" /></button>
 				</div>
@@ -104,7 +106,7 @@ const favors = [
 				<h3>{{ t("Capabilities") }}</h3>
 				<div class="cardFan">
 					<div v-for="card in view.players[seat].capabilities" :key="card.id" :class="{ sideways: card.active === false }">
-						<GameCard :card="card" :legal="targets?.has('card:' + card.id)" :glow="isGlow('card:' + card.id)" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
+						<GameCard :card="card" :legal="targets?.has('card:' + card.id)" :glow="isGlow('card:' + card.id)" @pick="$emit('pick', $event)" @peek="$emit('peek', $event)" />
 					</div>
 				</div>
 			</template>
@@ -114,20 +116,26 @@ const favors = [
 					<span class="seatMarker" :style="{ backgroundColor: seatColours[owner] }" aria-hidden="true"></span>{{ playerName(owner) }} · {{ count }}
 				</span>
 			</div>
-			<h3>{{ t("Hand") }} · {{ view.players[seat].hand.length ?? view.players[seat].hand }} / {{ limit(view.players[seat].handSize) }}</h3>
+			<h3>
+				<!-- open hands have no face-down cards to click, so the heading takes the request -->
+				<button v-if="Array.isArray(view.players[seat].hand) && targets?.has('hand:' + seat)" type="button" class="handRequest legal" :data-target="'hand:' + seat" @click="$emit('pick', 'hand:' + seat)">{{ handLabel(seat) }}<span class="handHint">{{ targets.get('hand:' + seat)[0].label }}</span></button>
+				<template v-else>{{ handLabel(seat) }}</template>
+			</h3>
 			<div v-if="Array.isArray(view.players[seat].hand)" class="cardFan">
 				<div v-for="card in view.players[seat].hand" :key="card.id">
-					<GameCard :card="card" :legal="targets?.has('card:' + card.id)" :glow="isGlow('card:' + card.id)" :unit-art="unitArt" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
+					<GameCard :card="card" :legal="targets?.has('card:' + card.id)" :glow="isGlow('card:' + card.id)" :unit-art="unitArt" @pick="$emit('pick', $event)" @peek="$emit('peek', $event)" />
 				</div>
 			</div>
-			<div v-else-if="view.players[seat].hand" class="hiddenHand">
+			<component :is="targets?.has('hand:' + seat) ? 'button' : 'div'" v-else-if="view.players[seat].hand" class="hiddenHand" :class="{ 'handRequest legal': targets?.has('hand:' + seat) }"
+				:type="targets?.has('hand:' + seat) ? 'button' : undefined" :data-target="'hand:' + seat" @click="targets?.has('hand:' + seat) && $emit('pick', 'hand:' + seat)">
 				<img v-for="index in view.players[seat].hand" :key="index" :src="backURL" alt="" loading="lazy" />
-			</div>
+				<span v-if="targets?.has('hand:' + seat)" class="handHint">{{ targets.get('hand:' + seat)[0].label }}</span>
+			</component>
 			<template v-if="view.players[seat].prizes.length">
 				<h3>{{ t("Loyalty prizes") }}</h3>
 				<div class="cardFan">
 					<div v-for="card in view.players[seat].prizes" :key="card.id">
-						<GameCard :card="card" :legal="targets?.has('card:' + card.id)" :glow="isGlow('card:' + card.id)" :unit-art="unitArt" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
+						<GameCard :card="card" :legal="targets?.has('card:' + card.id)" :glow="isGlow('card:' + card.id)" :unit-art="unitArt" @pick="$emit('pick', $event)" @peek="$emit('peek', $event)" />
 					</div>
 				</div>
 			</template>
@@ -157,10 +165,15 @@ button.chip, button.gift { background: none; font: inherit; padding: 1px 4px; cu
 .legal { outline: 3px solid gold; outline-offset: 1px; cursor: pointer; }
 .quiet { outline: 2px solid #9aa4ab; outline-offset: 1px; }
 .court h2.legal { background: #fff6c2; }
+.handRequest { position: relative; padding: 3px; border: 0; border-radius: 3px; background: #fff6c2; color: inherit; font: inherit; }
+.handRequest img:last-of-type { margin-right: 0; }
+.handHint { display: none; position: absolute; z-index: 20; bottom: calc(100% + 5px); left: 0; width: 190px; padding: 5px 7px; border-radius: 5px; background: #252219; color: #fff; font: 12px/1.3 Arial, sans-serif; text-align: left; pointer-events: none; }
+.handRequest:hover .handHint, .handRequest:focus-visible .handHint { display: block; }
 .hiddenHand img { width: 29px; margin-right: 4px; border-radius: 2px; }
 .court h3 { margin: 8px 0 4px; font-size: 14px; }
 .augmented { position: relative; isolation: isolate; margin: calc(var(--n) * 22px) 0 0 calc(var(--n) * 22px); } /* room for the tucked corners */
 .augmented .host { position: relative; z-index: 1; }
+.augmented:hover, .augmented:focus-within { z-index: 2; } /* its reason bubble may cross the next card */
 .augment { position: absolute; z-index: calc(-1 * var(--i)); left: calc(var(--i) * -22px); top: calc(var(--i) * -22px); width: 100%; padding: 0; border: 1px solid #74644e; border-radius: 5px; overflow: hidden; background: #f7f0dd; cursor: pointer; }
 .augment img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; }
 .cardFan > .sideways { position: relative; width: 180px; height: 120px; } /* inactive capabilities lie sideways, J7.3.1 */

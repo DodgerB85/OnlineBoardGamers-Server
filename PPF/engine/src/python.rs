@@ -98,11 +98,16 @@ fn actors(state: &State) -> Value {
     if seats.is_empty() {
         return json!([[state.decision.player, passive(state)]]);
     }
-    json!(seats.into_iter().map(|seat| {
-        let mut own = state.clone();
-        own.take_loyalty_choice(seat);
-        json!([seat, passive(&own)])
-    }).collect::<Vec<_>>())
+    json!(
+        seats
+            .into_iter()
+            .map(|seat| {
+                let mut own = state.clone();
+                own.take_loyalty_choice(seat);
+                json!([seat, passive(&own)])
+            })
+            .collect::<Vec<_>>()
+    )
 }
 
 /// Replay `log` and describe the result for `viewer` (negative = spectator).
@@ -232,7 +237,9 @@ fn add_changes(row: &mut Value, before: &State, after: &State, action: Action) {
             .iter()
             .flatten()
             .flatten()
-            .filter(|&&id| Some(id) != skip && !to.market.iter().flatten().any(|&slot| slot == Some(id)))
+            .filter(|&&id| {
+                Some(id) != skip && !to.market.iter().flatten().any(|&slot| slot == Some(id))
+            })
             .map(|&id| match is_topple(id) {
                 true => json!({"name": "Topple", "topple": true}),
                 false => json!({"name": card(id).name, "face": card_face(id)}),
@@ -460,7 +467,12 @@ mod tests {
             entries.push(Entry::Decision(seat, action, None));
         }
         let rows = timeline(config, &entries, -1, false, false).unwrap();
-        let seats: Vec<_> = rows["rows"].as_array().unwrap().iter().filter_map(|row| row["seat"].as_u64()).collect();
+        let seats: Vec<_> = rows["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|row| row["seat"].as_u64())
+            .collect();
         assert_eq!(&seats[seats.len() - 2..], [2, 1]);
     }
 
@@ -523,7 +535,11 @@ mod tests {
         let mut rest = state.clone();
         apply(&mut rest, 1, chosen).unwrap();
         while !rest.over && rest.decision.player == 1 {
-            let next = *rest.legal_actions().iter().find(|a| **a != Action::Done).unwrap();
+            let next = *rest
+                .legal_actions()
+                .iter()
+                .find(|a| **a != Action::Done)
+                .unwrap();
             apply(&mut rest, 1, next).unwrap();
             turn.push(next);
         }

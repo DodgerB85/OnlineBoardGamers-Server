@@ -32,7 +32,13 @@ impl Net {
 
     /// Logits of `slots` into `logits` (same order); returns the win share per
     /// seat relative to the viewer, zero past `players`.
-    pub fn eval(&self, obs: &[f32], slots: &[usize], players: usize, logits: &mut Vec<f32>) -> [f32; PLAYERS_MAX] {
+    pub fn eval(
+        &self,
+        obs: &[f32],
+        slots: &[usize],
+        players: usize,
+        logits: &mut Vec<f32>,
+    ) -> [f32; PLAYERS_MAX] {
         match self {
             Net::Mlp(m) => m.eval(obs, slots, players, logits),
             Net::Tf(t) => t.eval(obs, slots, players, logits),
@@ -57,7 +63,8 @@ impl Mlp {
         if b.len() < 20 || &b[..4] != b"PPFM" {
             return Err("not a PPFM weights file".into());
         }
-        let word = |i: usize| u32::from_le_bytes(b[4 + 4 * i..8 + 4 * i].try_into().unwrap()) as usize;
+        let word =
+            |i: usize| u32::from_le_bytes(b[4 + 4 * i..8 + 4 * i].try_into().unwrap()) as usize;
         let (obs, hidden, policy, seats) = (word(0), word(1), word(2), word(3));
         if obs > OBSERVATION_SIZE || (policy, seats) != (ACTION_SPACE, PLAYERS_MAX + 1) {
             return Err(format!(
@@ -66,7 +73,16 @@ impl Mlp {
             ));
         }
         let floats = widen(f32s(&b[20..]), 0, obs, OBSERVATION_SIZE, hidden);
-        let sizes = [OBSERVATION_SIZE * hidden, hidden, hidden * hidden, hidden, policy * hidden, policy, seats * hidden, seats];
+        let sizes = [
+            OBSERVATION_SIZE * hidden,
+            hidden,
+            hidden * hidden,
+            hidden,
+            policy * hidden,
+            policy,
+            seats * hidden,
+            seats,
+        ];
         if floats.len() != sizes.iter().sum::<usize>() || b.len() % 4 != 0 {
             return Err("weights file has the wrong length".into());
         }
@@ -78,7 +94,9 @@ impl Mlp {
         let w1 = take(sizes[0]);
         let b1 = take(sizes[1]);
         let w2 = take(sizes[2]);
-        let w2 = (0..w2.len()).map(|i| w2[(i % hidden) * hidden + i / hidden]).collect();
+        let w2 = (0..w2.len())
+            .map(|i| w2[(i % hidden) * hidden + i / hidden])
+            .collect();
         Ok(Mlp {
             w1,
             b1,
@@ -91,19 +109,37 @@ impl Mlp {
         })
     }
 
-    fn eval(&self, obs: &[f32], slots: &[usize], players: usize, logits: &mut Vec<f32>) -> [f32; PLAYERS_MAX] {
+    fn eval(
+        &self,
+        obs: &[f32],
+        slots: &[usize],
+        players: usize,
+        logits: &mut Vec<f32>,
+    ) -> [f32; PLAYERS_MAX] {
         let mut h1 = self.b1.clone();
         add_sparse(&mut h1, obs, &self.w1);
         relu(&mut h1);
         let mut h2 = self.b2.clone();
         add_sparse(&mut h2, &h1, &self.w2);
         relu(&mut h2);
-        heads([&self.wp, &self.bp, &self.wv, &self.bv], &h2, slots, players, logits)
+        heads(
+            [&self.wp, &self.bp, &self.wv, &self.bv],
+            &h2,
+            slots,
+            players,
+            logits,
+        )
     }
 }
 
 /// Policy logits of `slots` and the value softmax, from the final features `z`.
-fn heads([wp, bp, wv, bv]: [&[f32]; 4], z: &[f32], slots: &[usize], players: usize, logits: &mut Vec<f32>) -> [f32; PLAYERS_MAX] {
+fn heads(
+    [wp, bp, wv, bv]: [&[f32]; 4],
+    z: &[f32],
+    slots: &[usize],
+    players: usize,
+    logits: &mut Vec<f32>,
+) -> [f32; PLAYERS_MAX] {
     let n = z.len();
     logits.clear();
     logits.extend(slots.iter().map(|&a| bp[a] + dot(&wp[a * n..][..n], z)));
@@ -129,7 +165,11 @@ fn widen(mut floats: Vec<f32>, at: usize, have: usize, want: usize, width: usize
 }
 
 fn f32s(b: &[u8]) -> Vec<f32> {
-    b.as_chunks::<4>().0.iter().map(|&c| f32::from_le_bytes(c)).collect()
+    b.as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&c| f32::from_le_bytes(c))
+        .collect()
 }
 
 const C: usize = CARD_COUNT as usize;
@@ -163,18 +203,43 @@ impl Tf {
         if b.len() < 28 || b.len() % 4 != 0 {
             return Err("weights file has the wrong length".into());
         }
-        let word = |i: usize| u32::from_le_bytes(b[4 + 4 * i..8 + 4 * i].try_into().unwrap()) as usize;
-        let (obs, d, layers, heads, policy, seats) = (word(0), word(1), word(2), word(3), word(4), word(5));
-        if obs > OBSERVATION_SIZE || (policy, seats) != (ACTION_SPACE, PLAYERS_MAX + 1) || heads == 0 || d % heads != 0 {
+        let word =
+            |i: usize| u32::from_le_bytes(b[4 + 4 * i..8 + 4 * i].try_into().unwrap()) as usize;
+        let (obs, d, layers, heads, policy, seats) =
+            (word(0), word(1), word(2), word(3), word(4), word(5));
+        if obs > OBSERVATION_SIZE
+            || (policy, seats) != (ACTION_SPACE, PLAYERS_MAX + 1)
+            || heads == 0
+            || d % heads != 0
+        {
             return Err(format!(
                 "shape {obs}/{policy}/{seats}, engine wants {OBSERVATION_SIZE}/{ACTION_SPACE}/{}",
                 PLAYERS_MAX + 1
             ));
         }
         let g = OBSERVATION_SIZE - C * CARD_FEATURES - P * SEAT_FEATURES;
-        let layer = [d, d, d * 3 * d, 3 * d, d * d, d, d, d, d * 4 * d, 4 * d, 4 * d * d, d];
+        let layer = [
+            d,
+            d,
+            d * 3 * d,
+            3 * d,
+            d * d,
+            d,
+            d,
+            d,
+            d * 4 * d,
+            4 * d,
+            4 * d * d,
+            d,
+        ];
         let blocks = (CARD_FEATURES + 1 + SEAT_FEATURES + 1) * d; // card W, b, seat W, b
-        let floats = widen(f32s(&b[28..]), blocks, (obs + g).saturating_sub(OBSERVATION_SIZE), g, d);
+        let floats = widen(
+            f32s(&b[28..]),
+            blocks,
+            (obs + g).saturating_sub(OBSERVATION_SIZE),
+            g,
+            d,
+        );
         let total = (CARD_FEATURES + SEAT_FEATURES + g + 3 + C + P + 2) * d
             + layers * layer.iter().sum::<usize>()
             + (policy + seats) * (2 * d + 1);
@@ -194,18 +259,41 @@ impl Tf {
             glob: [take(g * d), take(d)],
             token: take((C + P + 2) * d),
             layers: (0..layers).map(|_| layer.map(&mut take)).collect(),
-            out: [take(policy * 2 * d), take(policy), take(seats * 2 * d), take(seats)],
+            out: [
+                take(policy * 2 * d),
+                take(policy),
+                take(seats * 2 * d),
+                take(seats),
+            ],
         })
     }
 
-    fn eval(&self, obs: &[f32], slots: &[usize], players: usize, logits: &mut Vec<f32>) -> [f32; PLAYERS_MAX] {
+    fn eval(
+        &self,
+        obs: &[f32],
+        slots: &[usize],
+        players: usize,
+        logits: &mut Vec<f32>,
+    ) -> [f32; PLAYERS_MAX] {
         // Buffers kept per thread: allocating ~100 KB each call serialises parallel search threads.
-        SCRATCH.with_borrow_mut(|[x, y, qkv, att, ff]| self.layers_eval(obs, x, y, qkv, att, ff, slots, players, logits))
+        SCRATCH.with_borrow_mut(|[x, y, qkv, att, ff]| {
+            self.layers_eval(obs, x, y, qkv, att, ff, slots, players, logits)
+        })
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn layers_eval(&self, obs: &[f32], x: &mut Vec<f32>, y: &mut Vec<f32>, qkv: &mut Vec<f32>, att: &mut Vec<f32>, ff: &mut Vec<f32>,
-                   slots: &[usize], players: usize, logits: &mut Vec<f32>) -> [f32; PLAYERS_MAX] {
+    fn layers_eval(
+        &self,
+        obs: &[f32],
+        x: &mut Vec<f32>,
+        y: &mut Vec<f32>,
+        qkv: &mut Vec<f32>,
+        att: &mut Vec<f32>,
+        ff: &mut Vec<f32>,
+        slots: &[usize],
+        players: usize,
+        logits: &mut Vec<f32>,
+    ) -> [f32; PLAYERS_MAX] {
         let d = self.d;
         let tok = |i: usize| &self.token[i * d..][..d];
         let (cards, rest) = obs.split_at(C * CARD_FEATURES);

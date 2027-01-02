@@ -753,9 +753,17 @@ impl State {
                     total[e as usize] += 1;
                 }
             }
-            let gift = if self.has_capability(p as u8, 35) { 2 } else { 1 };
+            let gift = if self.has_capability(p as u8, 35) {
+                2
+            } else {
+                1
+            };
             total[loyal] += self.gifts[p].iter().filter(|&&g| g).count() as u8 * gift;
-            let patriot = if self.has_capability(p as u8, 36) { 2 } else { 1 };
+            let patriot = if self.has_capability(p as u8, 36) {
+                2
+            } else {
+                1
+            };
             for &id in &self.tableaus[p] {
                 if let Some(e) = card(id).patriot.filter(|_| is_regular(id)) {
                     total[e as usize] += patriot;
@@ -779,7 +787,6 @@ impl State {
         }
         out
     }
-
 
     /// Glossary LOYALTY: with no Loyalty card, Patriot or Prize left, default to Afghan.
     fn default_loyalty(&mut self) {
@@ -1073,33 +1080,21 @@ impl State {
             }
         }
         for &id in &self.tableaus[p as usize] {
-            if is_topple(id) || self.used_cards[id as usize] {
+            if is_topple(id) {
                 continue;
             }
-            for &slot in card(id).slots {
-                let ability = match slot {
-                    Slot::Assassinate => Ability::Assassinate,
-                    Slot::Travel => Ability::Travel,
-                    Slot::CounterEspionage => Ability::CounterEspionage,
-                    Slot::Bribe => Ability::Bribe,
-                    Slot::Commerce => Ability::Commerce,
-                    Slot::Gifts => Ability::Gifts,
-                    Slot::Tax => Ability::Tax,
-                    Slot::Campaign => Ability::Campaign,
-                    _ => continue,
-                };
-                let free = slot_mode(slot) == Some(self.regime);
-                if !free && !can_take_paid {
-                    continue;
-                }
-                if self.ability_available(p, id, ability) {
+            for (slot, ability) in Self::printed_abilities(id) {
+                if self.action_block(p, id, slot, ability).is_none() {
                     out.push(Action::Ability { card: id, ability });
                 }
             }
         }
         if can_take_paid && self.hands[p as usize].len() < self.hand_size(p) {
             for seller in 0..self.players {
-                if seller != p && !self.hands[seller as usize].is_empty() && !self.sale_refused[seller as usize] {
+                if seller != p
+                    && !self.hands[seller as usize].is_empty()
+                    && !self.sale_refused[seller as usize]
+                {
                     out.push(Action::PurchasePlayer(seller));
                 }
             }
@@ -1111,66 +1106,132 @@ impl State {
     }
 
     pub(super) fn ability_available(&self, p: u8, id: u8, ability: Ability) -> bool {
+        self.ability_block(p, id, ability).is_none()
+    }
+
+    /// Why this special action has nothing to do right now; `None` when it can be taken.
+    fn ability_block(&self, p: u8, id: u8, ability: Ability) -> Option<&'static str> {
         let c = card(id);
         match ability {
-            Ability::Travel => !self.tableaus_with_spy(p).is_empty(),
-            Ability::CounterEspionage => self.tableaus_with_spy(p).iter().any(|&target| {
+            Ability::Travel => self.tableaus_with_spy(p).is_empty().then_some("noSpies"),
+            Ability::CounterEspionage => (!self.tableaus_with_spy(p).iter().any(|&target| {
                 let s = &self.spies[target as usize];
                 (0..self.players).any(|q| q != p && s.count_of(q) > 0)
-            }),
+            }))
+            .then_some("noEnemySpies"),
             Ability::Bribe => {
-                let mut any = false;
+                let mut reason = Some("noBribeTarget");
                 for q in 0..self.players {
-                    if q == p || self.has_capability(q, 24) {
+                    if q == p {
                         continue;
                     }
                     for &target in &self.tableaus[q as usize] {
                         if is_topple(target) || self.spies[target as usize].count_of(p) == 0 {
                             continue;
                         }
-                        let cost = 2 * self.effective_rank(target);
-                        if self.can_pay_rightmost(p, cost) {
-                            any = true;
+                        if self.has_capability(q, 24) {
+                            if reason == Some("noBribeTarget") {
+                                reason = Some("bribeProtected");
+                            }
+                            continue;
                         }
+                        if self.can_pay_rightmost(p, 2 * self.effective_rank(target)) {
+                            return None;
+                        }
+                        reason = Some("noMoney");
                     }
                 }
-                any
+                reason
             }
             Ability::Assassinate => {
-                self.can_pay_rightmost(p, 2)
-                    && self
-                        .tableaus_with_spy(p)
-                        .iter()
-                        .any(|&target| self.spies[target as usize].count_of(p) > 0)
+                if self.tableaus_with_spy(p).is_empty() {
+                    Some("noSpies")
+                } else {
+                    (!self.can_pay_rightmost(p, 2)).then_some("noMoney")
+                }
             }
-            Ability::Commerce => self.market_rupees.iter().flatten().any(|&r| r > 0),
+            Ability::Commerce => {
+                (!self.market_rupees.iter().flatten().any(|&r| r > 0)).then_some("noMarketRupees")
+            }
             Ability::Gifts => {
-                (self.players > 1 && self.rupees[p as usize] > 0 && !self.ai_rules)
-                    || (self.cube_capacity(p) > 0
-                        && (0..3).any(|g| {
-                            !self.gifts[p as usize][g] && self.can_pay_rightmost(p, GIFTS[g])
-                        }))
+                let can_give = self.players > 1 && self.rupees[p as usize] > 0 && !self.ai_rules;
+                let can_buy = self.cube_capacity(p) > 0
+                    && (0..3)
+                        .any(|g| !self.gifts[p as usize][g] && self.can_pay_rightmost(p, GIFTS[g]));
+                (!can_give && !can_buy).then_some("noMoney")
             }
             Ability::Tax => {
-                if !self.most_units(p, c.location) || (self.expansion.famine && c.location == 5) {
-                    return false;
+                if self.expansion.famine && c.location == 5 {
+                    return Some("famine");
                 }
-                (0..self.players).any(|q| q != p && self.taxable(q, c.location) > 0)
+                if !self.most_units(p, c.location) {
+                    return Some("notRuler");
+                }
+                let any = (0..self.players).any(|q| q != p && self.taxable(q, c.location) > 0)
                     || self.market_cards().iter().any(|&(r, col, id)| {
                         is_regular(id)
                             && card(id).location == c.location
                             && self.market_rupees[r as usize][col as usize] > 0
-                    })
+                    });
+                (!any).then_some("nothingToTax")
             }
             Ability::Campaign => {
-                self.expansion.weather == 0
-                    && (self.armies[self.loyalty[p as usize] as usize]
-                        .iter()
-                        .any(|&n| n > 0)
-                        || (self.has_capability(p, 51)
-                            && self.tribes[p as usize].iter().any(|&n| n > 0)))
+                if self.expansion.weather > 0 {
+                    return Some("weather");
+                }
+                let any = self.armies[self.loyalty[p as usize] as usize]
+                    .iter()
+                    .any(|&n| n > 0)
+                    || (self.has_capability(p, 51)
+                        && self.tribes[p as usize].iter().any(|&n| n > 0));
+                (!any).then_some("noArmies")
             }
         }
+    }
+
+    /// Every special action printed on a card, with the regime mode that makes it free.
+    fn printed_abilities(id: u8) -> impl Iterator<Item = (Slot, Ability)> {
+        card(id).slots.iter().filter_map(|&slot| {
+            Some((
+                slot,
+                match slot {
+                    Slot::Assassinate => Ability::Assassinate,
+                    Slot::Travel => Ability::Travel,
+                    Slot::CounterEspionage => Ability::CounterEspionage,
+                    Slot::Bribe => Ability::Bribe,
+                    Slot::Commerce => Ability::Commerce,
+                    Slot::Gifts => Ability::Gifts,
+                    Slot::Tax => Ability::Tax,
+                    Slot::Campaign => Ability::Campaign,
+                    _ => return None,
+                },
+            ))
+        })
+    }
+
+    /// Why a printed action on one of `p`'s tableau cards cannot be taken this turn.
+    fn action_block(&self, p: u8, id: u8, slot: Slot, ability: Ability) -> Option<&'static str> {
+        if self.used_cards[id as usize] {
+            return Some("used");
+        }
+        if self.paid_actions >= 2 && slot_mode(slot) != Some(self.regime) {
+            return Some("noActions");
+        }
+        self.ability_block(p, id, ability)
+    }
+
+    /// `[card, ability, reason]` for the turn menu's unavailable printed actions.
+    fn blocked_abilities(&self) -> Vec<(u8, Ability, &'static str)> {
+        if self.over || self.decision.kind != DecisionKind::Turn {
+            return Vec::new();
+        }
+        let p = self.current_player();
+        self.tableaus[p as usize]
+            .iter()
+            .filter(|&&id| !is_topple(id))
+            .flat_map(|&id| Self::printed_abilities(id).map(move |(slot, a)| (id, slot, a)))
+            .filter_map(|(id, slot, a)| Some((id, a, self.action_block(p, id, slot, a)?)))
+            .collect()
     }
 
     fn most_units(&self, player: u8, location: u8) -> bool {
@@ -1304,7 +1365,10 @@ impl State {
 
     fn travel_step_actions(&self) -> Vec<Action> {
         let Pending::Travel {
-            card: id, steps, moved, ..
+            card: id,
+            steps,
+            moved,
+            ..
         } = self.pending
         else {
             return Vec::new();
@@ -1644,6 +1708,28 @@ impl State {
         out
     }
 
+    /// What each possible defender would offer, so a player can click the unit to attack directly.
+    fn attacks_by_defender(&self, id: u8, location: u8) -> serde_json::Value {
+        let attacks = self
+            .defending_empires(location)
+            .into_iter()
+            .map(|defender| {
+                let mut next = self.clone();
+                next.pending = Pending::CampaignAttack {
+                    card: id,
+                    location,
+                    defender,
+                    left: self.campaign_rank,
+                };
+                let name = crate::cards::EMPIRE_NAMES[defender as usize];
+                (
+                    name.to_string(),
+                    serde_json::json!(next.campaign_attack_actions()),
+                )
+            });
+        serde_json::Value::Object(attacks.collect())
+    }
+
     fn player_has_spy_at(&self, player: u8, location: u8) -> bool {
         (0..CARD_COUNT as usize).any(|id| {
             is_regular(id as u8)
@@ -1767,11 +1853,16 @@ impl State {
     /// Nothing is left of the current turn but its automatic end.
     /// A game played by the AI (search, the browser AI): see `ai_rules`.
     pub fn new_ai(config: Config) -> Result<State, Illegal> {
-        State::new(config).map(|state| State { ai_rules: true, ..state })
+        State::new(config).map(|state| State {
+            ai_rules: true,
+            ..state
+        })
     }
 
     pub fn turn_is_spent(&self) -> bool {
-        !self.over && self.decision.kind == DecisionKind::Turn && self.legal_actions() == [Action::Done]
+        !self.over
+            && self.decision.kind == DecisionKind::Turn
+            && self.legal_actions() == [Action::Done]
     }
 
     fn apply_unchecked(&mut self, action: Action) {
@@ -4553,6 +4644,11 @@ impl State {
                 "location": location,
                 "defender": crate::cards::EMPIRE_NAMES[defender as usize],
                 "left": left,
+                "attacks": if self.decision.kind == DecisionKind::CampaignDefender {
+                    self.attacks_by_defender(id, location)
+                } else {
+                    Value::Null
+                },
             }),
             Pending::Overthrow {
                 card: id,
@@ -4774,6 +4870,7 @@ impl State {
                 "kind": serde_json::to_value(self.decision.kind).unwrap_or(Value::Null),
             },
             "context": context,
+            "blockedAbilities": if options.is_empty() { Vec::new() } else { self.blocked_abilities() },
             "options": options,
             "loyaltyChoosers": self.loyalty_choosers(),
             "events": self.events,
@@ -4917,7 +5014,12 @@ mod tests {
         assert_eq!(state.decision.player, 1);
         assert!(state.view(Some(0))["players"][0]["loyalty"].is_string());
         assert!(state.view(Some(1))["players"][0]["loyalty"].is_null());
-        assert!(state.view(Some(0))["options"].as_array().unwrap().is_empty());
+        assert!(
+            state.view(Some(0))["options"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
         let pick = state.legal_actions()[0];
         state.apply(pick).unwrap();
         assert_eq!(state.decision.kind, DecisionKind::Turn);
@@ -5198,15 +5300,33 @@ mod tests {
         give_tableau(&mut state, p, other);
         state.spies[travel as usize].center[p as usize] = 1;
         state.spies[other as usize].center[p as usize] = 1;
-        let switch = Action::Spy { card: other, zone: SpyZone::Center };
-        state.apply(Action::Ability { card: travel, ability: Ability::Travel }).unwrap();
-        state.apply(Action::Spy { card: travel, zone: SpyZone::Center }).unwrap();
+        let switch = Action::Spy {
+            card: other,
+            zone: SpyZone::Center,
+        };
+        state
+            .apply(Action::Ability {
+                card: travel,
+                ability: Ability::Travel,
+            })
+            .unwrap();
+        state
+            .apply(Action::Spy {
+                card: travel,
+                zone: SpyZone::Center,
+            })
+            .unwrap();
         assert!(!state.legal_actions().contains(&switch));
         state.apply(Action::Card(target)).unwrap();
         state.apply(Action::Band(BandKind::Prize)).unwrap();
         assert!(state.legal_actions().contains(&switch));
         state.apply(switch).unwrap();
-        assert!(!state.legal_actions().iter().any(|a| matches!(a, Action::Spy { .. })));
+        assert!(
+            !state
+                .legal_actions()
+                .iter()
+                .any(|a| matches!(a, Action::Spy { .. }))
+        );
     }
 
     #[test]
@@ -6126,6 +6246,95 @@ mod tests {
         assert!(state.gifts[p as usize][0]);
         assert_eq!(state.rupees[p as usize], 2);
         assert_eq!(state.influence(p, state.loyalty[p as usize]), before + 1);
+    }
+
+    #[test]
+    fn a_regime_change_frees_counter_espionage_after_two_paid_actions() {
+        let mut state = start(2, 1);
+        let p = state.current_player();
+        let avitabile = (0..GAME_CARDS)
+            .find(|&id| card(id).name == "Paolo Avitabile")
+            .unwrap();
+        extract(&mut state, avitabile);
+        give_tableau(&mut state, p, avitabile);
+        state.place_spy(p, avitabile, SpyZone::Center);
+        state.place_spy(1 - p, avitabile, SpyZone::Center);
+        state.paid_actions = 2;
+        state.regime = Mode::Political;
+        let counter = Action::Ability {
+            card: avitabile,
+            ability: Ability::CounterEspionage,
+        };
+        assert!(!state.legal_actions().contains(&counter));
+        assert!(state.blocked_abilities().contains(&(
+            avitabile,
+            Ability::CounterEspionage,
+            "noActions"
+        )));
+        state.regime = Mode::Intelligence;
+        assert!(state.legal_actions().contains(&counter));
+        state.apply(counter).unwrap();
+        state.paid_actions = 1; // a spent turn would end by itself
+        state.apply(Action::Done).unwrap();
+        assert!(state.blocked_abilities().contains(&(
+            avitabile,
+            Ability::CounterEspionage,
+            "used"
+        )));
+    }
+
+    #[test]
+    fn a_bribe_blocked_by_propaganda_says_so() {
+        let mut state = start(2, 1);
+        let p = state.current_player();
+        give_tableau(&mut state, 1 - p, 0);
+        state.rupees[p as usize] = 20;
+        assert_eq!(
+            state.ability_block(p, 0, Ability::Bribe),
+            Some("noBribeTarget")
+        );
+        state.place_spy(p, 0, SpyZone::Center);
+        assert_eq!(state.ability_block(p, 0, Ability::Bribe), None);
+        let propaganda = crate::cards::expansion_id(24);
+        state.expansion.capabilities[1 - p as usize].push(propaganda);
+        state.expansion.active[propaganda as usize] = true;
+        assert_eq!(
+            state.ability_block(p, 0, Ability::Bribe),
+            Some("bribeProtected")
+        );
+    }
+
+    #[test]
+    fn every_printed_action_is_offered_or_explained() {
+        for seed in 1..=20 {
+            let mut state = start_flags(3, seed, false, seed % 2 == 0);
+            let mut x = seed;
+            for _ in 0..400 {
+                if state.over {
+                    break;
+                }
+                let legal = state.legal_actions();
+                if state.decision.kind == DecisionKind::Turn {
+                    let p = state.current_player() as usize;
+                    let printed: usize = state.tableaus[p]
+                        .iter()
+                        .filter(|&&id| !is_topple(id))
+                        .map(|&id| State::printed_abilities(id).count())
+                        .sum();
+                    let offered = legal
+                        .iter()
+                        .filter(|a| matches!(a, Action::Ability { .. }))
+                        .count();
+                    assert_eq!(printed, offered + state.blocked_abilities().len());
+                }
+                x = x
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                state
+                    .apply(legal[(x >> 33) as usize % legal.len()])
+                    .unwrap();
+            }
+        }
     }
 
     #[test]
