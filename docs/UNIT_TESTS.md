@@ -163,6 +163,7 @@ and production images run the `.sh` in a `ppf-engine` stage; Alpine needs
 the public API through setup, living-rules actions, expansion decisions, revised Nation Building and deterministic expanded 2–5 player playthroughs with supply/privacy invariants. Run
 `npm --prefix PPF/vuePPF test` for option targets, defending-army highlights,
 context and placement labels, history lines, regional lead, replay helpers, utility-panel focus behavior and the shared bug-report form validation.
+`node --test PPF/vuePPF/src/main.test.js` checks that the loading screen waits for initial artwork and releases the game if an image fails.
 `manage.py test tests.test_ppf_setup` covers the server deal, engine-applied
 batches, wrong-seat and stale rejection, spectator and per-seat projections, the
 departed-seat pass, hotseat previews, resign, kickout, rewind, replay, the market and money changes in history rows, and display preferences.

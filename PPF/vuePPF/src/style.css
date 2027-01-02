@@ -33,6 +33,11 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 .boardAndMarket { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); align-items: start; gap: 8px; width: min(100%, 1680px); margin-inline: auto; }
 .marketSection { grid-column: 2; grid-row: 1; width: auto; margin: 0; min-width: 0; }
 .boardSection { grid-column: 1; grid-row: 1; min-width: 0; }
+@media (max-width: 1100px) {
+	.boardAndMarket { grid-template-columns: minmax(0, 1fr); }
+	.marketSection { grid-column: 1; grid-row: 1; }
+	.boardSection { grid-column: 1; grid-row: 2; }
+}
 .supply { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; font-size: 13px; }
 .marketGrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 5px; }
 .rupee { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 1.7em; height: 1.7em; padding: 0 3px; border-radius: 50%; border: 2px solid #4a4a4a; background: #fff; color: #222; font-weight: 700; font-size: 13px; line-height: 1; }
