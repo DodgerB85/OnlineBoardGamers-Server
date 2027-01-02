@@ -827,62 +827,6 @@ fn sample_root_action_uses_visits_and_temperature() {
 }
 
 #[test]
-fn replay_round_trip_and_terminal_targets() {
-    use crate::action_codec::ActionSlots;
-    use crate::features_v3::encode_features;
-    use crate::replay::{
-        open_reader, relative_values, terminal_value_target, write_replay_header,
-        write_sample, ReplayReader, ReplaySample, VALUE_OUT,
-    };
-    let game = base_game(2);
-    let actor = game.current_actor().unwrap();
-    let slots = game.legal_action_slots()[0];
-    let price_slots = crate::action_codec::encode_action_slots(
-        &serde_json::json!({"type": "set_price", "tile": 3, "price": 2}),
-    )
-    .unwrap();
-    let sample = ReplaySample {
-        game_index: 17,
-        actor: actor as u8,
-        players: 2,
-        actions: vec![slots, price_slots],
-        policy_target: vec![0.75, 0.25],
-        features: encode_features(&game, actor),
-        search_value: [0.25; VALUE_OUT],
-        value_target: [-0.5, 0.5, 0.0, 0.0, 0.0],
-    };
-    let mut bytes = Vec::new();
-    write_replay_header(&mut bytes).unwrap();
-    write_sample(&mut bytes, &sample).unwrap();
-    let mut reader = ReplayReader::new(bytes.as_slice()).unwrap();
-    let read = reader.read_sample().unwrap().unwrap();
-    assert_eq!(read.game_index, 17);
-    assert_eq!(read.actor, actor as u8);
-    assert_eq!(read.players, 2);
-    assert_eq!(read.actions, vec![slots, price_slots]);
-    assert_eq!(read.policy_target, vec![0.75, 0.25]);
-    assert_eq!(read.features, sample.features);
-    assert_eq!(read.search_value, sample.search_value);
-    assert_eq!(read.value_target, sample.value_target);
-    assert!(reader.read_sample().unwrap().is_none());
-
-    let absolute = terminal_value_target(&game);
-    assert_eq!(absolute.len(), 2);
-    assert!(absolute.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
-    let relative = relative_values(actor, 2, &absolute);
-    assert_eq!(relative[0], absolute[actor]);
-    assert_eq!(relative[1], absolute[(actor + 1) % 2]);
-
-    // Smoke-test disk reader helper too.
-    let path = std::env::temp_dir().join(format!("tgt_replay_unit_{}.bin", std::process::id()));
-    std::fs::write(&path, &bytes).unwrap();
-    let mut file_reader = open_reader(&path).unwrap();
-    assert!(file_reader.read_sample().unwrap().is_some());
-    let _ = std::fs::remove_file(&path);
-    let _ = ActionSlots::empty();
-}
-
-#[test]
 fn pure_net_search_uses_net_leaf_values_without_heuristic_blend() {
     use crate::action_codec::POLICY_PARAM_COUNT;
     use crate::features::N_FEATURES;

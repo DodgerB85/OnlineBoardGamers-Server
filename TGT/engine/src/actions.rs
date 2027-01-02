@@ -849,7 +849,7 @@ impl Game {
             .collect()
     }
 
-    /// Compact legal actions for search/heuristic/self-play (no JSON allocation).
+    /// Compact legal actions for search/heuristic (no JSON allocation).
     pub fn legal_action_slots(&self) -> Vec<ActionSlots> {
         if self.over || self.phase == PHASE_GAME_OVER {
             return Vec::new();

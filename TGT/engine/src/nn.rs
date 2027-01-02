@@ -1,5 +1,5 @@
 ﻿//! Policy/value MLP for TGT, with a hand-rolled forward pass and binary weight
-//! file shared by native training/self-play and browser Wasm.
+//! file shared by native and browser Wasm.
 //!
 //! TGTN v2: shared torso + direct policy/value heads + pricing branch.
 //! TGTN v3: adds wider separate policy/value hidden branches after the torso.

@@ -10,7 +10,6 @@ pub mod helpers;
 pub mod mapfns;
 pub mod model;
 pub mod nn;
-pub mod replay;
 pub mod search;
 pub mod state_hash;
 pub mod view;
