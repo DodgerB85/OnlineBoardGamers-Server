@@ -3,7 +3,7 @@ use crate::crown::Offer;
 use crate::data::*;
 use serde::{Deserialize, Serialize};
 
-pub const RULES_VERSION: u32 = 21;
+pub const RULES_VERSION: u32 = 22;
 pub const FAMILY: u32 = 18;
 /// The Crown has the family members of two players.
 pub const CROWN_FAMILY: u32 = 36;
@@ -723,6 +723,11 @@ impl State {
     /// Rules fixes from RULES_VERSION 21, kept off for replaying older saved games.
     pub(crate) fn rules_v21(&self) -> bool {
         self.config.version.is_some_and(|v| v >= 21)
+    }
+
+    /// Rules fixes from RULES_VERSION 22, kept off for replaying older saved games.
+    pub(crate) fn rules_v22(&self) -> bool {
+        self.config.version.is_some_and(|v| v >= 22)
     }
 
     /// Solo game: one human against the Crown (Crown seat 1).
