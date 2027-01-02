@@ -8,7 +8,6 @@ const props = defineProps({
 });
 const targets = ref([]);
 const message = ref("");
-const streakText = ref("");
 const receivedNudge = ref("");
 const isSending = ref(false);
 let refreshTimer;
@@ -30,10 +29,6 @@ async function refreshTargets() {
 		if (currentRequest === requestNumber) {
 			targets.value = data.isActive ? data.targets ?? [] : [];
 			receivedNudge.value = data.nudge || "";
-			const goal = data.streak?.hasMovedToday ? t("Today's goal met") : t("Goal before midnight");
-			streakText.value = data.streak?.days > 0 && data.isActive
-				? tf("{0}-day streak (best {1}). {2}", data.streak.days, data.streak.best, goal)
-				: "";
 		}
 	} catch (error) {
 		if (currentRequest === requestNumber) {
@@ -68,7 +63,6 @@ async function sendNudge(target) {
 watch(() => [props.gameId, props.latestUpdate], () => {
 	targets.value = [];
 	message.value = "";
-	streakText.value = "";
 	receivedNudge.value = "";
 	refreshTargets();
 });
@@ -85,8 +79,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-	<div v-if="targets.length || message || receivedNudge || streakText" class="turnNudge">
-		<p v-if="streakText">{{ streakText }}</p>
+	<div v-if="targets.length || message || receivedNudge" class="turnNudge">
 		<p v-if="receivedNudge">{{ receivedNudge }}</p>
 		<button v-for="target in targets" :key="target.id" type="button" class="actionsLineButton"
 			:disabled="isSending || !target.canNudge"
