@@ -753,9 +753,17 @@ impl State {
                     total[e as usize] += 1;
                 }
             }
-            let gift = if self.has_capability(p as u8, 35) { 2 } else { 1 };
+            let gift = if self.has_capability(p as u8, 35) {
+                2
+            } else {
+                1
+            };
             total[loyal] += self.gifts[p].iter().filter(|&&g| g).count() as u8 * gift;
-            let patriot = if self.has_capability(p as u8, 36) { 2 } else { 1 };
+            let patriot = if self.has_capability(p as u8, 36) {
+                2
+            } else {
+                1
+            };
             for &id in &self.tableaus[p] {
                 if let Some(e) = card(id).patriot.filter(|_| is_regular(id)) {
                     total[e as usize] += patriot;
@@ -779,7 +787,6 @@ impl State {
         }
         out
     }
-
 
     /// Glossary LOYALTY: with no Loyalty card, Patriot or Prize left, default to Afghan.
     fn default_loyalty(&mut self) {
@@ -1084,7 +1091,10 @@ impl State {
         }
         if can_take_paid && self.hands[p as usize].len() < self.hand_size(p) {
             for seller in 0..self.players {
-                if seller != p && !self.hands[seller as usize].is_empty() && !self.sale_refused[seller as usize] {
+                if seller != p
+                    && !self.hands[seller as usize].is_empty()
+                    && !self.sale_refused[seller as usize]
+                {
                     out.push(Action::PurchasePlayer(seller));
                 }
             }
@@ -1355,7 +1365,10 @@ impl State {
 
     fn travel_step_actions(&self) -> Vec<Action> {
         let Pending::Travel {
-            card: id, steps, moved, ..
+            card: id,
+            steps,
+            moved,
+            ..
         } = self.pending
         else {
             return Vec::new();
@@ -1840,11 +1853,16 @@ impl State {
     /// Nothing is left of the current turn but its automatic end.
     /// A game played by the AI (search, the browser AI): see `ai_rules`.
     pub fn new_ai(config: Config) -> Result<State, Illegal> {
-        State::new(config).map(|state| State { ai_rules: true, ..state })
+        State::new(config).map(|state| State {
+            ai_rules: true,
+            ..state
+        })
     }
 
     pub fn turn_is_spent(&self) -> bool {
-        !self.over && self.decision.kind == DecisionKind::Turn && self.legal_actions() == [Action::Done]
+        !self.over
+            && self.decision.kind == DecisionKind::Turn
+            && self.legal_actions() == [Action::Done]
     }
 
     fn apply_unchecked(&mut self, action: Action) {
@@ -4996,7 +5014,12 @@ mod tests {
         assert_eq!(state.decision.player, 1);
         assert!(state.view(Some(0))["players"][0]["loyalty"].is_string());
         assert!(state.view(Some(1))["players"][0]["loyalty"].is_null());
-        assert!(state.view(Some(0))["options"].as_array().unwrap().is_empty());
+        assert!(
+            state.view(Some(0))["options"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
         let pick = state.legal_actions()[0];
         state.apply(pick).unwrap();
         assert_eq!(state.decision.kind, DecisionKind::Turn);
@@ -5277,15 +5300,33 @@ mod tests {
         give_tableau(&mut state, p, other);
         state.spies[travel as usize].center[p as usize] = 1;
         state.spies[other as usize].center[p as usize] = 1;
-        let switch = Action::Spy { card: other, zone: SpyZone::Center };
-        state.apply(Action::Ability { card: travel, ability: Ability::Travel }).unwrap();
-        state.apply(Action::Spy { card: travel, zone: SpyZone::Center }).unwrap();
+        let switch = Action::Spy {
+            card: other,
+            zone: SpyZone::Center,
+        };
+        state
+            .apply(Action::Ability {
+                card: travel,
+                ability: Ability::Travel,
+            })
+            .unwrap();
+        state
+            .apply(Action::Spy {
+                card: travel,
+                zone: SpyZone::Center,
+            })
+            .unwrap();
         assert!(!state.legal_actions().contains(&switch));
         state.apply(Action::Card(target)).unwrap();
         state.apply(Action::Band(BandKind::Prize)).unwrap();
         assert!(state.legal_actions().contains(&switch));
         state.apply(switch).unwrap();
-        assert!(!state.legal_actions().iter().any(|a| matches!(a, Action::Spy { .. })));
+        assert!(
+            !state
+                .legal_actions()
+                .iter()
+                .any(|a| matches!(a, Action::Spy { .. }))
+        );
     }
 
     #[test]
